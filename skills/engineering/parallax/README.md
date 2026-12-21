@@ -90,7 +90,8 @@ cites.
 `sync` starts through a hook. When an agent ends a turn in which code changed, the hook sends it
 to sync, once for each change.
 
-- The hook says nothing when the docs changed with the code.
+- The hook says nothing when the docs changed with the code, in the same turn or in the same
+  commit.
 - The hook says nothing in a session nobody watches (`claude -p`, a scheduled agent). There the
   agent's own instructions run the sync.
 - Code is every tracked file outside `docs/`, plus new files under a source root. The `code` key

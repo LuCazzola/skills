@@ -108,7 +108,7 @@ For a repository where azimuth is already installed. Nothing is replaced without
 
 Ask in small groups, one message for each: the files (step 2), then the rules (step 3), then the configuration and the labels (step 4). Each message holds only what needs a decision, with your recommendation first. What needs none (`same`, `yours`, `data`, `declined`) is a count, never a list. One long message with every decision is not read.
 
-1. **Compare.** Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/compare.py"`, and read `${CLAUDE_PLUGIN_ROOT}/CHANGELOG.md` from the installed version up. Tell the user the installed version and the plugin's, then what is new in a few lines, then three lists:
+1. **Compare.** Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/compare.py"`, and read `${CLAUDE_PLUGIN_ROOT}/CHANGELOG.md` from the installed version up. Tell the user the installed version and the plugin's, then what is new in a few lines, then these lists:
    - **The same**: a count.
    - **Changed by the user**: `yours` (the template did not change: it stays) and `changed` (the template changed too).
    - **New or changed in the templates**: `new` and `update` (the user never touched these).

@@ -24,7 +24,7 @@ Three Claude Code plugins, each useful alone, with no concept owned twice.
 | Commit, branch and pull-request conventions; issue and PR templates | azimuth | pulsar `PROTOCOL.md` |
 | Routines, runner, timers, sprints | pulsar | |
 | Roles (`plan`, `code`, `review`), the guard hook, the merge gate | pulsar | |
-| Sandbox, scoped token, branch protection | pulsar | |
+| Sandbox, the agents' GitHub identity (their app, or a scoped token), branch protection | pulsar | |
 | Milestones and the page for the phone | pulsar | |
 
 ### How they meet without depending on each other

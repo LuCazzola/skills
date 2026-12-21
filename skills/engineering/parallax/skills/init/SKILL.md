@@ -135,7 +135,7 @@ yes to it. `<plugin>` is two levels above this skill's base directory.
    hold the repo's own nav and settings: add what is missing by hand, reading the template around
    each line, and never replace the file.
 2. **Show three lists and ask once:** the same; changed by the user; new or changed in the
-   templates. For each `changed` file show the diff and say what the user's change does. Say what
+   templates. Name the `behind` files in one more line. For each `changed` file show the diff and say what the user's change does. Say what
    each new piece brings in one line. The style key is a question, the one in step 2 of setup:
    with `"ste100"`, every existing User Guide page goes under `style_pending`.
 3. **Apply what the user accepts:** `python3 <plugin>/scripts/compare.py --apply <path>…`. It
