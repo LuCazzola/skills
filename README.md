@@ -20,12 +20,12 @@ and they use each other when a repo has more than one.
 </tr>
 <tr>
 <td align="center"><img src="skills/engineering/azimuth/assets/logo.svg" width="56" alt=""><br><b>Azimuth</b></td>
-<td><b>Your repo's rulebook, enforced by checks instead of memory.</b><br>It writes the rules of a repo in one table, each with its lint, test or review question, and keeps tickets that say what's next and store your ideas.</td>
+<td><b>Your repo's rulebook, enforced by checks instead of memory, plus tickets that say what's next and store your ideas.</b><br>It writes the rules of a repo in one table, each with its lint, test or review question. Every ticket has one priority and one work state, so an agent knows what to pick up.</td>
 <td align="center"><a href="skills/engineering/azimuth">skill</a></td>
 </tr>
 <tr>
 <td align="center"><img src="skills/engineering/pulsar/assets/logo.svg" width="56" alt=""><br><b>Pulsar</b></td>
-<td><b>Scheduled agents that ship while you sleep, in workflows you design.</b><br>You write the milestones. Scheduled Claude Code agents plan, build, review and merge on your machine, and one page tells you in the morning what waits for you.</td>
+<td><b>Scheduled agents that ship while you sleep, in workflows you design, on your machine.</b><br>You write the milestones. Scheduled Claude Code agents plan, build, review and merge, and one page tells you in the morning what waits for you.</td>
 <td align="center"><a href="skills/engineering/pulsar">skill</a> &middot; <a href="https://lucazzola.github.io/skills/pulsar/">demo</a></td>
 </tr>
 </table>
