@@ -7,13 +7,40 @@
 A repo that agents work on drifts in three ways. Each plugin stops one of them. Each works alone,
 and they use each other when a repo has more than one.
 
-| | Plugin | It answers | Without it |
-|---|---|---|---|
-| <img src="engineering/parallax/assets/logo.svg" width="44" alt=""> | [**Parallax**](engineering/parallax/README.md) | Where are things really? | The docs drift from the code |
-| <img src="engineering/azimuth/assets/logo.svg" width="44" alt=""> | [**Azimuth**](engineering/azimuth/README.md) | Which way do we go? | The work drifts from the rules |
-| <img src="engineering/pulsar/assets/logo.svg" width="44" alt=""> | [**Pulsar**](engineering/pulsar/README.md) | When does it happen? | Nothing moves unless you push |
-
-[The site](https://lucazzola.github.io/skills/pulsar/) shows Pulsar at work.
+<table>
+<tr>
+<th width="70"></th>
+<th width="130" align="left">Plugin</th>
+<th width="220" align="left">It answers</th>
+<th width="260" align="left">Without it</th>
+<th width="90">Skill</th>
+<th width="90">Site</th>
+</tr>
+<tr>
+<td align="center"><img src="engineering/parallax/assets/logo.svg" width="44" alt=""></td>
+<td><b>Parallax</b></td>
+<td>Where are things really?</td>
+<td>The docs drift from the code</td>
+<td align="center"><a href="engineering/parallax/README.md">Open</a></td>
+<td align="center">&mdash;</td>
+</tr>
+<tr>
+<td align="center"><img src="engineering/azimuth/assets/logo.svg" width="44" alt=""></td>
+<td><b>Azimuth</b></td>
+<td>Which way do we go?</td>
+<td>The work drifts from the rules</td>
+<td align="center"><a href="engineering/azimuth/README.md">Open</a></td>
+<td align="center">&mdash;</td>
+</tr>
+<tr>
+<td align="center"><img src="engineering/pulsar/assets/logo.svg" width="44" alt=""></td>
+<td><b>Pulsar</b></td>
+<td>When does it happen?</td>
+<td>Nothing moves unless you push</td>
+<td align="center"><a href="engineering/pulsar/README.md">Open</a></td>
+<td align="center"><a href="https://lucazzola.github.io/skills/pulsar/">Visit</a></td>
+</tr>
+</table>
 
 ## Install
 
