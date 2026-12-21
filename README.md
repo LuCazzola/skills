@@ -135,7 +135,7 @@ Pulsar is one of three plugins. Each works alone, and they use each other when a
 
 - [parallax](https://github.com/LuCazzola/parallax): docs that follow the code. Agents start from
   them and keep them current.
-- [meridian](https://github.com/LuCazzola/meridian): development rules and tickets. Agents obey
+- [azimuth](https://github.com/LuCazzola/azimuth): development rules and tickets. Agents obey
   its rules and use its work states.
 
 ## Status
