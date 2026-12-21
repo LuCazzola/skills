@@ -20,6 +20,7 @@ States:
   changed  you changed it and the template changed too: read the diff, then decide
   taken    (a row) the template's new row has an ID the repository gave to a rule of its own
   declined the repository left it out on purpose: `[update] declined` in the marker file names it
+           (a path, a rule ID, or a key such as `rules.tests`, which is then not listed as missing)
   data     filled by the repository (a table of ideas, a list): never replaced
 A file made of keyed rows or keys (a rule table, a TOML file) is yours as a whole; its rows
 and keys are compared one by one instead.
@@ -156,7 +157,7 @@ def block_of(text, start, end):
 
 
 def declined(repo):
-    """The installed paths and rule IDs the repository left out on purpose."""
+    """The installed paths, rule IDs and configuration keys the repository left out on purpose."""
     try:
         return set(tomllib.loads((repo / MARKER).read_text()).get("update", {}).get("declined", []))
     except (OSError, tomllib.TOMLDecodeError):
@@ -202,7 +203,7 @@ def report(repo):
         if template in KEYS and path.exists():
             mine = flat(tomllib.loads(path.read_text()))
             theirs = flat(tomllib.loads((TEMPLATES / template).read_text()))
-            out["keys"][target] = [key for key in theirs if key not in mine and key != "version"]
+            out["keys"][target] = [key for key in theirs if key not in mine and key != "version" and key not in refused]
     for template, (target, start, end) in BLOCKS.items():
         path = repo / target
         mine = block_of(path.read_text(), start, end) if path.is_file() else None

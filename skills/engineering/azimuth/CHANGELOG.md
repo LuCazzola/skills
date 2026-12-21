@@ -7,6 +7,8 @@ What changed in each release, newest first. `/azimuth:init` reads this file when
 **Fixed**
 
 - After `compare.py --stamp`, a file left old was called `yours`, and a later template change made it `changed`. Now the comparison looks in every release. A file left old at the last update is `behind`: named in one line, offered again only when the template changes.
+- `[update] declined` also takes a configuration key. A key that only a declined script reads (`rules.tests` for `check_rules.py`) is no longer listed as missing at each update.
+- With pulsar installed, `init` gives the same order as pulsar's changelog: `pulsar pause`, `pulsar install` from the updated plugin, this update, then `/pulsar:init` after the merge.
 
 ## 0.1.1 (2026-12-21)
 

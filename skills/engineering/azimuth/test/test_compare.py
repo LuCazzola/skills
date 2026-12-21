@@ -139,6 +139,12 @@ class Compare(unittest.TestCase):
         result, _ = self.states()
         self.assertEqual(result["keys"][".skills/azimuth/azimuth.toml"], ["rules.tests", "labels.blocked"])
 
+    def test_a_declined_key_is_not_listed_as_missing(self):
+        self.second_release()
+        marker = self.repo / ".skills/azimuth/azimuth.toml"
+        marker.write_text(marker.read_text() + '\n[update]\ndeclined = ["rules.tests"]\n')
+        self.assertEqual(self.states()[0]["keys"][".skills/azimuth/azimuth.toml"], ["labels.blocked"])
+
     def test_apply_replaces_a_file_and_refuses_the_repository_s_own(self):
         self.second_release()
         self.assertEqual(self.run_compare("--apply", ".skills/azimuth/tools/a.py", "azimuth/tools/c.py").returncode, 0)
