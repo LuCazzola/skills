@@ -15,6 +15,7 @@ This repository holds three independent Claude Code plugins by the same author, 
 - They meet in a target repository through marker files (`docs/parallax/parallax.toml`, `.skills/azimuth/azimuth.toml`, `.skills/pulsar/config.toml`) and through scripts committed there.
 - Everything written into these repositories is in English.
 - Each plugin keeps its own version in its `plugin.json`, its own `CHANGELOG.md` and its own tests. A change that spans plugins is one commit.
+- A released version keeps the template hashes of its release in `templates.lock.json`. After a release, a template change waits under "Unreleased" in the changelog; raise the version before `compare.py --record`, which refuses to change a version that has a release tag. The tags are made on GitHub: run `git fetch --tags` first.
 - The site is on the branch `gh-pages` alone. Keep `main` free of site files.
 
 Each plugin folder has its own `CLAUDE.md` with its commands and architecture; read it before working there.
