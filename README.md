@@ -9,36 +9,24 @@ and they use each other when a repo has more than one.
 
 <table>
 <tr>
-<th width="70"></th>
-<th width="130" align="left">Plugin</th>
-<th width="220" align="left">It answers</th>
-<th width="260" align="left">Without it</th>
-<th width="90">Skill</th>
-<th width="90">Site</th>
+<th width="170">Plugin</th>
+<th width="530" align="left">What it is and what it does</th>
+<th width="160">Links</th>
 </tr>
 <tr>
-<td align="center"><img src="skills/engineering/parallax/assets/logo.svg" width="44" alt=""></td>
-<td><b>Parallax</b></td>
-<td>Where are things really?</td>
-<td>The docs drift from the code</td>
-<td align="center"><a href="skills/engineering/parallax/README.md">Open</a></td>
-<td align="center">&mdash;</td>
+<td align="center"><img src="skills/engineering/parallax/assets/logo.svg" width="56" alt=""><br><b>Parallax</b></td>
+<td><b>Documentation that follows the code.</b><br>It sets up the docs of a repo, tells a session when a change left them behind, and checks them against the code from an independent reading.</td>
+<td align="center"><a href="skills/engineering/parallax">skill</a></td>
 </tr>
 <tr>
-<td align="center"><img src="skills/engineering/azimuth/assets/logo.svg" width="44" alt=""></td>
-<td><b>Azimuth</b></td>
-<td>Which way do we go?</td>
-<td>The work drifts from the rules</td>
-<td align="center"><a href="skills/engineering/azimuth/README.md">Open</a></td>
-<td align="center">&mdash;</td>
+<td align="center"><img src="skills/engineering/azimuth/assets/logo.svg" width="56" alt=""><br><b>Azimuth</b></td>
+<td><b>Development rules that each name what enforces them.</b><br>It writes the rules of a repo in one table, each with its lint, test or review question, and keeps tickets with one priority and one work state.</td>
+<td align="center"><a href="skills/engineering/azimuth">skill</a></td>
 </tr>
 <tr>
-<td align="center"><img src="skills/engineering/pulsar/assets/logo.svg" width="44" alt=""></td>
-<td><b>Pulsar</b></td>
-<td>When does it happen?</td>
-<td>Nothing moves unless you push</td>
-<td align="center"><a href="skills/engineering/pulsar/README.md">Open</a></td>
-<td align="center"><a href="https://lucazzola.github.io/skills/pulsar/">Visit</a></td>
+<td align="center"><img src="skills/engineering/pulsar/assets/logo.svg" width="56" alt=""><br><b>Pulsar</b></td>
+<td><b>Agents that work on the repo while you sleep.</b><br>You write the milestones. Scheduled Claude Code agents plan, build, review and merge on your machine, and one page tells you in the morning what waits for you.</td>
+<td align="center"><a href="skills/engineering/pulsar">skill</a> &middot; <a href="https://lucazzola.github.io/skills/pulsar/">demo</a></td>
 </tr>
 </table>
 
