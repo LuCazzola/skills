@@ -1,4 +1,4 @@
-# meridian: how this repository is developed. Rules are in RULES.md, tickets in tickets/.
+# azimuth: how this repository is developed. Rules are in RULES.md, tickets in tickets/.
 
 source_roots = ["{{source_root}}"]   # where packages live, so ticket paths may be given relative to them
 

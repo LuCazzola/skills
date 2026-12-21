@@ -1,6 +1,6 @@
 """Check that RULES.md stays true to its checks. It fails when a rule row names nothing that
 enforces it, when a row cites a test that does not exist, when a rule test is cited by no row,
-or when two rows share an ID. `[rules]` in meridian.toml says where the tests are."""
+or when two rows share an ID. `[rules]` in azimuth.toml says where the tests are."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ import sys
 import tomllib
 from pathlib import Path
 
-MERIDIAN = Path(__file__).resolve().parents[1]
-REPO = MERIDIAN.parents[1]  # the folder is <repo>/.skills/meridian
-RULES = MERIDIAN / "RULES.md"
+AZIMUTH = Path(__file__).resolve().parents[1]
+REPO = AZIMUTH.parents[1]  # the folder is <repo>/.skills/azimuth
+RULES = AZIMUTH / "RULES.md"
 LADDER = ("lint", "test", "hook", "ci", "review question", "judgement")
 ROW = re.compile(r"^\|\s*([A-Z]+\d+)\s*\|(.*)\|\s*$")
 CITED = re.compile(r"`(test\w+)`")
@@ -20,7 +20,7 @@ DEFINED = re.compile(r"\b(?:def|func|fn|function)\s+(test\w*)")
 
 
 def config() -> dict:
-    with (MERIDIAN / "meridian.toml").open("rb") as f:
+    with (AZIMUTH / "azimuth.toml").open("rb") as f:
         return tomllib.load(f).get("rules", {})
 
 
@@ -46,7 +46,7 @@ def test_files(globs: list[str]) -> list[Path]:
     """Where a cited test is looked for: the `tests` globs, or every tracked file but this folder."""
     if globs:
         return sorted({p for g in globs for p in REPO.glob(g) if p.is_file()})
-    return [p for p in tracked() if MERIDIAN not in p.parents]
+    return [p for p in tracked() if AZIMUTH not in p.parents]
 
 
 def text_of(path: Path) -> str:

@@ -15,16 +15,16 @@ import subprocess
 import tomllib
 from pathlib import Path
 
-MERIDIAN = Path(__file__).resolve().parents[1]
-REPO = MERIDIAN.parents[1]  # the folder is <repo>/.skills/meridian
-IDEAS = MERIDIAN / "tickets/ideas.md"
+AZIMUTH = Path(__file__).resolve().parents[1]
+REPO = AZIMUTH.parents[1]  # the folder is <repo>/.skills/azimuth
+IDEAS = AZIMUTH / "tickets/ideas.md"
 ALPHABET = string.ascii_lowercase + string.digits
 ISSUE_TIERS = ["critical", "high", "wanted", "minor"]  # the order work is taken in
 TIERS = ISSUE_TIERS + ["idea"]
 
 
 def config() -> dict:
-    with (MERIDIAN / "meridian.toml").open("rb") as f:
+    with (AZIMUTH / "azimuth.toml").open("rb") as f:
         return tomllib.load(f)
 
 
@@ -34,7 +34,7 @@ DEFAULT_LABELS = {"ready-for-human": "needs-human"}
 
 
 def label(state: str) -> str:
-    """The label this repository uses for a work state: `[labels]` in meridian.toml, else the default."""
+    """The label this repository uses for a work state: `[labels]` in azimuth.toml, else the default."""
     return config().get("labels", {}).get(state) or DEFAULT_LABELS.get(state, state)
 
 

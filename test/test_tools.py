@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-TEMPLATES = Path(__file__).resolve().parents[1] / "templates/meridian"
+TEMPLATES = Path(__file__).resolve().parents[1] / "templates/azimuth"
 FAKE_GH = """#!/bin/sh
 printf '%s\\n' "$*" >> "$GH_LOG"
 case "$1 $2" in
@@ -26,8 +26,8 @@ class Tools(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.repo = Path(tmp.name) / "repo"
-        self.meridian = self.repo / ".skills/meridian"
-        shutil.copytree(TEMPLATES, self.meridian, ignore=shutil.ignore_patterns("__pycache__"))
+        self.azimuth = self.repo / ".skills/azimuth"
+        shutil.copytree(TEMPLATES, self.azimuth, ignore=shutil.ignore_patterns("__pycache__"))
         bin_dir = Path(tmp.name) / "bin"
         bin_dir.mkdir()
         gh = bin_dir / "gh"
@@ -39,10 +39,10 @@ class Tools(unittest.TestCase):
                     "GH_VIEW": str(self.view)}
 
     def configure(self, text):
-        (self.meridian / "meridian.toml").write_text(text)
+        (self.azimuth / "azimuth.toml").write_text(text)
 
     def run_tool(self, name, *args):
-        return subprocess.run([sys.executable, str(self.meridian / "tools" / name), *args],
+        return subprocess.run([sys.executable, str(self.azimuth / "tools" / name), *args],
                               cwd=self.repo, env=self.env, capture_output=True, text=True)
 
     def calls(self):
@@ -74,7 +74,7 @@ class Tools(unittest.TestCase):
 
     def write_rules(self, *enforced):
         rows = "".join(f"| T{i} | A rule. | A reason. | {cell} |\n" for i, cell in enumerate(enforced, 1))
-        (self.meridian / "RULES.md").write_text("| ID | Rule | Why | Enforced by |\n|---|---|---|---|\n" + rows)
+        (self.azimuth / "RULES.md").write_text("| ID | Rule | Why | Enforced by |\n|---|---|---|---|\n" + rows)
 
     def test_the_shipped_rule_table_passes_its_own_check(self):
         out = self.run_tool("check_rules.py")
@@ -128,7 +128,7 @@ class Tools(unittest.TestCase):
 
     def test_stray_lists_state_labels_under_a_name_the_repository_does_not_use(self):
         self.configure('[labels]\nready-for-human = "needs-owner"\n')
-        out = subprocess.run([sys.executable, str(self.meridian / "tools/set_state.py"), "--stray"], cwd=self.repo,
+        out = subprocess.run([sys.executable, str(self.azimuth / "tools/set_state.py"), "--stray"], cwd=self.repo,
                              env={**self.env, "GH_LABELS": "bug\nneeds-owner\nready-for-human\nin-review\n"},
                              capture_output=True, text=True)
         self.assertEqual(out.stdout.split(), ["ready-for-human"], out.stderr)

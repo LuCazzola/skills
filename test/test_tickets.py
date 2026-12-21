@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-TEMPLATES = Path(__file__).resolve().parents[1] / "templates/meridian"
+TEMPLATES = Path(__file__).resolve().parents[1] / "templates/azimuth"
 FAKE_GH = """#!/bin/sh
 printf '%s\\n' "$*" >> "$GH_LOG"
 case "$1 $2" in
@@ -26,9 +26,9 @@ class Tickets(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.repo = Path(tmp.name) / "repo"
-        self.meridian = self.repo / ".skills/meridian"
-        shutil.copytree(TEMPLATES, self.meridian, ignore=shutil.ignore_patterns("__pycache__"))
-        (self.meridian / "meridian.toml").write_text('source_roots = ["src"]\n')
+        self.azimuth = self.repo / ".skills/azimuth"
+        shutil.copytree(TEMPLATES, self.azimuth, ignore=shutil.ignore_patterns("__pycache__"))
+        (self.azimuth / "azimuth.toml").write_text('source_roots = ["src"]\n')
         (self.repo / "src/pkg").mkdir(parents=True)
         (self.repo / "src/pkg/a.py").write_text("")
         (self.repo / "top.py").write_text("")
@@ -43,14 +43,14 @@ class Tickets(unittest.TestCase):
                     "GH_VIEW": str(self.view), "GH_LIST": str(Path(tmp.name) / "list.json")}
 
     def run_script(self, name, *args, **env):
-        return subprocess.run([sys.executable, str(self.meridian / "tools" / f"{name}_ticket.py"), *args],
+        return subprocess.run([sys.executable, str(self.azimuth / "tools" / f"{name}_ticket.py"), *args],
                               cwd=self.repo, env={**self.env, **env}, capture_output=True, text=True)
 
     def calls(self):
         return self.log.read_text() if self.log.exists() else ""
 
     def ideas(self):
-        return (self.meridian / "tickets/ideas.md").read_text()
+        return (self.azimuth / "tickets/ideas.md").read_text()
 
     def open_idea(self):
         out = self.run_script("open", "idea", "try x", "top.py")

@@ -1,6 +1,6 @@
 """Move a GitHub issue to a work state: adds that state's label and removes every other state
 label it knows, under the repository's name, the default name and the state's own name. States
-and their label strings are `[labels]` in meridian.toml.
+and their label strings are `[labels]` in azimuth.toml.
 
 `blocked --blocked-by <m>` records which issue must close first; `--unblock` moves every
 blocked issue whose blockers are all closed back into the queue."""

@@ -1,12 +1,12 @@
-<p align="center"><img src="assets/logo.svg" alt="Meridian logo" width="110"></p>
+<p align="center"><img src="assets/logo.svg" alt="Azimuth logo" width="110"></p>
 
-<h1 align="center">Meridian</h1>
+<h1 align="center">Azimuth</h1>
 
 <p align="center">
-<i><b>meridian</b>, noun: the line a position is measured against.</i>
+<i><b>azimuth</b>, noun: the direction of a star, given as an angle along the horizon from north.</i>
 </p>
 
-Meridian is a Claude Code plugin. It writes down how a repo is developed, as rules that each name
+Azimuth is a Claude Code plugin. It writes down how a repo is developed, as rules that each name
 what checks them, and it keeps tickets with one priority and one work state. Everything it
 installs is a file in your repo.
 
@@ -15,7 +15,7 @@ installs is a file in your repo.
 **Every rule names what enforces it.**
 
 Most repos have rules as habits. An agent cannot follow a habit it was never told, and a person
-forgets one under pressure. Meridian writes each rule down in one table, with its reason and its
+forgets one under pressure. Azimuth writes each rule down in one table, with its reason and its
 check:
 
 | ID | Rule | Why | Enforced by |
@@ -38,14 +38,14 @@ when a rule test has no row.
 ## Install
 
 ```text
-/plugin marketplace add LuCazzola/meridian
-/plugin install meridian@meridian
+/plugin marketplace add LuCazzola/azimuth
+/plugin install azimuth@azimuth
 ```
 
 Then, in your repo:
 
 ```text
-/meridian:init
+/azimuth:init
 ```
 
 It reads how the repo already works, proposes rules, and installs only what you accept. Run it
@@ -80,9 +80,9 @@ flowchart LR
 ## What lands in your repo
 
 ```text
-.skills/meridian/
+.skills/azimuth/
   RULES.md          the rules, each with its reason and what enforces it
-  meridian.toml     the check commands, fast and full, and the label names
+  azimuth.toml     the check commands, fast and full, and the label names
   tickets/          how tickets work, and the table of ideas
   tools/            check.py, check_rules.py and the ticket scripts
 .githooks/pre-push  runs the fast checks
@@ -95,20 +95,20 @@ The tools need only Python and `gh`. Nothing runs on a server.
 
 | Skill | When | Does |
 |---|---|---|
-| `meridian:init` | Once, and again after a plugin update | Proposes rules from how the repo works, installs what you accept |
-| `meridian:rule` | You want a rule | Adds or strengthens a rule, and proves that its check bites |
-| `meridian:ticket` | Something is left undone | Files it: an issue, or a row in the ideas table |
-| `meridian:triage` | Issues pile up | Moves an issue between work states, up to "ready for an agent" |
+| `azimuth:init` | Once, and again after a plugin update | Proposes rules from how the repo works, installs what you accept |
+| `azimuth:rule` | You want a rule | Adds or strengthens a rule, and proves that its check bites |
+| `azimuth:ticket` | Something is left undone | Files it: an issue, or a row in the ideas table |
+| `azimuth:triage` | Issues pile up | Moves an issue between work states, up to "ready for an agent" |
 
 Claude starts `ticket` and `triage` by itself when the moment fits.
 
 ## The set
 
-Meridian is one of three plugins. Each works alone, and they use each other when a repo has them.
+Azimuth is one of three plugins. Each works alone, and they use each other when a repo has them.
 
 - [parallax](https://github.com/LuCazzola/parallax): docs that follow the code.
 - [pulsar](https://lucazzola.github.io/pulsar/): agents that work on the repo while you sleep.
-  They obey Meridian's rules and move issues through its work states.
+  They obey Azimuth's rules and move issues through its work states.
 
 ## Status
 

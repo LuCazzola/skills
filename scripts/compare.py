@@ -7,6 +7,7 @@ nothing unless asked.
   compare.py [repo] --json           the same, for a program
   compare.py [repo] --diff <path>    the installed file against its template
   compare.py [repo] --apply <path>…  replace installed files with their templates
+  compare.py [repo] --rename         move a repository set up under the plugin's earlier name, meridian
   compare.py [repo] --stamp          record the plugin version in the repository's marker file
   compare.py --record                (plugin maintenance) store this version's template hashes
 
@@ -27,6 +28,7 @@ import hashlib
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -36,17 +38,22 @@ TEMPLATES = PLUGIN / "templates"
 LOCK = PLUGIN / "templates.lock.json"
 
 # ---- what this plugin installs, and where ---------------------------------------------
-MARKER = ".skills/meridian/meridian.toml"       # holds `version = "<plugin version>"`
-TREES = {"meridian": ".skills/meridian"}        # template folder -> installed folder
+MARKER = ".skills/azimuth/azimuth.toml"       # holds `version = "<plugin version>"`
+TREES = {"azimuth": ".skills/azimuth"}        # template folder -> installed folder
 SINGLE = {                                      # template file -> installed file
     "githooks/pre-push": ".githooks/pre-push",
     "github/ISSUE_TEMPLATE/bug.md": ".github/ISSUE_TEMPLATE/bug.md",
     "github/pull_request_template.md": ".github/pull_request_template.md",
 }
-BLOCKS = {"CLAUDE-stub.md": ("CLAUDE.md", "<!-- meridian:start -->", "<!-- meridian:end -->")}
-ROWS = {"meridian/RULES.md"}                    # tables compared row by row, by the ID in the first cell
-KEYS = {"meridian/meridian.toml"}               # TOML compared key by key
-DATA = {"meridian/tickets/ideas.md"}            # the repository's own content
+BLOCKS = {"CLAUDE-stub.md": ("CLAUDE.md", "<!-- azimuth:start -->", "<!-- azimuth:end -->")}
+ROWS = {"azimuth/RULES.md"}                    # tables compared row by row, by the ID in the first cell
+KEYS = {"azimuth/azimuth.toml"}               # TOML compared key by key
+DATA = {"azimuth/tickets/ideas.md"}            # the repository's own content
+# The plugin was named meridian up to 0.2.0. `--rename` moves such a repository to this name.
+OLD_TREE, OLD_MARKER = ".skills/meridian", "meridian.toml"
+RENAMES = [(re.compile(r"\.skills/meridian\b"), ".skills/azimuth"),
+           (re.compile(r"\bmeridian\.toml\b"), "azimuth.toml"),
+           (re.compile(r"\bmeridian:(?=start\b|end\b|init\b|rule\b|ticket\b|triage\b)"), "azimuth:")]
 # ---------------------------------------------------------------------------------------
 
 ROW_ID = re.compile(r"^\|\s*`?([A-Za-z]+\d+|\d+)`?\s*\|")
@@ -216,12 +223,50 @@ def stamp(repo):
     marker.write_text("\n".join(lines) + "\n")
 
 
+def move(repo, source, target):
+    """With git when the file is tracked, so the history follows; plainly otherwise."""
+    moved = subprocess.run(["git", "mv", str(source), str(target)], cwd=repo, capture_output=True)
+    if moved.returncode:
+        shutil.move(source, target)
+
+
+def rename(repo):
+    """Move the folder, then correct the old name where the repository's own files point at it.
+    A template nobody touched keeps its text: the update that follows replaces it whole."""
+    old, new = repo / OLD_TREE, repo / TREES["azimuth"]
+    if not (old / OLD_MARKER).exists():
+        sys.exit(f"compare: {OLD_TREE}/{OLD_MARKER} not found in {repo}: nothing to rename")
+    if new.exists():
+        sys.exit(f"compare: {TREES['azimuth']} is already there; remove one of the two folders by hand")
+    untouched = {h for release in load_lock().values() for h in release["files"].values()}
+    listed = subprocess.run(["git", "ls-files", "-z"], cwd=repo, capture_output=True, text=True)
+    names = [n for n in listed.stdout.split("\0") if n] if listed.returncode == 0 else []
+    for name in names or [p.relative_to(repo).as_posix() for p in old.rglob("*")]:
+        path = repo / name
+        if not path.is_file() or path.is_symlink() or digest(path.read_bytes()) in untouched:
+            continue
+        try:
+            text = path.read_text()
+        except UnicodeDecodeError:
+            continue
+        fixed = text
+        for pattern, replacement in RENAMES:
+            fixed = pattern.sub(replacement, fixed)
+        if fixed != text:
+            path.write_text(fixed)
+            print(f"corrected {name}")
+    move(repo, old, new)
+    move(repo, new / OLD_MARKER, repo / MARKER)
+    print(f"moved {OLD_TREE} to {TREES['azimuth']}, and {OLD_MARKER} to azimuth.toml")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("repo", nargs="?", default=".")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--diff", metavar="PATH")
     parser.add_argument("--apply", nargs="+", metavar="PATH")
+    parser.add_argument("--rename", action="store_true")
     parser.add_argument("--stamp", action="store_true")
     parser.add_argument("--record", action="store_true")
     args = parser.parse_args()
@@ -231,7 +276,11 @@ def main():
         lock[plugin_version()] = snapshot()
         LOCK.write_text(json.dumps(dict(sorted(lock.items(), key=lambda kv: version_key(kv[0]))), indent=1) + "\n")
         return
+    if args.rename:
+        return rename(repo)
     if not (repo / MARKER).exists():
+        if (repo / OLD_TREE / OLD_MARKER).exists():
+            sys.exit(f"compare: this repository was set up as meridian, the plugin's earlier name: run compare.py --rename first")
         sys.exit(f"compare: {MARKER} not found in {repo}: nothing is installed here")
     if args.diff:
         template, path = resolve(repo, args.diff)

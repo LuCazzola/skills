@@ -1,13 +1,13 @@
 ---
 name: rule
-description: Add, change, retire or strengthen a development rule in .skills/meridian/RULES.md.
+description: Add, change, retire or strengthen a development rule in .skills/azimuth/RULES.md.
 argument-hint: "<what the rule should be>"
 disable-model-invocation: true
 ---
 
 # Rule
 
-Change `.skills/meridian/RULES.md`. Request: $ARGUMENTS
+Change `.skills/azimuth/RULES.md`. Request: $ARGUMENTS
 
 A rule has an ID, the rule, why it exists, and what enforces it. The enforcement ladder is at the top of `RULES.md`.
 
@@ -16,10 +16,10 @@ A rule has an ID, the rule, why it exists, and what enforces it. The enforcement
 3. **Choose the enforcement**, aiming as high on the ladder as is cheap here, and say what you found:
    - **Lint**: name the rule code in the linter this repository uses, and add it with its reason in a comment.
    - **Test**: write the architecture test.
-   - **Hook / CI**: add the command to `[checks]` in `meridian.toml`.
+   - **Hook / CI**: add the command to `[checks]` in `azimuth.toml`.
    - **Review question**: add a line to the pull-request template.
    - **Judgement**: accept it only after saying why none of the above fits.
 4. **Prove the enforcement bites.** Break the rule on purpose, watch the check fail, undo the break. Report what you saw.
-5. **Write the row**, with the next free ID in its section. A row enforced by a test names it in backticks: ``Test: `test_name` ``. Retiring a rule removes the row and its enforcement together. Then run `python3 .skills/meridian/tools/check_rules.py`: it must pass.
+5. **Write the row**, with the next free ID in its section. A row enforced by a test names it in backticks: ``Test: `test_name` ``. Retiring a rule removes the row and its enforcement together. Then run `python3 .skills/azimuth/tools/check_rules.py`: it must pass.
 
 Report the rule, where it now sits on the ladder, and what existing code breaks it today, as a count and a few examples. Fixing those is a separate change; offer it.

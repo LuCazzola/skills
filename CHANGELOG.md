@@ -1,10 +1,23 @@
 # Changelog
 
-What changed in each release, newest first. `/meridian:init` reads this file when it updates a repository where meridian is already installed.
+What changed in each release, newest first. `/azimuth:init` reads this file when it updates a repository where azimuth is already installed.
+
+## 0.3.0 (2026-12-21)
+
+The plugin is now named azimuth. It was meridian up to 0.2.0.
+
+**Changed, and needs a step on update**
+
+- The skills are `/azimuth:init`, `/azimuth:rule`, `/azimuth:ticket` and `/azimuth:triage`.
+- The files are in `.skills/azimuth/`, and the marker file is `azimuth.toml`.
+- A repository set up as meridian is moved by `init`: it runs `compare.py --rename`, which moves the folder and corrects the old name in the repository's own files (the check commands, CI, `CLAUDE.md`). Files nobody changed are then replaced by the normal update.
+- Install the plugin again under its new name: `/plugin marketplace add LuCazzola/azimuth`, then `/plugin install azimuth@azimuth`. Remove the old `meridian` plugin.
+
+Sections below name the plugin as it is named now.
 
 ## 0.2.0 (2026-12-20)
 
-From the first repository that ran meridian with scheduled agents.
+From the first repository that ran azimuth with scheduled agents.
 
 **Changed, and needs a decision on update**
 
@@ -21,7 +34,7 @@ From the first repository that ran meridian with scheduled agents.
 - `open_ticket.py` opens no duplicate issue; `--new` overrides.
 - `init` asks how issues are filed and says what each answer does to scheduled agents.
 - `init` gives every open issue a priority and a work state, and folds goal labels into milestones.
-- `init` on an installed repository compares it with the templates and applies only what the user accepts. `meridian.toml` records the version.
+- `init` on an installed repository compares it with the templates and applies only what the user accepts. `azimuth.toml` records the version.
 
 **Fixed**
 

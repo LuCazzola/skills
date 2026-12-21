@@ -15,17 +15,17 @@ A ticket is a bug, loose end or idea that was noticed but not acted on.
 Open, edit and close tickets only with these scripts, run where `gh` is logged in:
 
 ```bash
-python3 .skills/meridian/tools/open_ticket.py <critical|high|wanted|minor|idea> "<issue>" <path> [<path> ...] \
+python3 .skills/azimuth/tools/open_ticket.py <critical|high|wanted|minor|idea> "<issue>" <path> [<path> ...] \
     [--title "<title>"] [--repro "<command>"] [--cause "<guess>"] [--new]
-python3 .skills/meridian/tools/edit_ticket.py <ID|#N> [--tier <tier>] [--issue "<issue>"] [--where <path> ...] \
+python3 .skills/azimuth/tools/edit_ticket.py <ID|#N> [--tier <tier>] [--issue "<issue>"] [--where <path> ...] \
     [--repro "<command>"] [--cause "<guess>"] [--verified "<evidence>" [--state <state>] [--comment "<why>"]]
-python3 .skills/meridian/tools/close_ticket.py <ID|#N> [...] [--reason completed] [--comment "<why>"]  # --comment required for issues
-python3 .skills/meridian/tools/set_state.py <#N> <state> [--comment "<why>"]
-python3 .skills/meridian/tools/set_state.py <#N> blocked --blocked-by <#M> [<#M> ...]
-python3 .skills/meridian/tools/set_state.py --unblock    # release what no longer waits
+python3 .skills/azimuth/tools/close_ticket.py <ID|#N> [...] [--reason completed] [--comment "<why>"]  # --comment required for issues
+python3 .skills/azimuth/tools/set_state.py <#N> <state> [--comment "<why>"]
+python3 .skills/azimuth/tools/set_state.py <#N> blocked --blocked-by <#M> [<#M> ...]
+python3 .skills/azimuth/tools/set_state.py --unblock    # release what no longer waits
 ```
 
-- An idea gets a 4-character ID (`grep <ID> .skills/meridian/tickets/ideas.md`), an issue a number
+- An idea gets a 4-character ID (`grep <ID> .skills/azimuth/tickets/ideas.md`), an issue a number
   (`gh issue view <N>`).
 - An issue keeps apart what was **Observed** (`<issue>`: facts only), how to **Reproduce** it
   (`--repro`: a command) and the **Suspected cause** (`--cause`), because the guessed cause is
@@ -47,7 +47,7 @@ python3 .skills/meridian/tools/set_state.py --unblock    # release what no longe
 An issue carries one work state at a time, as a label. Change a state only with `set_state.py`,
 never with `gh issue edit` or by hand: it adds the new label and removes every other state label
 it knows, so no issue shows two states. A state has one label in a repository;
-`set_state.py --stray` lists labels that mean a state under another name. The label strings are `[labels]` in `.skills/meridian/meridian.toml`; by default a
+`set_state.py --stray` lists labels that mean a state under another name. The label strings are `[labels]` in `.skills/azimuth/azimuth.toml`; by default a
 state's label is its name, except `ready-for-human`, whose label is `needs-human`.
 
 | State | Meaning | Leaves it when |
