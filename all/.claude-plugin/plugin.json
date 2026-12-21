@@ -1,9 +1,0 @@
-{
-  "name": "all",
-  "description": "The set: installs parallax, azimuth and pulsar together. It holds nothing of its own.",
-  "version": "0.1.0",
-  "author": { "name": "Luca Cazzola" },
-  "repository": "https://github.com/LuCazzola/skills",
-  "license": "MIT",
-  "dependencies": ["parallax", "azimuth", "pulsar"]
-}

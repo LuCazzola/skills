@@ -1,27 +1,29 @@
 {
   "name": "lucazzola",
   "description": "Parallax, azimuth and pulsar: docs that follow the code, rules that name what enforces them, and agents that work on a schedule.",
-  "owner": { "name": "Luca Cazzola" },
+  "owner": {
+    "name": "Luca Cazzola"
+  },
   "plugins": [
     {
       "name": "parallax",
       "description": "Documentation that follows the code.",
-      "source": "./parallax"
+      "source": "./engineering/parallax"
     },
     {
       "name": "azimuth",
       "description": "Development rules that each name what enforces them, plus tickets and work states for what is left undone.",
-      "source": "./azimuth"
+      "source": "./engineering/azimuth"
     },
     {
       "name": "pulsar",
       "description": "Scheduled local agents that plan, build, review and merge while you sleep.",
-      "source": "./pulsar"
+      "source": "./engineering/pulsar"
     },
     {
-      "name": "all",
-      "description": "The set: installs parallax, azimuth and pulsar together.",
-      "source": "./all"
+      "name": "engineering",
+      "description": "The engineering set: installs parallax, azimuth and pulsar together.",
+      "source": "./engineering/bundle"
     }
   ]
 }

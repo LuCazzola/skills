@@ -9,9 +9,9 @@ and they use each other when a repo has more than one.
 
 | | Plugin | It answers | Without it |
 |---|---|---|---|
-| <img src="parallax/assets/logo.svg" width="44" alt=""> | [**Parallax**](parallax/README.md) | Where are things really? | The docs drift from the code |
-| <img src="azimuth/assets/logo.svg" width="44" alt=""> | [**Azimuth**](azimuth/README.md) | Which way do we go? | The work drifts from the rules |
-| <img src="pulsar/assets/logo.svg" width="44" alt=""> | [**Pulsar**](pulsar/README.md) | When does it happen? | Nothing moves unless you push |
+| <img src="engineering/parallax/assets/logo.svg" width="44" alt=""> | [**Parallax**](engineering/parallax/README.md) | Where are things really? | The docs drift from the code |
+| <img src="engineering/azimuth/assets/logo.svg" width="44" alt=""> | [**Azimuth**](engineering/azimuth/README.md) | Which way do we go? | The work drifts from the rules |
+| <img src="engineering/pulsar/assets/logo.svg" width="44" alt=""> | [**Pulsar**](engineering/pulsar/README.md) | When does it happen? | Nothing moves unless you push |
 
 [The site](https://lucazzola.github.io/skills/pulsar/) shows Pulsar at work.
 
@@ -30,10 +30,10 @@ Then install one plugin, or the set:
 /plugin install azimuth@lucazzola
 /plugin install pulsar@lucazzola
 
-/plugin install all@lucazzola
+/plugin install engineering@lucazzola
 ```
 
-`all` holds nothing of its own. It installs the three.
+`engineering` holds nothing of its own. It installs the three.
 
 Run `/parallax:init`, `/azimuth:init` or `/pulsar:init` in a repo to set a plugin up there.
 
@@ -47,8 +47,8 @@ No plugin needs another. In a repo they find each other through the files they i
 
 ## Development
 
-Each folder is one plugin with its own version, changelog and tests. `CLAUDE.md` holds the rules
-for the set.
+`engineering/` is the first set. Each folder in it is one plugin with its own version, changelog
+and tests. `CLAUDE.md` holds the rules for the set. Another set gets its own folder beside it.
 
 ## License
 
