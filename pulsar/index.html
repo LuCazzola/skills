@@ -13,9 +13,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;650;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script>document.documentElement.classList.add("js")</script>
+<script>(function(){var d=document.documentElement;d.classList.add("js");var s=null;try{s=localStorage.getItem("theme")}catch(e){}if(s==="light"||s==="dark")d.setAttribute("data-theme",s);var light=s?s==="light":matchMedia("(prefers-color-scheme: light)").matches;d.classList.toggle("is-light",light)})()</script>
 <style>
 :root{--bg:#0A1020;--panel:#111A30;--line:#1F2A47;--line2:#34426A;--ink:#EDF1FA;--muted:#9AA7C2;--accent:#F2B544;--onaccent:#0A1020;--ok:#5FD49A;--warn:#FF9F6B;color-scheme:dark}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#F5F3EC;--panel:#FFFFFF;--line:#E4DFD2;--line2:#C9C2AE;--ink:#0A1020;--muted:#5A6480;--accent:#8F5A00;--onaccent:#FFFFFF;--ok:#15824A;--warn:#B4501A;color-scheme:light}}
+:root[data-theme="light"]{--bg:#F5F3EC;--panel:#FFFFFF;--line:#E4DFD2;--line2:#C9C2AE;--ink:#0A1020;--muted:#5A6480;--accent:#8F5A00;--onaccent:#FFFFFF;--ok:#15824A;--warn:#B4501A;color-scheme:light}
+.shot-light{display:none!important}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]) .shot-light{display:block!important}:root:not([data-theme="dark"]) .shot-dark{display:none!important}}
+:root[data-theme="light"] .shot-light{display:block!important}:root[data-theme="light"] .shot-dark{display:none!important}
+[data-theme-toggle]{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--ink);cursor:pointer;padding:0}
+[data-theme-toggle]:hover{color:var(--accent);border-color:var(--accent)}[data-theme-toggle]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+[data-theme-toggle] .sun{display:none}.is-light [data-theme-toggle] .sun{display:block}.is-light [data-theme-toggle] .moon{display:none}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg)}
 a{color:inherit;text-decoration:none}a:hover{color:var(--accent)}
@@ -43,6 +51,7 @@ a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 @keyframes draw{0%{stroke-dashoffset:1}22%,88%{stroke-dashoffset:0}100%{stroke-dashoffset:1}}
 @keyframes star{0%,100%{opacity:.55}50%{opacity:1}}
 @media (max-width:640px){
+[data-page]{gap:88px!important}
 [data-nav]{display:none}
 section,header,footer{padding-left:18px!important;padding-right:18px!important}
 [data-code]{font-size:11.5px!important;padding:10px 12px!important}
@@ -67,7 +76,7 @@ section,header,footer{padding-left:18px!important;padding-right:18px!important}
 </style>
 </head>
 <body>
-<div style="background: var(--bg); color: var(--ink); font-family: 'Hanken Grotesk', system-ui, sans-serif; display: flex; flex-direction: column; gap: 68px; padding-bottom: 36px">
+<div style="background: var(--bg); color: var(--ink); font-family: 'Hanken Grotesk', system-ui, sans-serif; display: flex; flex-direction: column; gap: 128px; padding-bottom: 48px" data-page>
 
 <header id="top" style="padding: 0 32px; max-width: 1120px; margin: 0 auto; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 36px; padding-top: 20px">
 <nav style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; font-size: 15px; color: var(--muted)">
@@ -76,6 +85,7 @@ section,header,footer{padding-left:18px!important;padding-right:18px!important}
 <a data-nav href="#restless">Restless</a>
 <a data-nav href="#local">Local</a>
 <a data-nav href="#page">The page</a>
+<button type="button" data-theme-toggle aria-label="Switch between the light and the dark page"><svg class="moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
 <a href="https://github.com/LuCazzola/skills" style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink); border: 1px solid var(--line2); border-radius: 999px; padding: 9px 16px"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" style="fill: currentColor; flex: none"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.930-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"></path></svg>GitHub</a>
 </nav>
 <div style="display: flex; flex-wrap: wrap; gap: 48px 56px; align-items: center">
@@ -137,7 +147,7 @@ section,header,footer{padding-left:18px!important;padding-right:18px!important}
 </div>
 </header>
 
-<section data-reveal id="constellations" style="padding: 0 32px; max-width: 1120px; margin: 0 auto; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 22px">
+<section data-reveal id="constellations" style="padding: 0 32px; max-width: 1120px; margin: 0 auto; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 34px">
 <div style="display: flex; flex-direction: column; gap: 10px">
 <h2 style="margin: 0; font: 650 clamp(26px, 2.8vw, 34px)/1.1 'Hanken Grotesk', sans-serif; letter-spacing: -0.025em; text-wrap: balance; color: var(--ink); max-width: 20ch; max-width: 22ch">Agents that work together are a <span style="color: var(--accent)">constellation</span>.</h2>
 <p style="margin: 0; font-size: 16px; line-height: 1.55; color: var(--muted); max-width: 54ch">A team with an order, a schedule and a branch to merge into. Each one is a five-line file in your repo. Four come ready. Draw your own for a release line, a docs night, anything.</p>
@@ -267,7 +277,7 @@ run_usd   = 25</pre>
 </div>
 </section>
 
-<section data-reveal id="local" style="padding: 0 32px; max-width: 1120px; margin: 0 auto; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 22px">
+<section data-reveal id="local" style="padding: 0 32px; max-width: 1120px; margin: 0 auto; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 34px">
 <div style="display: flex; flex-direction: column; gap: 10px">
 <h2 style="margin: 0; font: 650 clamp(26px, 2.8vw, 34px)/1.1 'Hanken Grotesk', sans-serif; letter-spacing: -0.025em; text-wrap: balance; color: var(--ink); max-width: 20ch">All of it runs on your machine.</h2>
 <p style="margin: 0; font-size: 16px; line-height: 1.55; color: var(--muted); max-width: 54ch">No server of ours, no daemon, no new account. Timers start sessions; sessions work in a sandbox; the state is your repo.</p>
@@ -287,28 +297,28 @@ run_usd   = 25</pre>
 </div>
 </section>
 
-<section data-reveal id="page" style="padding: 0 32px; max-width: 1120px; margin: 0 auto; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 22px">
+<section data-reveal id="page" style="padding: 0 32px; max-width: 1120px; margin: 0 auto; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 34px">
 <div style="display: flex; flex-direction: column; gap: 10px">
 <h2 style="margin: 0; font: 650 clamp(26px, 2.8vw, 34px)/1.1 'Hanken Grotesk', sans-serif; letter-spacing: -0.025em; text-wrap: balance; color: var(--ink); max-width: 26ch">Wake up to one page. <span style="color: var(--accent)">Even on your phone.</span></h2>
 <p style="margin: 0; font-size: 16px; line-height: 1.55; color: var(--muted); max-width: 54ch">It lives in the Claude app, stays current by itself, and says what waits for you first.</p>
 </div>
 <div data-shots style="display: flex; flex-wrap: wrap; gap: 24px; justify-content: space-between">
 <figure style="flex: 1 1 280px; max-width: 340px; margin: 0; display: flex; flex-direction: column; gap: 12px">
-<div style="height: 460px; overflow: hidden; border-radius: 16px; border: 1px solid var(--line); background: #FFFFFF"><img loading="lazy" src="assets/page-today.png" alt="A question or a pull request that needs you, with a link." style="width: 100%; height: auto; display: block"></div>
+<div style="height: 460px; overflow: hidden; border-radius: 16px; border: 1px solid var(--line); background: var(--panel)"><img class="shot-dark" loading="lazy" src="assets/page-today-dark.png" alt="A question or a pull request that needs you, with a link." style="width: 100%; height: auto; display: block"><img class="shot-light" loading="lazy" src="assets/page-today-light.png" alt="A question or a pull request that needs you, with a link." style="width: 100%; height: auto; display: block"></div>
 <figcaption style="display: flex; flex-direction: column; gap: 4px"><b style="font: 600 16px 'Hanken Grotesk', sans-serif; color: var(--ink)">What waits for you</b><span style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--muted)">A question or a pull request that needs you, with a link.</span></figcaption>
 </figure>
 <figure style="flex: 1 1 280px; max-width: 340px; margin: 0; display: flex; flex-direction: column; gap: 12px">
-<div style="height: 460px; overflow: hidden; border-radius: 16px; border: 1px solid var(--line); background: #FFFFFF"><img loading="lazy" src="assets/page-runs.png" alt="A line for each agent, and what the run cost." style="width: 100%; height: auto; display: block"></div>
+<div style="height: 460px; overflow: hidden; border-radius: 16px; border: 1px solid var(--line); background: var(--panel)"><img class="shot-dark" loading="lazy" src="assets/page-runs-dark.png" alt="A line for each agent, and what the run cost." style="width: 100%; height: auto; display: block"><img class="shot-light" loading="lazy" src="assets/page-runs-light.png" alt="A line for each agent, and what the run cost." style="width: 100%; height: auto; display: block"></div>
 <figcaption style="display: flex; flex-direction: column; gap: 4px"><b style="font: 600 16px 'Hanken Grotesk', sans-serif; color: var(--ink)">Every run</b><span style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--muted)">A line for each agent, and what the run cost.</span></figcaption>
 </figure>
 <figure style="flex: 1 1 280px; max-width: 340px; margin: 0; display: flex; flex-direction: column; gap: 12px">
-<div style="height: 460px; overflow: hidden; border-radius: 16px; border: 1px solid var(--line); background: #FFFFFF"><img loading="lazy" src="assets/page-work.png" alt="Milestones, tasks by state, pull requests." style="width: 100%; height: auto; display: block"></div>
+<div style="height: 460px; overflow: hidden; border-radius: 16px; border: 1px solid var(--line); background: var(--panel)"><img class="shot-dark" loading="lazy" src="assets/page-work-dark.png" alt="Milestones, tasks by state, pull requests." style="width: 100%; height: auto; display: block"><img class="shot-light" loading="lazy" src="assets/page-work-light.png" alt="Milestones, tasks by state, pull requests." style="width: 100%; height: auto; display: block"></div>
 <figcaption style="display: flex; flex-direction: column; gap: 4px"><b style="font: 600 16px 'Hanken Grotesk', sans-serif; color: var(--ink)">Where the work stands</b><span style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--muted)">Milestones, tasks by state, pull requests.</span></figcaption>
 </figure>
 </div>
 </section>
 
-<section data-reveal id="safe" style="padding: 0 32px; max-width: 1120px; margin: 0 auto; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 22px">
+<section data-reveal id="safe" style="padding: 0 32px; max-width: 1120px; margin: 0 auto; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 34px">
 <div style="display: flex; flex-direction: column; gap: 10px">
 <h2 style="margin: 0; font: 650 clamp(26px, 2.8vw, 34px)/1.1 'Hanken Grotesk', sans-serif; letter-spacing: -0.025em; text-wrap: balance; color: var(--ink); max-width: 20ch">Safe to leave alone.</h2>
 <p style="margin: 0; font-size: 16px; line-height: 1.55; color: var(--muted); max-width: 54ch">Each agent has one job. A hook blocks the rest: it is enforced, not asked in a prompt.</p>
@@ -365,5 +375,6 @@ run_usd   = 25</pre>
   parts.forEach(function (p) { seen.observe(p); });
 })();
 </script>
+<script>document.querySelector("[data-theme-toggle]").addEventListener("click",function(){var d=document.documentElement,light=!d.classList.contains("is-light");d.classList.toggle("is-light",light);d.setAttribute("data-theme",light?"light":"dark");try{localStorage.setItem("theme",light?"light":"dark")}catch(e){}var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=light?"#F5F3EC":"#0A1020"})</script>
 </body>
 </html>
