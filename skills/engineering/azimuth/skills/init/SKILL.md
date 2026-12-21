@@ -12,7 +12,7 @@ Say at the start how the change reaches the default branch: you work on a branch
 
 When `.skills/pulsar/` exists, say two more things before any other work, for a setup and for an update:
 
-- **Who pushes.** `echo "${PULSAR_HUMAN:-unset}"`. Unless it prints `1`, pulsar's guard refuses the push, because this work changes protected files (`CLAUDE.md`, `.github/`, `.githooks/`). Tell the user now that they will push the branch themselves, or that they can restart Claude Code with `PULSAR_HUMAN=1`.
+- **The push and the merge.** This work changes files that pulsar protects (`CLAUDE.md`, `.github/`, `.githooks/`). An older pulsar guard refuses the push of such a branch; then the user pushes it, or restarts Claude Code with `PULSAR_HUMAN=1`. The merge needs the status `pulsar/review`, and a paused pulsar posts none: the user approves with `pulsar approve <pr>`. Say both now, not at the end.
 - **Pause, then update pulsar.** An update here can add a work state or move a file that the installed pulsar agents do not know yet (`blocked` is one: an older planner never releases a blocked issue). Tell the user to pause pulsar now, and to run `/pulsar:init` when this update is on the default branch.
 
 azimuth keeps its files in `.skills/azimuth/`. `.skills/` is the one folder the plugins of this set share, so a repository gets one folder for all of them.
