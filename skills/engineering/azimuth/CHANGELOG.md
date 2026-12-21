@@ -22,6 +22,9 @@ Faults found when the first repository moved from meridian to azimuth.
 **New**
 
 - `[update] declined` in `azimuth.toml` lists the templates (by path) and the rule IDs you left out on purpose. The comparison reports them as `declined`, and an update does not offer them again.
+- `init` says at the start how its change reaches the default branch, and works on a branch.
+- An update asks in small groups (files, rules, configuration and labels), and shows only what needs a decision.
+- An update renames or deletes a label only after the merge. Before it, the tools on the default branch still ask for the old name.
 - In a repository with pulsar, `init` says at the start who pushes the branch (pulsar's guard protects files that `init` changes) and tells you to pause pulsar and to run `/pulsar:init` next.
 
 ## 0.1.0 (2026-12-21)

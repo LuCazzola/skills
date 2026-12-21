@@ -8,7 +8,9 @@ Install azimuth in the current git repository. Templates are in `${CLAUDE_PLUGIN
 
 If `.skills/azimuth/azimuth.toml` exists, azimuth is installed: this is an update. Do "Update" at the end of this file instead of steps 1 to 9. If `.skills/meridian/meridian.toml` exists instead, the repository was set up under the plugin's earlier name, meridian. Say so, and on a yes run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/compare.py" --rename`. In one step it moves the folder to `.skills/azimuth/`, corrects the old name in the repository's own files, and replaces each template nobody changed, so the tools and the hook work as soon as it ends. It leaves the files of the other plugins in `.skills/` alone, and it ends with a list of the lines that still say "meridian": go through that list with the user. Show `git status --short`, then update. With a still older `.meridian/`, run `git mv .meridian .skills/meridian` first.
 
-When `.skills/pulsar/` exists, say two things before any other work, for a setup and for an update:
+Say at the start how the change reaches the default branch: you work on a branch (`feat/azimuth-setup`, or `feat/azimuth-update`), commit there at the end, and open a pull request when the user wants one. Never commit this work on the default branch.
+
+When `.skills/pulsar/` exists, say two more things before any other work, for a setup and for an update:
 
 - **Who pushes.** `echo "${PULSAR_HUMAN:-unset}"`. Unless it prints `1`, pulsar's guard refuses the push, because this work changes protected files (`CLAUDE.md`, `.github/`, `.githooks/`). Tell the user now that they will push the branch themselves, or that they can restart Claude Code with `PULSAR_HUMAN=1`.
 - **Pause, then update pulsar.** An update here can add a work state or move a file that the installed pulsar agents do not know yet (`blocked` is one: an older planner never releases a blocked issue). Tell the user to pause pulsar now, and to run `/pulsar:init` when this update is on the default branch.
@@ -104,6 +106,8 @@ List what was installed, each rule with its enforcement, and the rules left at "
 
 For a repository where azimuth is already installed. Nothing is replaced without a yes, and a file the user changed is never overwritten unseen.
 
+Ask in small groups, one message for each: the files (step 2), then the rules (step 3), then the configuration and the labels (step 4). Each message holds only what needs a decision, with your recommendation first. What needs none (`same`, `yours`, `data`, `declined`) is a count, never a list. One long message with every decision is not read.
+
 1. **Compare.** Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/compare.py"`, and read `${CLAUDE_PLUGIN_ROOT}/CHANGELOG.md` from the installed version up. Tell the user the installed version and the plugin's, then what is new in a few lines, then three lists:
    - **The same**: a count.
    - **Changed by the user**: `yours` (the template did not change: it stays) and `changed` (the template changed too).
@@ -111,10 +115,11 @@ For a repository where azimuth is already installed. Nothing is replaced without
    - **Left out on purpose**: `declined`, a count. Do not offer these.
 2. **Files.** Offer `new` and `update` together; on a yes, `compare.py --apply <path> …`. For a `new` file the user does not want, add its path to `[update] declined` in `azimuth.toml`. For each `changed` file show `compare.py --diff <path>` and let the user take the template, keep theirs, or merge the two by hand. `yours` and `data` stay.
 3. **Rules.** `RULES.md` is the user's, so it is compared row by row. For each row marked `update`, `new` or `changed`, show the installed row and the template's row together and replace or add it only on a yes. A row marked `taken` is a new rule of azimuth whose ID the user gave to a rule of their own: on a yes, give the user's rule the next free ID, change every mention of the old one, and add azimuth's row. A rule the user dropped on purpose shows as `new`: ask once, and if they say so leave it out and add its ID to `[update] declined` in `azimuth.toml`. The report then says `declined`, and no later update asks again.
-4. **Configuration.** Add each key that `azimuth.toml` lacks, with the template's default and comment. Then the labels on GitHub, each after a yes:
+4. **Configuration.** Add each key that `azimuth.toml` lacks, with the template's default and comment. Then the labels on GitHub, each after a yes. A label changes on GitHub at once, and the file that names it changes only at the merge. So create labels now, and rename or delete a label only when this update is on the default branch (step 8): until then the tools on the default branch still ask for the old name.
    - **A renamed default.** When `[labels]` maps `ready-for-human` to another name than `needs-human`, offer the rename. `gh api -X PATCH "repos/{owner}/{repo}/labels/<old name>" -f new_name=needs-human` renames the label and keeps it on its issues; then change the `[labels]` line. A user who keeps their own name keeps it.
    - **New labels.** Create what is missing: `Prio:HIGH`, and the label of each state added since (`blocked`).
    - **Stray labels**, as step 6 describes.
 5. **Checks.** Offer `python3 .skills/azimuth/tools/check_rules.py` for the fast checks when it is not there and not `declined`, and the docs-build form of step 3.
 6. **What the first setup did not do.** Do step 4 when `auto_file_issues` was never asked as a question (every install made as meridian), and step 7 again for the issues opened since the last run.
-7. **Finish.** `python3 .skills/azimuth/tools/check.py` passes, or you name the check that fails and why. Then run `compare.py --stamp`, and report what was replaced, what was kept and what is left open.
+7. **Finish.** `python3 .skills/azimuth/tools/check.py` passes, or you name the check that fails and why. Then run `compare.py --stamp`, commit on the branch, and report what was replaced, what was kept and what is left open. Name what waits for the merge.
+8. **After the merge.** Rename and delete the labels agreed in step 4. If the session ends before the merge, give the user the exact commands to run then.
