@@ -1,0 +1,28 @@
+# azimuth: how this repository is developed. Rules are in RULES.md, tickets in tickets/.
+
+source_roots = ["{{source_root}}"]   # where packages live, so ticket paths may be given relative to them
+
+[checks]
+# Shell commands run from the repository root by tools/check.py.
+fast = []     # seconds; run before every push
+full = []     # the test suite; run before a pull request and in CI
+
+[rules]
+# For tools/check_rules.py, which keeps RULES.md true to its checks. Globs from the repository root.
+tests = []        # where a test that a rule cites is looked for; empty means every tracked file
+rule_tests = []   # files whose every test must be cited by a rule row, e.g. ["tests/test_rules.py"]
+
+[tickets]
+auto_file_issues = "private"         # "always" | "private" | "never"
+
+[labels]
+# work state = the label this repository uses for it
+needs-triage = "needs-triage"
+needs-info = "needs-info"
+ready-for-agent = "ready-for-agent"
+ready-for-human = "needs-human"
+blocked = "blocked"
+in-progress = "in-progress"
+in-review = "in-review"
+changes-requested = "changes-requested"
+wontfix = "wontfix"
