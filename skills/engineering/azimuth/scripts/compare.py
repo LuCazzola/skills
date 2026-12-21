@@ -18,6 +18,7 @@ States:
   yours    you changed it, and the template did not change since: leave it
   changed  you changed it and the template changed too: read the diff, then decide
   taken    (a row) the template's new row has an ID the repository gave to a rule of its own
+  declined the repository left it out on purpose: `[update] declined` in the marker file names it
   data     filled by the repository (a table of ideas, a list): never replaced
 A file made of keyed rows or keys (a rule table, a TOML file) is yours as a whole; its rows
 and keys are compared one by one instead.
@@ -111,8 +112,11 @@ def version_key(version):
 def since(lock, installed):
     """The releases a repository may have been installed from: its recorded one and later, or all."""
     versions = sorted(lock, key=version_key)
-    if installed in lock and installed != "0.1.0":  # 0.1.0 was also a version before the numbers restarted: take every release
-        versions = [v for v in versions if version_key(v) >= version_key(installed)]
+    # The numbers restarted once. A release from before is under `0.0.0-<its number>`. A number
+    # used on both sides counts from the earlier one: more releases compared, none missed.
+    start = next((v for v in (f"0.0.0-{installed}", installed) if v in lock), None)
+    if start:
+        versions = [v for v in versions if version_key(v) >= version_key(start)]
     return [lock[v] for v in versions]
 
 
@@ -140,9 +144,18 @@ def block_of(text, start, end):
     return text[text.index(start):text.index(end) + len(end)].strip() + "\n"
 
 
+def declined(repo):
+    """The installed paths and rule IDs the repository left out on purpose."""
+    try:
+        return set(tomllib.loads((repo / MARKER).read_text()).get("update", {}).get("declined", []))
+    except (OSError, tomllib.TOMLDecodeError):
+        return set()
+
+
 def report(repo):
     lock = load_lock()
     installed = installed_version(repo)
+    refused = declined(repo)
     releases = since(lock, installed)
     now = snapshot()
     out = {"installed": installed, "plugin": plugin_version(), "files": [], "rows": {}, "keys": {}}
@@ -155,6 +168,8 @@ def report(repo):
             state = "yours" if path.exists() else "new"
         else:
             state = state_of(digest(path.read_bytes()) if path.is_file() else None, now["files"][template], earlier)
+        if state == "new" and refused & {target, template}:
+            state = "declined"
         out["files"].append({"state": state, "path": target, "template": template})
         if template in ROWS and path.exists():
             mine, theirs = rows_of(path.read_text()), rows_of((TEMPLATES / template).read_text())
@@ -162,8 +177,13 @@ def report(repo):
             for rid, row in theirs.items():
                 earlier_rows = [r["rows"][template][rid] for r in releases if rid in r["rows"].get(template, {})]
                 state = state_of(digest(mine[rid]) if rid in mine else None, digest(row), earlier_rows)
-                if state == "yours" and releases and rid not in releases[0]["rows"].get(template, {}):
-                    state = "taken"  # the row is new in the template, and the repository gave its ID to a rule of its own
+                if state in ("yours", "changed") and releases and rid not in releases[0]["rows"].get(template, {}):
+                    # The ID was free when the repository was set up, and its row was never the
+                    # template's: the repository gave the ID to a rule of its own. Tested before
+                    # `changed`, or two unrelated rules would be shown as versions of one.
+                    state = "taken"
+                if state == "new" and rid in refused:
+                    state = "declined"
                 rows.append({"id": rid, "state": state})
             rows += [{"id": rid, "state": "yours"} for rid in mine if rid not in theirs]
             out["rows"][target] = rows
@@ -186,7 +206,7 @@ def print_report(result):
     for entry in sorted(result["files"], key=lambda e: (e["state"] == "same", e["state"], e["path"])):
         print(f"{entry['state']:8} {entry['path']}")
     for target, rows in result["rows"].items():
-        moved = [r for r in rows if r["state"] not in ("same", "yours")]
+        moved = [r for r in rows if r["state"] not in ("same", "yours", "declined")]
         if moved:
             print(f"\nrows of {target} (compare each with the template before you replace it):")
             for row in moved:
@@ -230,24 +250,40 @@ def move(repo, source, target):
         shutil.move(source, target)
 
 
+def tracked(repo):
+    """The files git tracks; every file when this is not a git repository."""
+    listed = subprocess.run(["git", "ls-files", "-z"], cwd=repo, capture_output=True, text=True)
+    names = [n for n in listed.stdout.split("\0") if n] if listed.returncode == 0 else []
+    return names or [p.relative_to(repo).as_posix() for p in repo.rglob("*") if p.is_file() and ".git" not in p.parts]
+
+
+def text_of(path):
+    try:
+        return None if path.is_symlink() or not path.is_file() else path.read_text()
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
 def rename(repo):
-    """Move the folder, then correct the old name where the repository's own files point at it.
-    A template nobody touched keeps its text: the update that follows replaces it whole."""
+    """Move the folder and leave the tools working, in one step.
+    1. Correct the old name where the repository's own files point at it.
+    2. Move the folder and the marker file.
+    3. Replace each template nobody touched with this version's, so no tool reads an old path.
+    4. Print each mention of the old name that is left, for a person to judge.
+    The files of another plugin in `.skills/` are not edited: that plugin's update replaces the
+    ones nobody touched, and an edit here would make them look changed by the user."""
     old, new = repo / OLD_TREE, repo / TREES["azimuth"]
     if not (old / OLD_MARKER).exists():
         sys.exit(f"compare: {OLD_TREE}/{OLD_MARKER} not found in {repo}: nothing to rename")
     if new.exists():
         sys.exit(f"compare: {TREES['azimuth']} is already there; remove one of the two folders by hand")
     untouched = {h for release in load_lock().values() for h in release["files"].values()}
-    listed = subprocess.run(["git", "ls-files", "-z"], cwd=repo, capture_output=True, text=True)
-    names = [n for n in listed.stdout.split("\0") if n] if listed.returncode == 0 else []
-    for name in names or [p.relative_to(repo).as_posix() for p in old.rglob("*")]:
+    for name in tracked(repo):
         path = repo / name
-        if not path.is_file() or path.is_symlink() or digest(path.read_bytes()) in untouched:
+        if name.startswith(".skills/") and not name.startswith(OLD_TREE + "/"):
             continue
-        try:
-            text = path.read_text()
-        except UnicodeDecodeError:
+        text = text_of(path)
+        if text is None or digest(path.read_bytes()) in untouched:
             continue
         fixed = text
         for pattern, replacement in RENAMES:
@@ -258,6 +294,15 @@ def rename(repo):
     move(repo, old, new)
     move(repo, new / OLD_MARKER, repo / MARKER)
     print(f"moved {OLD_TREE} to {TREES['azimuth']}, and {OLD_MARKER} to azimuth.toml")
+    for entry in report(repo)["files"]:
+        if entry["state"] == "update" and entry["template"] in template_files():
+            shutil.copy2(TEMPLATES / entry["template"], repo / entry["path"])
+            print(f"replaced {entry['path']} (nobody changed it)")
+    left = [f"  {name}:{number}: {line.strip()[:120]}" for name in tracked(repo)
+            for number, line in enumerate((text_of(repo / name) or "").splitlines(), 1) if "meridian" in line.lower()]
+    if left:
+        print("\nthe old name is still in these lines; correct each one, or leave it where it is history:")
+        print("\n".join(left))
 
 
 def main():

@@ -2,6 +2,28 @@
 
 What changed in each release, newest first. `/azimuth:init` reads this file when it updates a repository where azimuth is already installed.
 
+## 0.1.1 (not released)
+
+Faults found when the first repository moved from meridian to azimuth.
+
+**Changed, and needs a step on update**
+
+- `open_ticket.py` now holds the filing gate itself. When `[tickets] auto_file_issues` says to ask first (the default on a repository that is not private), it opens no issue without `--approved`. Pass that flag after a person's yes. A session with nobody to ask files an idea. `edit_ticket.py` does the same when it raises an idea to an issue.
+- `check_rules.py` fails on a row that says only `Test` or `Lint`. Put the test or the lint rule in backticks after the word, or say `Judgement` until one exists. Rows L3 and L4 of the template now say `Judgement`.
+
+**Fixed**
+
+- After `compare.py --stamp`, the next comparison counts from the recorded version. It took every release before, so it asked again about rows and files already decided.
+- A rule of your own under an ID that azimuth later used is `taken`, also when azimuth's row changed between releases. It was `changed`, as if the two were versions of one rule.
+- `compare.py --rename` leaves the tools and the hook working: it replaces each template nobody changed in the same step.
+- `--rename` no longer edits the files of other plugins in `.skills/`. Their own update handles them.
+- `--rename` ends with a list of the lines that still say "meridian".
+
+**New**
+
+- `[update] declined` in `azimuth.toml` lists the templates (by path) and the rule IDs you left out on purpose. The comparison reports them as `declined`, and an update does not offer them again.
+- In a repository with pulsar, `init` says at the start who pushes the branch (pulsar's guard protects files that `init` changes) and tells you to pause pulsar and to run `/pulsar:init` next.
+
 ## 0.1.0 (2026-12-21)
 
 The first release from the single repository, `LuCazzola/skills`. The version numbers of the three plugins restart here.

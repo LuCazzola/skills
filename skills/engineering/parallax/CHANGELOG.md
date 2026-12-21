@@ -2,6 +2,12 @@
 
 What changed in each release, newest first. `/parallax:init` reads this file when it updates a repository that already has the docs.
 
+## 0.1.1 (not released)
+
+**Fixed**
+
+- After `compare.py --stamp`, the next comparison counts from the recorded version. It took every release before, so it asked again about files already decided.
+
 ## 0.1.0 (2026-12-21)
 
 The first release from the single repository, `LuCazzola/skills`. The version numbers of the three plugins restart here.

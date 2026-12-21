@@ -23,6 +23,6 @@ Keep the thought and carry on with the task at hand. Capture here; designing the
 | `never` | any | Show the draft and ask first |
 | any | not on GitHub | Offer an idea instead |
 
-   An issue on a public repo publishes paths and behaviour under the user's name, and that is hard to undo. The gate holds under time pressure. In a session where nobody can answer, a row that says "ask first" means: file an `idea` instead and name the tier you would have chosen.
+   An issue on a public repo publishes paths and behaviour under the user's name, and that is hard to undo. The gate holds under time pressure, and `open_ticket.py` holds it too: on a row that says "ask first" it opens the issue only with `--approved`, which you pass after the user's yes and never before. In a session where nobody can answer, a row that says "ask first" means: file an `idea` instead and name the tier you would have chosen.
 
 4. **File it** with `python3 .skills/azimuth/tools/open_ticket.py`, and report the ID. When the script stops because an open issue looks the same, read that issue: comment there with what is new (`gh issue comment <n>`), or run the command again with `--new` if yours is a different issue.

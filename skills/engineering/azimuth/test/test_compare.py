@@ -97,6 +97,36 @@ class Compare(unittest.TestCase):
         result, _ = self.states()
         self.assertEqual({row["id"]: row["state"] for row in result["rows"][".skills/azimuth/RULES.md"]}["L5"], "taken")
 
+    def test_an_id_the_repository_used_is_taken_even_when_the_template_row_changed_since(self):
+        rules = self.repo / ".skills/azimuth/RULES.md"
+        rules.write_text(rules.read_text() + "| L5 | Ours, under the same ID. | Why. | Judgement |\n")
+        self.second_release()
+        self.release("0.3.0", {"azimuth/RULES.md": RULES.format(d4="Ask only for what only the human can give.",
+                                                                more="| L5 | Rows name checks, and tests exist. | Why. | Hook / CI |\n")})
+        result, _ = self.states()
+        self.assertEqual({row["id"]: row["state"] for row in result["rows"][".skills/azimuth/RULES.md"]}["L5"], "taken")
+
+    def test_what_the_repository_declined_is_not_offered_again(self):
+        self.second_release()
+        marker = self.repo / ".skills/azimuth/azimuth.toml"
+        marker.write_text(marker.read_text() + '\n[update]\ndeclined = [".skills/azimuth/tools/c.py", "L5"]\n')
+        result, states = self.states()
+        self.assertEqual(states[".skills/azimuth/tools/c.py"], "declined")
+        self.assertEqual({row["id"]: row["state"] for row in result["rows"][".skills/azimuth/RULES.md"]}["L5"], "declined")
+        self.assertNotIn("L5", self.run_compare().stdout.split("rows of")[-1])
+
+    def test_a_number_used_before_and_after_the_restart_counts_from_the_earlier_one(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        try:
+            import compare
+        finally:
+            sys.path.pop(0)
+        lock = {"0.0.0-0.1.0": "a", "0.0.0-0.2.0": "b", "0.1.0": "c", "0.1.1": "d"}
+        self.assertEqual(compare.since(lock, "0.1.1"), ["d"])
+        self.assertEqual(compare.since(lock, "0.2.0"), ["b", "c", "d"])
+        self.assertEqual(compare.since(lock, "0.1.0"), ["a", "b", "c", "d"])
+        self.assertEqual(compare.since(lock, None), ["a", "b", "c", "d"])
+
     def test_a_row_changed_on_both_sides_is_changed(self):
         rules = self.repo / ".skills/azimuth/RULES.md"
         rules.write_text(rules.read_text().replace("Stop and ask.", "Ask the owner."))
@@ -168,15 +198,27 @@ class Compare(unittest.TestCase):
         self.assertEqual(states["CLAUDE.md (the block between its markers)"], "same")
         self.assertEqual(states[".skills/azimuth/tools/a.py"], "same")
 
-    def test_rename_leaves_an_untouched_template_for_the_update(self):
+    def test_rename_replaces_an_untouched_template_so_the_tools_work_at_once(self):
         (self.repo / ".githooks/pre-push").write_text("python3 .skills/meridian/tools/check.py\n")
         self.release("0.1.0", {"githooks/pre-push": "python3 .skills/meridian/tools/check.py\n"})
         self.release("0.3.0", {"githooks/pre-push": "python3 .skills/azimuth/tools/check.py\n"})
         self.as_meridian()
         self.assertEqual(self.run_compare("--rename").returncode, 0)
-        self.assertIn("meridian", (self.repo / ".githooks/pre-push").read_text())
+        self.assertEqual((self.repo / ".githooks/pre-push").read_text(), "python3 .skills/azimuth/tools/check.py\n")
         _, states = self.states()
-        self.assertEqual(states[".githooks/pre-push"], "update")
+        self.assertEqual(states[".githooks/pre-push"], "same")
+
+    def test_rename_leaves_another_plugin_s_files_alone_and_lists_what_still_has_the_old_name(self):
+        agent = self.repo / ".skills/pulsar/agents/reviewer.md"
+        agent.parent.mkdir(parents=True)
+        agent.write_text("Read .skills/meridian/RULES.md first.\n")
+        (self.repo / "notes.md").write_text("We use meridian for tickets.\n")
+        self.as_meridian()
+        out = self.run_compare("--rename")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(agent.read_text(), "Read .skills/meridian/RULES.md first.\n")
+        self.assertIn(".skills/pulsar/agents/reviewer.md:1: Read .skills/meridian/RULES.md first.", out.stdout)
+        self.assertIn("notes.md:1: We use meridian for tickets.", out.stdout)
 
     def test_rename_refuses_when_there_is_nothing_to_move(self):
         self.assertNotEqual(self.run_compare("--rename").returncode, 0)

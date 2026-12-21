@@ -89,6 +89,13 @@ class Tools(unittest.TestCase):
         self.assertIn("T2:", out.stdout)
         self.assertIn("T3:", out.stdout)
 
+    def test_a_bare_test_or_lint_names_nothing(self):
+        self.configure("")
+        self.write_rules("Test", "Lint: `F401`", "Lint", "Hook / CI")
+        out = self.run_tool("check_rules.py")
+        self.assertEqual(out.returncode, 1)
+        self.assertEqual([line.split(":")[0] for line in out.stdout.strip().splitlines()], ["T1", "T3"])
+
     def test_a_rule_that_cites_a_missing_test_fails(self):
         self.configure('[rules]\ntests = ["tests/*.py"]\n')
         (self.repo / "tests").mkdir()

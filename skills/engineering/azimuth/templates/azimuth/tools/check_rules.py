@@ -1,6 +1,7 @@
 """Check that RULES.md stays true to its checks. It fails when a rule row names nothing that
-enforces it, when a row cites a test that does not exist, when a rule test is cited by no row,
-or when two rows share an ID. `[rules]` in azimuth.toml says where the tests are."""
+enforces it (no ladder word, or `Test` or `Lint` with no name in backticks after it), when a
+row cites a test that does not exist, when a rule test is cited by no row, or when two rows
+share an ID. `[rules]` in azimuth.toml says where the tests are."""
 
 from __future__ import annotations
 
@@ -66,6 +67,9 @@ def problems() -> list[str]:
         seen.add(rule)
         if not enforced.lower().startswith(LADDER):
             found.append(f"{rule}: \"Enforced by\" must start with Lint, Test, Hook, CI, Review question or Judgement")
+        elif enforced.lower().startswith(("lint", "test")) and not re.search(r"`[^`]+`", enforced):
+            found.append(f"{rule}: \"{enforced.split(':')[0].strip()}\" names nothing: put the test or the lint rule "
+                         "in backticks after it, or say Judgement until one exists")
         cited.update({name: rule for name in CITED.findall(enforced)})
     sources = "\n".join(text_of(p) for p in test_files(cfg.get("tests", []))) if cited else ""
     for name, rule in cited.items():

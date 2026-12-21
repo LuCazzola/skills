@@ -15,6 +15,9 @@ rule_tests = []   # files whose every test must be cited by a rule row, e.g. ["t
 [tickets]
 auto_file_issues = "private"         # "always" | "private" | "never"
 
+[update]
+declined = []   # templates (by path) and rule IDs this repository left out on purpose; an update does not offer them again
+
 [labels]
 # work state = the label this repository uses for it
 needs-triage = "needs-triage"

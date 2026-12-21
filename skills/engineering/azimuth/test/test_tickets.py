@@ -13,7 +13,7 @@ TEMPLATES = Path(__file__).resolve().parents[1] / "templates/azimuth"
 FAKE_GH = """#!/bin/sh
 printf '%s\\n' "$*" >> "$GH_LOG"
 case "$1 $2" in
-  "repo view") [ -z "$GH_NO_REPO" ] ;;
+  "repo view") [ -z "$GH_NO_REPO" ] && echo "${GH_VISIBILITY:-PRIVATE}" ;;
   "issue create") echo https://github.com/o/r/issues/7 ;;
   "issue view") cat "$GH_VIEW" ;;
   "issue list") cat "$GH_LIST" 2>/dev/null ;;
@@ -74,6 +74,30 @@ class Tickets(unittest.TestCase):
         calls = self.calls()
         for needle in ("### Observed", "### Reproduce", "### Suspected cause", "Prio:WANTED,needs-triage", "Lead, not fact"):
             self.assertIn(needle, calls)
+
+    def test_an_issue_on_a_public_repository_waits_for_a_yes(self):
+        out = self.run_script("open", "wanted", "it broke", "top.py", GH_VISIBILITY="PUBLIC")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("--approved", out.stderr)
+        self.assertNotIn("issue create", self.calls())
+        out = self.run_script("open", "wanted", "it broke", "top.py", "--approved", GH_VISIBILITY="PUBLIC")
+        self.assertEqual(out.stdout.strip(), "#7", out.stderr)
+
+    def test_the_setting_decides_when_an_issue_waits(self):
+        toml = self.azimuth / "azimuth.toml"
+        toml.write_text('[tickets]\nauto_file_issues = "never"\n')
+        self.assertNotEqual(self.run_script("open", "wanted", "it broke", "top.py").returncode, 0)
+        toml.write_text('[tickets]\nauto_file_issues = "always"\n')
+        out = self.run_script("open", "wanted", "it broke", "top.py", GH_VISIBILITY="PUBLIC")
+        self.assertEqual(out.stdout.strip(), "#7", out.stderr)
+
+    def test_an_idea_raised_to_an_issue_waits_for_a_yes_too(self):
+        tid = self.open_idea()
+        out = self.run_script("edit", tid, "--tier", "wanted", GH_VISIBILITY="PUBLIC")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn(tid, self.ideas())
+        out = self.run_script("edit", tid, "--tier", "wanted", "--approved", GH_VISIBILITY="PUBLIC")
+        self.assertEqual(out.stdout.strip(), "#7", out.stderr)
 
     def test_high_is_a_tier_between_critical_and_wanted(self):
         out = self.run_script("open", "high", "it is slow", "top.py")

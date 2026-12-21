@@ -125,5 +125,48 @@
     "D4": "c632d4a8f32db467"
    }
   }
+ },
+ "0.1.1": {
+  "files": {
+   "githooks/pre-push": "a88ec403d3963fd0",
+   "github/ISSUE_TEMPLATE/bug.md": "ff78d23eec85a5b4",
+   "github/pull_request_template.md": "86dfbba2f2d10312",
+   "azimuth/RULES.md": "9c3a5b845b75b60f",
+   "azimuth/azimuth.toml": "189c970c7e772840",
+   "azimuth/tickets/README.md": "879a1c8a03a869e5",
+   "azimuth/tickets/ideas.md": "8f581b2e37092b6e",
+   "azimuth/tools/check.py": "9f4b0a11ec19487c",
+   "azimuth/tools/check_rules.py": "d2c1b7ba10a2ce1f",
+   "azimuth/tools/close_ticket.py": "5beab6bb9bc86f5a",
+   "azimuth/tools/edit_ticket.py": "2bbc81c2188ac061",
+   "azimuth/tools/open_ticket.py": "685ec137315788c1",
+   "azimuth/tools/set_state.py": "f8f77e84a3cfd086",
+   "CLAUDE-stub.md": "d1d741e89af167ee"
+  },
+  "rows": {
+   "azimuth/RULES.md": {
+    "T1": "2cb35af92221fdad",
+    "T2": "6c066a76d30da31c",
+    "T3": "a79e17e5c80c022b",
+    "T4": "272e70a3c53a18eb",
+    "T5": "b68e77e726afcd21",
+    "T6": "67cefdea89f4ee50",
+    "L1": "d3da832233b6c533",
+    "L2": "3dfd59cd81b9b6e9",
+    "L3": "12a344258f1d1083",
+    "L4": "844e992df6cb88de",
+    "L5": "1708efff9c04827a",
+    "C1": "48aa3d2bf66015f4",
+    "C2": "07b133ce8ab114ae",
+    "C3": "72cf91663c455f50",
+    "C4": "80cfb552be61ca0b",
+    "C5": "aaa9a3033d4ac2b5",
+    "C6": "30053e8c49e1c302",
+    "D1": "da1cd12435b679b9",
+    "D2": "a056f38a95f6e260",
+    "D3": "81656751490557c9",
+    "D4": "c632d4a8f32db467"
+   }
+  }
  }
 }

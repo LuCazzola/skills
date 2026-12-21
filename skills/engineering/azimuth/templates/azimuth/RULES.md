@@ -8,7 +8,7 @@ How this repository is developed. Every rule says what enforces it, strongest fi
 4. **Review question**: a line of the pull-request template the author answers.
 5. **Judgement**: nothing enforces it. It is still the rule; nobody should take it for a guarantee.
 
-Change this file through `/azimuth:rule`. A rule moves up the list when something is built to enforce it. A row that cites a test names it in backticks after the ladder word, as in ``Test: `test_layers_stay_apart` ``; `tools/check_rules.py` fails when that test does not exist.
+Change this file through `/azimuth:rule`. A rule moves up the list when something is built to enforce it. A row enforced by a test or a lint rule names it in backticks after the ladder word, as in ``Test: `test_layers_stay_apart` ``; `tools/check_rules.py` fails when the name is missing or the test does not exist.
 
 ## Testing
 
@@ -29,8 +29,8 @@ Kinds of test file this repository accepts: <!-- filled in by /azimuth:init -->
 |---|---|---|---|
 | L1 | Lint is a short, chosen list of rules, each with its reason written beside it, at a pinned linter version. | A rule nobody can explain gets disabled; an unpinned linter fails on a day nothing changed. | Judgement |
 | L2 | The pre-push hook and CI run the same commands, through `.skills/azimuth/tools/check.py`. | One definition of "the checks pass". | Hook / CI |
-| L3 | An architecture rule (import layers, file layout, naming) is a test. | Prose about structure drifts; a test does not. | Test |
-| L4 | An API that was removed is banned by lint, with a message naming what replaced it. | It otherwise returns through old habits and old examples. | Lint |
+| L3 | An architecture rule (import layers, file layout, naming) is a test. | Prose about structure drifts; a test does not. | Judgement |
+| L4 | An API that was removed is banned by lint, with a message naming what replaced it. | It otherwise returns through old habits and old examples. | Judgement |
 | L5 | Every row of this file names what enforces it. A test that a row cites exists, and every test in the rule-test files (`[rules] rule_tests`) is cited by a row. | A rule without its check reads as a guarantee it is not, and a test without its rule cannot be judged. | Hook / CI: `.skills/azimuth/tools/check_rules.py` |
 
 ## Change flow
