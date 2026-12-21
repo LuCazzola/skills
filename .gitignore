@@ -1,0 +1,7 @@
+# The three repositories this one was built from, kept as a local backup
+/.old-repos/
+# Private notes and one-off scripts
+/plugin-handoff*
+/tmp.sh
+__pycache__/
+*.pyc
