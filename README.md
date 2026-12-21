@@ -15,12 +15,12 @@ and they use each other when a repo has more than one.
 </tr>
 <tr>
 <td align="center"><img src="skills/engineering/parallax/assets/logo.svg" width="56" alt=""><br><b>Parallax</b></td>
-<td><b>Agent-friendly, human-readable docs that follow the code.</b><br>It sets up the docs of a repo, tells a session when a change left them behind, and checks them against the code from an independent reading.</td>
+<td><b>Agent-friendly, human-readable docs that strictly follow the code.</b><br>It sets up the docs of a repo, tells a session when a change left them behind, and checks them against the code from an independent reading.</td>
 <td align="center"><a href="skills/engineering/parallax">skill</a></td>
 </tr>
 <tr>
 <td align="center"><img src="skills/engineering/azimuth/assets/logo.svg" width="56" alt=""><br><b>Azimuth</b></td>
-<td><b>Development rules that hold, because each one names the check behind it.</b><br>It writes the rules of a repo in one table, each with its lint, test or review question, and keeps tickets with one priority and one work state.</td>
+<td><b>Your repo's rulebook, enforced by checks instead of memory.</b><br>It writes the rules of a repo in one table, each with its lint, test or review question, and keeps tickets with one priority and one work state.</td>
 <td align="center"><a href="skills/engineering/azimuth">skill</a></td>
 </tr>
 <tr>
