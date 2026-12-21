@@ -1,6 +1,6 @@
 # azimuth: design
 
-Status (2026-12-21): version 0.1.0, the first from the single repository. The plugin is public: templates, tools with tests, and the four skills. `init` ran on one real repository with scheduled agents; `CHANGELOG.md` lists what that run changed. Parallax and pulsar are changed as "What changes in the other two" describes, and released. The three names are what a navigator reads from the sky: parallax fixes a position, an azimuth gives the direction, a pulsar keeps the time. The plugin was first named meridian.
+Status (2026-12-21): version 0.1.1. Version 0.1.0 was the first from the single repository; 0.1.1 fixes what the first move from meridian found. The plugin is public: templates, tools with tests, and the four skills. `init` ran on one real repository with scheduled agents; `CHANGELOG.md` lists what that run changed. Parallax and pulsar are changed as "What changes in the other two" describes, and released. The three names are what a navigator reads from the sky: parallax fixes a position, an azimuth gives the direction, a pulsar keeps the time. The plugin was first named meridian.
 
 ## The ecosystem
 

@@ -25,7 +25,7 @@ and they use each other when a repo has more than one.
 </tr>
 <tr>
 <td align="center"><img src="skills/engineering/pulsar/assets/logo.svg" width="56" alt=""><br><b>Pulsar</b></td>
-<td><b>Scheduled agents that ship while you sleep, in workflows you design, on your machine.</b><br>You write the milestones. Scheduled Claude Code agents plan, build, review and merge, and one page tells you in the morning what waits for you.</td>
+<td><b>Scheduled agents that ship while you sleep, in workflows you design, on your machine.</b><br>You write the milestones. Scheduled Claude Code agents plan, build, review and merge on a branch of their own, and one page tells you in the morning what waits for you. Their work reaches your main branch when you approve it, and your own sessions go on as before.</td>
 <td align="center"><a href="skills/engineering/pulsar">skill</a> &middot; <a href="https://lucazzola.github.io/skills/pulsar/">demo</a></td>
 </tr>
 </table>
