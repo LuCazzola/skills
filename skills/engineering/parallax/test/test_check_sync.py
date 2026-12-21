@@ -199,6 +199,15 @@ class Hook(unittest.TestCase):
         self.write("src/a.py", "a = 2\n")
         self.assertIn("src/a.py", self.run_hook("stop"))
 
+    def test_a_commit_with_docs_edited_in_an_earlier_turn_is_silent(self):
+        self.run_hook("session-start")
+        self.write("src/a.py", "a = 2\n")
+        self.write("docs/index.md", "# a is 2\n")
+        self.write("scripts/new.sh", "echo 1\n")      # untracked: code only once committed
+        self.assertIsNone(self.run_hook("stop"))
+        self.commit("change with its docs")
+        self.assertIsNone(self.run_hook("stop"))
+
     def test_commit_of_code_blocks(self):
         self.run_hook("session-start")
         self.write("src/a.py", "a = 2\n")

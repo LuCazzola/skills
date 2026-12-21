@@ -7,6 +7,7 @@ What changed in each release, newest first. `/parallax:init` reads this file whe
 **Fixed**
 
 - After `compare.py --stamp`, a file left old was called `yours`, and a later template change made it `changed`. Now the comparison looks in every release. A file left old at the last update is `behind`: named in one line, offered again only when the template changes.
+- The Stop hook asked for a sync already done. Docs edited in one turn and committed with the code in a later turn did not count, and a file that the commit made tracked counted as new code. Now a commit with docs in it is a commit whose docs moved with its code.
 
 ## 0.1.1 (2026-12-21)
 

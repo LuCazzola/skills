@@ -164,7 +164,9 @@ def stop(data, root, cfg, state_file):
             base = merge_base(root, old, head) if old else old
             committed = committed_paths(root, base, head)
             changed |= {p for p in committed if is_code(p, cfg) and seen.get(p) != file_hash(root, p)}
-            docs_moved = docs_moved or any(is_docs(p) and seen_docs.get(p) != file_hash(root, p) for p in committed)
+            # A commit is judged whole: docs in it moved with its code, also when they were
+            # edited in an earlier turn and committed only now.
+            docs_moved = docs_moved or any(is_docs(p) for p in committed)
     save_state(state_file, head, worktree, docs)
     if changed and not docs_moved and not unattended():
         # Not {"decision": "block"}: that shows the user a "hook error".
