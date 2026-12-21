@@ -45,5 +45,5 @@ when the page gives a reason for the design: the reason is a trade-off they may 
 
 Parallax keeps docs; it does not keep tickets. When a step says to record something:
 
-- If `.skills/meridian/meridian.toml` exists, file it with `python3 .skills/meridian/tools/open_ticket.py`, following `.skills/meridian/tickets/README.md`: an issue when something is broken, an idea when nothing is broken yet.
+- If `.skills/azimuth/azimuth.toml` exists, file it with `python3 .skills/azimuth/tools/open_ticket.py`, following `.skills/azimuth/tickets/README.md`: an issue when something is broken, an idea when nothing is broken yet.
 - Otherwise put it in your reply: where it is, what was observed, and what would confirm it. Say that it is stored nowhere, so the person can keep it their own way.

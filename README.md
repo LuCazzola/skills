@@ -118,9 +118,9 @@ so `init` warns you first.
 
 Parallax is one of three plugins. Each works alone, and they use each other when a repo has them.
 
-- [meridian](https://github.com/LuCazzola/meridian): development rules and tickets. When `gap`
-  or `dive` finds something worth keeping, it files it through meridian; without meridian it
-  reports it to you. Up to 0.5.0 parallax kept tickets itself: `meridian:init` moves them.
+- [azimuth](https://github.com/LuCazzola/azimuth): development rules and tickets. When `gap`
+  or `dive` finds something worth keeping, it files it through azimuth; without azimuth it
+  reports it to you. Up to 0.5.0 parallax kept tickets itself: `azimuth:init` moves them.
 - [pulsar](https://lucazzola.github.io/pulsar/): agents that work on the repo while you sleep.
   They start from these docs and keep them current.
 

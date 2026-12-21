@@ -2,6 +2,12 @@
 
 What changed in each release, newest first. `/parallax:init` reads this file when it updates a repository that already has the docs.
 
+## 0.7.1 (2026-12-21)
+
+**Changed**
+
+- The plugin meridian is now named azimuth. `gap` and `dive` file what they find through `.skills/azimuth/`. A repository still set up as meridian is moved by `/azimuth:init`; until then they report to you and file nothing.
+
 ## 0.7.0 (2026-12-20)
 
 From the first repository that ran parallax with scheduled agents.

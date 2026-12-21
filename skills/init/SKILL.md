@@ -112,7 +112,7 @@ rewritten before their decision, and the outcome is a docs edit or a recorded su
    two levels above this skill's base directory. It writes `version` into `parallax.toml`.
 
 A repo set up before tickets left parallax still has `docs/parallax/tools/open_ticket.py` and a
-Tickets section. Leave them as they are and tell the user that `meridian:init` moves them.
+Tickets section. Leave them as they are and tell the user that `azimuth:init` moves them.
 
 ## Update
 
