@@ -7,18 +7,20 @@
 when it is looked at from different positions.</i>
 </p>
 
-Parallax is a Claude Code plugin. It gives a repo docs for people and docs for agents, and moves
-them each time the code changes. Everything it builds is a file in `docs/parallax/`.
+Parallax is a Claude Code plugin. It gives a repo docs for people and docs for agents. Each time
+the code changes, it brings the docs up to date. Everything it builds is a file in
+`docs/parallax/`.
 
 ## Two positions
 
-Your project is seen from two positions. One is your agent's: it works in the code and changes
-more of it than you can read. The other is yours: the picture you supervise through. Left alone,
-the two drift apart.
+Two parties look at your project from two positions:
 
-The moment you think "that's not how I imagined it" is worth a look. It can be a stale page, a
-real bug, a design flaw or a misunderstanding. Parallax makes those moments visible and gives
-each one somewhere to go.
+- **Your agent.** It works in the code, and it changes more of it than you can read.
+- **You.** You supervise through your picture of the system.
+
+Left alone, the two drift apart. The moment you think "that's not how I imagined it" is worth a
+look. The cause can be a stale page, a real bug, a design flaw or a misunderstanding. Parallax
+makes these moments visible, and it gives each one a place to go.
 
 ## The one hard rule
 
@@ -42,10 +44,12 @@ Then, in the repo you want to document:
 /parallax:init
 ```
 
-It builds the docs, or ports yours after it shows you the mapping, and asks where to host them.
-Run it again after a plugin update: it shows what changed in the templates and replaces only what
-you accept. A file you changed is shown as a diff first, and no page is rewritten before you
-decide.
+`init` builds the docs. When the repo has docs already, it shows you how it maps them, then ports
+them. It asks where to host the site.
+
+Run it again after a plugin update. It shows what changed in the templates and replaces only
+what you accept. It shows a file that you changed as a diff first. It rewrites no page before
+you decide.
 
 Preview the docs at any time. This needs only Python:
 
@@ -55,40 +59,94 @@ python3 docs/parallax/tools/serve.py
 
 ## What you get
 
-Docs split by who reads them, as an MkDocs Material site with a dark mode and diagrams you can
-zoom:
+An MkDocs Material site, with a dark mode and diagrams that you can zoom. Its docs are split by
+who reads them:
 
-| Guide | For | Holds |
-|---|---|---|
-| **User Guide** | People who supervise the system | Design decisions and their consequences, to check against your own picture |
-| **Agent Guide** | Agents that do the work | Code map, recipes, testing, glossary |
-| **API** | Both | Reference generated from the code |
+<table>
+<tr>
+<th width="130" align="left">Guide</th>
+<th width="250" align="left">For</th>
+<th width="480" align="left">Holds</th>
+</tr>
+<tr>
+<td><b>User Guide</b></td>
+<td>People who supervise the system</td>
+<td>Design decisions and their consequences, to check against your own picture</td>
+</tr>
+<tr>
+<td><b>Agent Guide</b></td>
+<td>Agents that do the work</td>
+<td>Code map, recipes, testing, glossary</td>
+</tr>
+<tr>
+<td><b>API</b></td>
+<td>Both</td>
+<td>Reference generated from the code</td>
+</tr>
+</table>
 
-A page of the User Guide can hold more than text. It declares a block in a few lines of YAML, and
-the site draws it with no library:
+A page of the User Guide can hold more than text. The page declares a block in a few lines of
+YAML, and the site draws it with no extra library:
 
-| Block | Shows |
-|---|---|
-| `flow`, `states` | Steps or states the reader clicks, with variants to switch between |
-| `plot` | A rule of the code as a curve, with one slider |
-| `compare`, `tabs` | Before and after under one slider; the same thing in two forms |
-| `media` | A clip or picture that a script of your repo makes |
+<table>
+<tr>
+<th width="150" align="left">Block</th>
+<th width="710" align="left">Shows</th>
+</tr>
+<tr>
+<td><code>flow</code>, <code>states</code></td>
+<td>Steps or states the reader clicks, with variants to switch between</td>
+</tr>
+<tr>
+<td><code>plot</code></td>
+<td>A rule of the code as a curve, with one slider</td>
+</tr>
+<tr>
+<td><code>compare</code>, <code>tabs</code></td>
+<td>Before and after under one slider; the same thing in two forms</td>
+</tr>
+<tr>
+<td><code>media</code></td>
+<td>A clip or picture that a script of your repo makes</td>
+</tr>
+</table>
 
-A page about a sequence is told as a story: the figure stays in view while you scroll, and the
-step you read lights up. A docs check that needs no AI validates each block and each path a page
-cites.
+A page about a sequence is told as a story. The figure stays in view while you scroll, and the
+step that you read lights up. A docs check validates each block and each path that a page names.
+The check is a script: it needs no AI.
 
 ## The skills
 
-| Skill | When | Does |
-|---|---|---|
-| `parallax:init` | Once, and again after a plugin update | Builds or ports the docs, or updates an installed repo |
-| `parallax:sync` | After code changes, by itself | Moves pages to what the code does now, with the smallest edit |
-| `parallax:dive` | Sync doubts something, or you ask | A read-only diver asks whether what docs and code agree on looks like a bug. Also the whole-repo health check |
-| `parallax:gap` | Your picture differs from the docs | Reads the code and decides: stale doc, real issue, design flaw or misunderstanding |
+<table>
+<tr>
+<th width="150" align="left">Skill</th>
+<th width="210" align="left">When</th>
+<th width="500" align="left">Does</th>
+</tr>
+<tr>
+<td><code>parallax:init</code></td>
+<td>Once, and again after a plugin update</td>
+<td>Builds or ports the docs, or updates an installed repo</td>
+</tr>
+<tr>
+<td><code>parallax:sync</code></td>
+<td>After code changes, by itself</td>
+<td>Moves pages to what the code does now, with the smallest edit</td>
+</tr>
+<tr>
+<td><code>parallax:dive</code></td>
+<td>Sync doubts something, or you ask</td>
+<td>A read-only diver asks whether what docs and code agree on looks like a bug. Also the whole-repo health check</td>
+</tr>
+<tr>
+<td><code>parallax:gap</code></td>
+<td>Your picture differs from the docs</td>
+<td>Reads the code and decides: stale doc, real issue, design flaw or misunderstanding</td>
+</tr>
+</table>
 
-`sync` starts through a hook. When an agent ends a turn in which code changed, the hook sends it
-to sync, once for each change.
+`sync` starts through a hook. When an agent ends a turn in which code changed, the hook tells it
+to run `sync`. It does this once for each change.
 
 - The hook says nothing when the docs changed with the code, in the same turn or in the same
   commit.
@@ -106,30 +164,37 @@ CLAUDE.md           a short block between parallax markers, for agents without t
 .github/workflows/docs.yml    only if you host with GitHub Actions
 ```
 
-The rest of the repo stays as it was. A reason the agent inferred is marked "Inferred, not
-confirmed" until you confirm it.
+The rest of the repo stays as it was. When the agent infers the reason for a design decision, the
+page marks it "Inferred, not confirmed" until you confirm it.
 
 ## Hosting
 
-`init` asks. GitHub Actions is recommended; a local preview and your own host also work. On a
-private repo, GitHub Pages needs a paid plan and the site is public unless you are on Enterprise,
-so `init` warns you first.
+`init` asks where to host the site. GitHub Actions is the recommended choice. A local preview and
+your own host also work.
+
+On a private repo, GitHub Pages needs a paid plan, and the site is public unless you are on
+GitHub Enterprise. `init` warns you about this first.
 
 ## The set
 
 Parallax is one of three plugins. Each works alone, and they use each other when a repo has them.
 
-- [azimuth](../azimuth/README.md): development rules and tickets. When `gap`
-  or `dive` finds something worth keeping, it files it through azimuth; without azimuth it
-  reports it to you. Parallax once kept tickets itself: `azimuth:init` moves them.
+- [azimuth](../azimuth/README.md): development rules and tickets. When `gap` or `dive` finds
+  something worth keeping, it files a ticket through azimuth. Without azimuth, it tells you.
+  Older versions of parallax kept tickets themselves: `azimuth:init` moves them.
 - [pulsar](https://lucazzola.github.io/skills/pulsar/): agents that work on the repo while you sleep.
   They start from these docs and keep them current.
 
+## Status
+
+Version 0.1.2. Unit-tested. [CHANGELOG.md](CHANGELOG.md) lists what each
+release changed. Expect faults.
+
 ## Requirements
 
-- Claude Code. The automatic hook was tested on 2.1.319
-- Python 3.11+ and `git` (below 3.11 the hook stays silent and the checks don't run)
-- `uv` is optional and speeds up the first preview; Docker is never required
+- Claude Code. The automatic hook was tested on version 2.1.319
+- Python 3.11+ and `git`. Below 3.11 the hook stays silent and the checks do not run
+- `uv` is optional: it makes the first preview faster. Docker is never required
 
 API reference generation is Python first; other languages are best effort.
 
@@ -142,10 +207,9 @@ bash test/test_templates.sh          # needs Docker, for this repo's tests only
 
 `test/scenarios/` holds the pressure scenarios used to prove each skill against a baseline.
 
-After a change to a file under `templates/`, run `python3 scripts/compare.py --record`: it stores
-the hashes of this version's templates in `templates.lock.json`, which `init` uses to tell a file
-nobody changed from one the user changed. A test fails when the lock is behind. `CHANGELOG.md`
-has what changed in each release.
+After a change to a file under `templates/`, run `python3 scripts/compare.py --record`. It stores
+the hashes of this version's templates in `templates.lock.json`. `init` uses them to tell a file
+that nobody changed from a file that the user changed. A test fails when the lock is behind.
 
 ## License
 

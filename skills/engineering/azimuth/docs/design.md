@@ -60,9 +60,9 @@ azimuth makes a repository's development rules explicit and checkable, and keeps
 
 ### The rule model
 
-Derived from LeRoboLab, where the rules that hold are the ones something enforces. Every rule has four parts:
+Derived from a real repository, where the rules that hold are the ones something enforces. Every rule has four parts:
 
-| Part | Example (from LeRoboLab) |
+| Part | Example |
 |---|---|
 | **Rule** | An underscore name is never read or imported from outside its class or file. |
 | **Why** | A private name is its owner's to change. |
@@ -136,7 +136,7 @@ The ticket system moves from parallax unchanged in behaviour:
 - **The filing gate** (`auto_file_issues`): ask before publishing an issue on a public repository. Unattended sessions file an idea instead.
 - **Scripts** `open_ticket.py`, `edit_ticket.py`, `close_ticket.py`, and the bug issue template.
 
-azimuth adds the work states, so that the life of an issue is defined in one place. The triage half is the vocabulary LeRoboLab already uses:
+azimuth adds the work states, so that the life of an issue is defined in one place. The triage half is a vocabulary already in use in real repositories:
 
 | State | Meaning |
 |---|---|
@@ -234,11 +234,11 @@ Done in both working trees on 2026-12-19, uncommitted. Parallax's change is on t
 5. **pulsar adopts azimuth**: protocol, rules, config and dashboard as listed above.
 6. **The shared marketplace repository.**
 
-Proving ground: LeRoboLab already has almost every piece by hand (ruff with reasons, architecture tests, pre-push hook, PR template, tickets, triage labels). `azimuth:init` run there should reproduce its current setup with few differences; each difference is either a gap in azimuth or a rule LeRoboLab keeps for itself.
+Proving ground: a repository that already has almost every piece by hand (ruff with reasons, architecture tests, pre-push hook, PR template, tickets, triage labels). `azimuth:init` run there should reproduce its current setup with few differences; each difference is either a gap in azimuth or a rule that repository keeps for itself.
 
 ## Open decisions
 
 - **How strict the defaults are.** Built as: all default rules are offered at setup and none is silently installed. To revisit if a fixed, imposed set is wanted.
 - **Location of the ideas table.** Built as `.skills/azimuth/tickets/ideas.md`, which is hidden from casual browsing. `docs/tickets/ideas.md` would be more visible but claims a `docs/` path next to parallax.
 - **Languages.** The rule model is language-neutral; the default enforcement recipes (ruff, import-linter, pytest tiers) are Python-first, like parallax's API reference.
-- **Commit-message hook.** Not built: LeRoboLab follows the format without one. The rule stays at "Judgement" until someone wants it enforced.
+- **Commit-message hook.** Not built: the first repository follows the format without one. The rule stays at "Judgement" until someone wants it enforced.

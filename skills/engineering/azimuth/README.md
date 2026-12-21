@@ -6,34 +6,65 @@
 <i><b>azimuth</b>, noun: the direction of a star, given as an angle along the horizon from north.</i>
 </p>
 
-Azimuth is a Claude Code plugin. It writes down how a repo is developed, as rules that each name
-what checks them, and it keeps tickets with one priority and one work state. Everything it
-installs is a file in your repo.
+Azimuth is a Claude Code plugin. It does two things in a repo:
+
+- It writes down how the repo is developed, as rules. Each rule names what checks it.
+- It keeps tickets. Each issue has one priority and one work state.
+
+Everything it installs is a file in your repo.
 
 ## The one hard rule
 
 **Every rule names what enforces it.**
 
-Most repos have rules as habits. An agent cannot follow a habit it was never told, and a person
-forgets one under pressure. Azimuth writes each rule down in one table, with its reason and its
-check:
+Most repos keep their rules as habits. An agent cannot follow a habit that nobody told it. A
+person forgets a habit under pressure. Azimuth writes each rule in one table, with its reason and
+its check. Four rows of the default set:
 
-| ID | Rule | Why | Enforced by |
-|---|---|---|---|
-| T2 | A test is never edited to make it pass. | An edited test hides the regression it was there to catch. | Review question |
-| L4 | An API that was removed is banned by lint, with a message naming what replaced it. | It otherwise returns through old habits and old examples. | Lint |
-| L3 | An architecture rule (import layers, file layout, naming) is a test. | Prose about structure drifts; a test does not. | Test |
-| T6 | Verify end to end before calling something done. | Compiling is not working. | Judgement |
+<table>
+<tr>
+<th width="60" align="left">ID</th>
+<th width="380" align="left">Rule</th>
+<th width="290" align="left">Why</th>
+<th width="130" align="left">Enforced by</th>
+</tr>
+<tr>
+<td>T2</td>
+<td>A test is never edited to make it pass.</td>
+<td>An edited test hides the regression it was there to catch.</td>
+<td>Review question</td>
+</tr>
+<tr>
+<td>L4</td>
+<td>An API that was removed is banned by lint, with a message naming what replaced it.</td>
+<td>It otherwise returns through old habits and old examples.</td>
+<td>Lint</td>
+</tr>
+<tr>
+<td>L3</td>
+<td>An architecture rule (import layers, file layout, naming) is a test.</td>
+<td>Prose about structure drifts; a test does not.</td>
+<td>Test</td>
+</tr>
+<tr>
+<td>T6</td>
+<td>Verify end to end before calling something done.</td>
+<td>Compiling is not working.</td>
+<td>Judgement</td>
+</tr>
+</table>
 
-The last column is a ladder. A rule moves up when something is built to enforce it:
+The last column is a ladder, from strongest to weakest. A rule moves up when something is built
+to enforce it. "Judgement" says openly that nothing checks the rule:
 
 ```text
-Lint  >  Test  >  Hook / CI  >  Review question  >  Judgement
-strongest                                           said openly: nothing checks it
+Lint  >  Test  >  Hook or CI  >  Review question  >  Judgement
 ```
 
-A script keeps the table honest. `check_rules.py` fails when a row cites a test that is gone, or
-when a rule test has no row.
+A script keeps the table honest. `check_rules.py` fails in two cases:
+
+- a row names a test that does not exist;
+- a rule test has no row.
 
 ## Install
 
@@ -48,34 +79,51 @@ Then, in your repo:
 /azimuth:init
 ```
 
-It reads how the repo already works, proposes rules, and installs only what you accept. Run it
-again after a plugin update: it shows what changed and replaces nothing without a yes.
+`init` reads how the repo already works and proposes rules. It installs only what you accept.
+Run it again after a plugin update: it shows what changed, and it replaces nothing without your
+yes.
 
 ## Tickets that say where they stand
 
-Work that is left undone becomes a ticket: a GitHub issue, or a row in a table of ideas when
-GitHub is not there. Each issue has one priority and one work state, and the scripts keep it so.
+Work that is left undone becomes a ticket. The ticket is a GitHub issue, or a row in a table of
+ideas when the repo has no GitHub. Each issue has one priority and one work state. The scripts
+make sure that it never has two.
 
-```mermaid
-flowchart LR
-  T[needs-triage] --> A[ready-for-agent]
-  T --> H[needs-human]
-  T --> I[needs-info]
-  A --> P[in-progress] --> R[in-review] --> D([merged])
-  R --> C[changes-requested] --> P
-  A -.-> B[blocked] -.-> A
-```
+<p align="center"><img src="assets/work-states.svg" alt="The work states of an issue. needs-triage goes to ready-for-agent, needs-human, needs-info or wontfix. ready-for-agent goes to in-progress, in-review and merged. Review can send the work to changes-requested, and from there back to in-progress. A ready issue that waits for another issue goes to blocked, and comes back when that issue closes." width="860"></p>
 
-| Priority | Means |
-|---|---|
-| `Prio:CRITICAL` | Breaks a run, or may harm people, systems or data |
-| `Prio:HIGH` | To be solved first, though it breaks nothing |
-| `Prio:WANTED` | Worth doing, not urgent |
-| `Prio:MINOR` | Small, cheap fixes |
+Each work state is a label. The picture shows the default label names. `[labels]` in
+`.skills/azimuth/azimuth.toml` can give a state another name.
 
-- An issue never shows two states: `set_state.py` removes the old label when it sets the new one.
-- A task that waits for another issue is `blocked`, and is released when that issue closes.
-- A ticket is not opened twice: `open_ticket.py` looks for a duplicate first.
+<table>
+<tr>
+<th width="170" align="left">Priority</th>
+<th width="690" align="left">Means</th>
+</tr>
+<tr>
+<td><code>Prio:CRITICAL</code></td>
+<td>Breaks a run, or may harm people, systems or data</td>
+</tr>
+<tr>
+<td><code>Prio:HIGH</code></td>
+<td>To be solved first, though it breaks nothing</td>
+</tr>
+<tr>
+<td><code>Prio:WANTED</code></td>
+<td>Worth doing, not urgent</td>
+</tr>
+<tr>
+<td><code>Prio:MINOR</code></td>
+<td>Small, cheap fixes</td>
+</tr>
+</table>
+
+- Every new issue starts in `needs-triage`. It leaves that state only with evidence: a failing
+  test, or a command and its output.
+- An issue never shows two states. `set_state.py` removes the old label when it sets the new one.
+- An issue that waits for another issue is `blocked`. When every issue that blocks it closes,
+  `set_state.py --unblock` moves it back: to `ready-for-agent` if it was ready, else to
+  `needs-triage`.
+- A ticket is not opened twice. `open_ticket.py` looks for a duplicate first.
 
 ## What lands in your repo
 
@@ -85,22 +133,46 @@ flowchart LR
   azimuth.toml     the check commands, fast and full, and the label names
   tickets/          how tickets work, and the table of ideas
   tools/            check.py, check_rules.py and the ticket scripts
-.githooks/pre-push  runs the fast checks
-.github/            a bug template and a pull-request template
+.githooks/pre-push  runs the fast checks before each push
+.github/            an issue template for bugs and a pull-request template
+CLAUDE.md           a short block that tells agents where the rules and the checks are
 ```
 
-The tools need only Python and `gh`. Nothing runs on a server.
+The tools need only Python and `gh`. Nothing runs on a server. `init` asks before it turns the
+git hook on (`git config core.hooksPath .githooks`).
 
 ## The skills
 
-| Skill | When | Does |
-|---|---|---|
-| `azimuth:init` | Once, and again after a plugin update | Proposes rules from how the repo works, installs what you accept |
-| `azimuth:rule` | You want a rule | Adds or strengthens a rule, and proves that its check bites |
-| `azimuth:ticket` | Something is left undone | Files it: an issue, or a row in the ideas table |
-| `azimuth:triage` | Issues pile up | Moves an issue between work states, up to "ready for an agent" |
+<table>
+<tr>
+<th width="150" align="left">Skill</th>
+<th width="230" align="left">When</th>
+<th width="480" align="left">Does</th>
+</tr>
+<tr>
+<td><code>azimuth:init</code></td>
+<td>Once, and again after a plugin update</td>
+<td>Proposes rules from how the repo works, installs what you accept</td>
+</tr>
+<tr>
+<td><code>azimuth:rule</code></td>
+<td>You want a rule</td>
+<td>Adds or strengthens a rule, and proves that its check bites</td>
+</tr>
+<tr>
+<td><code>azimuth:ticket</code></td>
+<td>Something is left undone</td>
+<td>Files it: an issue, or a row in the ideas table</td>
+</tr>
+<tr>
+<td><code>azimuth:triage</code></td>
+<td>Issues pile up</td>
+<td>Moves an issue between work states, up to "ready for an agent"</td>
+</tr>
+</table>
 
-Claude starts `ticket` and `triage` by itself when the moment fits.
+Claude also starts `ticket` and `triage` by itself: `ticket` when work is left undone, `triage`
+when an issue must change state.
 
 ## The set
 
@@ -112,14 +184,15 @@ Azimuth is one of three plugins. Each works alone, and they use each other when 
 
 ## Status
 
-Unit-tested, and in use on one real repo with scheduled agents. [CHANGELOG.md](CHANGELOG.md) lists
-what that first run changed. Expect faults.
+Version 0.1.2. Unit-tested, and in use on one real repo with scheduled agents.
+[CHANGELOG.md](CHANGELOG.md) lists what each release changed. [docs/design.md](docs/design.md)
+holds the design. Expect faults.
 
 ## Requirements
 
 - Claude Code
 - Python 3.11+ and `git`
-- `gh` for GitHub issues. Without it you get the ideas table only
+- `gh`, for GitHub issues. Without it, azimuth keeps the table of ideas only
 
 ## Development
 
@@ -127,6 +200,10 @@ what that first run changed. Expect faults.
 python3 -m unittest discover -s test
 claude plugin validate .
 ```
+
+After a change to a file under `templates/`, run `python3 scripts/compare.py --record`. It stores
+the hashes of this version's templates in `templates.lock.json`. `init` uses them to tell a file
+that nobody changed from a file that the user changed. A test fails when the lock is behind.
 
 ## License
 

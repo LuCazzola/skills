@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" width="900" height="330" role="img" aria-label="Work states of an issue: needs-triage leads to ready-for-agent, needs-human, needs-info or wontfix. ready-for-agent leads to in-progress, in-review and merged; review can send work to changes-requested and back to in-progress. A ready issue that waits for another issue goes to blocked and back.">
+  <style>
+    .box { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.5; }
+    .start { fill: #ddf4ff; stroke: #0969da; }
+    .done { fill: #dafbe1; stroke: #1a7f37; }
+    .side { fill: #fff8c5; stroke: #9a6700; }
+    .wait { stroke-dasharray: 6 4; }
+    .line { stroke: #57606a; stroke-width: 1.5; fill: none; }
+    .dash { stroke-dasharray: 6 4; }
+    .head { fill: #57606a; }
+    text { font: 15px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #1f2328; text-anchor: middle; dominant-baseline: central; }
+    .note { font: italic 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #57606a; text-anchor: start; }
+    @media (prefers-color-scheme: dark) {
+      .box { fill: #161b22; stroke: #8b949e; }
+      .start { fill: #0c2d6b; stroke: #4493f8; }
+      .done { fill: #0f3a1f; stroke: #3fb950; }
+      .side { fill: #3d2e00; stroke: #d29922; }
+      .line { stroke: #8b949e; }
+      .head { fill: #8b949e; }
+      text { fill: #e6edf3; }
+      .note { fill: #8b949e; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="head" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+
+  <!-- triage -->
+  <rect class="box start" x="20" y="150" width="160" height="40" rx="6"/>
+  <text x="100" y="170">needs-triage</text>
+
+  <rect class="box" x="250" y="80" width="170" height="40" rx="6"/>
+  <text x="335" y="100">ready-for-agent</text>
+  <rect class="box side" x="250" y="150" width="170" height="40" rx="6"/>
+  <text x="335" y="170">needs-human</text>
+  <rect class="box side" x="250" y="210" width="170" height="40" rx="6"/>
+  <text x="335" y="230">needs-info</text>
+  <rect class="box" x="250" y="270" width="170" height="40" rx="6"/>
+  <text x="335" y="290">wontfix</text>
+
+  <path class="line" d="M180,170 C215,170 215,100 248,100" marker-end="url(#arrow)"/>
+  <path class="line" d="M180,170 L248,170" marker-end="url(#arrow)"/>
+  <path class="line" d="M180,170 C215,170 215,230 248,230" marker-end="url(#arrow)"/>
+  <path class="line" d="M180,170 C215,170 215,290 248,290" marker-end="url(#arrow)"/>
+
+  <!-- blocked -->
+  <rect class="box wait" x="250" y="10" width="170" height="40" rx="6"/>
+  <text x="335" y="30">blocked</text>
+  <path class="line dash" d="M310,80 L310,52" marker-end="url(#arrow)"/>
+  <path class="line dash" d="M360,52 L360,78" marker-end="url(#arrow)"/>
+
+  <!-- work -->
+  <rect class="box" x="480" y="80" width="150" height="40" rx="6"/>
+  <text x="555" y="100">in-progress</text>
+  <rect class="box" x="680" y="80" width="130" height="40" rx="6"/>
+  <text x="745" y="100">in-review</text>
+  <rect class="box done" x="840" y="80" width="50" height="40" rx="20"/>
+  <text x="865" y="100">✓</text>
+  <rect class="box" x="560" y="180" width="200" height="40" rx="6"/>
+  <text x="660" y="200">changes-requested</text>
+
+  <path class="line" d="M420,100 L478,100" marker-end="url(#arrow)"/>
+  <path class="line" d="M630,100 L678,100" marker-end="url(#arrow)"/>
+  <path class="line" d="M810,100 L838,100" marker-end="url(#arrow)"/>
+  <path class="line" d="M745,120 L745,178" marker-end="url(#arrow)"/>
+  <path class="line" d="M580,180 L580,122" marker-end="url(#arrow)"/>
+
+  <text class="note" x="840" y="140">merged</text>
+  <text class="note" x="480" y="270">yellow: waits for a person  ·  dashed: waits for another issue to close</text>
+</svg>
