@@ -15,17 +15,17 @@ and they use each other when a repo has more than one.
 </tr>
 <tr>
 <td align="center"><img src="skills/engineering/parallax/assets/logo.svg" width="56" alt=""><br><b>Parallax</b></td>
-<td><b>Documentation that follows the code.</b><br>It sets up the docs of a repo, tells a session when a change left them behind, and checks them against the code from an independent reading.</td>
+<td><b>Agent-friendly, human-readable docs that follow the code.</b><br>It sets up the docs of a repo, tells a session when a change left them behind, and checks them against the code from an independent reading.</td>
 <td align="center"><a href="skills/engineering/parallax">skill</a></td>
 </tr>
 <tr>
 <td align="center"><img src="skills/engineering/azimuth/assets/logo.svg" width="56" alt=""><br><b>Azimuth</b></td>
-<td><b>Development rules that each name what enforces them.</b><br>It writes the rules of a repo in one table, each with its lint, test or review question, and keeps tickets with one priority and one work state.</td>
+<td><b>Development rules that hold, because each one names the check behind it.</b><br>It writes the rules of a repo in one table, each with its lint, test or review question, and keeps tickets with one priority and one work state.</td>
 <td align="center"><a href="skills/engineering/azimuth">skill</a></td>
 </tr>
 <tr>
 <td align="center"><img src="skills/engineering/pulsar/assets/logo.svg" width="56" alt=""><br><b>Pulsar</b></td>
-<td><b>Agents that work on the repo while you sleep.</b><br>You write the milestones. Scheduled Claude Code agents plan, build, review and merge on your machine, and one page tells you in the morning what waits for you.</td>
+<td><b>Scheduled agents that ship while you sleep, in workflows you design.</b><br>You write the milestones. Scheduled Claude Code agents plan, build, review and merge on your machine, and one page tells you in the morning what waits for you.</td>
 <td align="center"><a href="skills/engineering/pulsar">skill</a> &middot; <a href="https://lucazzola.github.io/skills/pulsar/">demo</a></td>
 </tr>
 </table>
