@@ -1,23 +1,23 @@
 {
   "name": "lucazzola",
-  "description": "Parallax, azimuth and pulsar: docs that follow the code, rules that name what enforces them, and agents that work on a schedule.",
+  "description": "Claude Code plugins for repos that AI agents work on: docs that strictly follow the code, a rulebook enforced by checks, and scheduled agents that ship while you sleep.",
   "owner": {
     "name": "Luca Cazzola"
   },
   "plugins": [
     {
       "name": "parallax",
-      "description": "Documentation that follows the code.",
+      "description": "Agent-friendly, human-readable docs that strictly follow the code.",
       "source": "./skills/engineering/parallax"
     },
     {
       "name": "azimuth",
-      "description": "Development rules that each name what enforces them, plus tickets and work states for what is left undone.",
+      "description": "Your repo's rulebook, enforced by checks instead of memory, plus tickets that say what's next and store your ideas.",
       "source": "./skills/engineering/azimuth"
     },
     {
       "name": "pulsar",
-      "description": "Scheduled local agents that plan, build, review and merge while you sleep.",
+      "description": "Scheduled agents that ship while you sleep, in workflows you design, on your machine.",
       "source": "./skills/engineering/pulsar"
     }
   ]

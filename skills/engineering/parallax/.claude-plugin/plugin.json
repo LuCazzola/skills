@@ -1,6 +1,6 @@
 {
   "name": "parallax",
-  "description": "Docs for two readers, humans and agents, that always follow the code.",
+  "description": "Agent-friendly, human-readable docs that strictly follow the code.",
   "version": "0.1.0",
   "author": {
     "name": "Luca Cazzola"
