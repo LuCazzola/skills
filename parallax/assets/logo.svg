@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Parallax logo: two viewers see one object at two different positions">
+  <defs>
+    <linearGradient id="x-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b2250"/><stop offset="1" stop-color="#0b0e24"/></linearGradient>
+    <radialGradient id="x-glow"><stop offset="0" stop-color="#ffffff" stop-opacity=".55"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="x-b1" gradientUnits="userSpaceOnUse" x1="60" y1="60" x2="92" y2="12"><stop offset="0" stop-color="#5eb0ff"/><stop offset="1" stop-color="#5eb0ff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="x-b2" gradientUnits="userSpaceOnUse" x1="60" y1="60" x2="28" y2="108"><stop offset="0" stop-color="#ffb84d"/><stop offset="1" stop-color="#ffb84d" stop-opacity="0"/></linearGradient>
+    <clipPath id="x-clip"><rect width="120" height="120" rx="27"/></clipPath>
+  </defs>
+  <rect width="120" height="120" rx="27" fill="url(#x-bg)"/>
+  <rect x=".75" y=".75" width="118.5" height="118.5" rx="26.25" fill="none" stroke="#ffffff" stroke-opacity=".16" stroke-width="1.5"/>
+  <g clip-path="url(#x-clip)">
+    <circle cx="14" cy="27" r="1.3" fill="#f4f6ff" opacity=".45"/>
+    <circle cx="25" cy="27" r="1.3" fill="#f4f6ff" opacity=".45"/>
+    <circle cx="48" cy="27" r="1.3" fill="#f4f6ff" opacity=".45"/>
+    <circle cx="60" cy="27" r="1.3" fill="#f4f6ff" opacity=".45"/>
+    <circle cx="72" cy="27" r="1.3" fill="#f4f6ff" opacity=".45"/>
+    <circle cx="95" cy="27" r="1.3" fill="#f4f6ff" opacity=".45"/>
+    <circle cx="106" cy="27" r="1.3" fill="#f4f6ff" opacity=".45"/>
+    <line x1="34" y1="95" x2="81.8" y2="27" stroke="#5eb0ff" stroke-width="2.8" stroke-linecap="round"/>
+    <line x1="86" y1="95" x2="38.2" y2="27" stroke="#ffb84d" stroke-width="2.8" stroke-linecap="round"/>
+    <circle cx="81.8" cy="27" r="5.2" fill="#0f1433" stroke="#5eb0ff" stroke-width="2.4"/>
+    <circle cx="38.2" cy="27" r="5.2" fill="#0f1433" stroke="#ffb84d" stroke-width="2.4"/>
+    <circle cx="60" cy="58" r="17" fill="url(#x-glow)"/>
+    <circle cx="60" cy="58" r="7.5" fill="#f4f6ff"/>
+    <circle cx="34" cy="95" r="7" fill="#5eb0ff"/>
+    <circle cx="86" cy="95" r="7" fill="#ffb84d"/>
+  </g>
+</svg>
