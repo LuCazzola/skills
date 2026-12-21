@@ -1,0 +1,73 @@
+# pulsar configuration for this repository
+
+version = "0.1.0"   # the plugin version that set up or last updated this repository
+
+[checks]
+# Used only when the repository has no .skills/azimuth/azimuth.toml, which otherwise defines the checks.
+# Commands that must pass before a pull request is opened and before it is merged.
+# test = "pytest -q"
+
+[environment]
+# Shell command run in the fresh working copy before each session.
+# setup = "conda activate myenv && pip install -e ."
+# Roles that need the setup. A `plan` session only reads, so it skips it by default.
+# Add "plan" when the planner or the reporter runs something the setup provides: a check
+# command, a dataset the setup links, a tool it installs. Without it those sessions see a
+# bare clone.
+# setup_roles = ["code", "review"]
+
+[sandbox]
+# Bash commands run in Claude Code's sandbox: writes stay in the working copy,
+# network is limited to allowed_domains.
+bash_sandbox = true
+allowed_domains = ["github.com", "api.github.com"]
+# Optional filesystem limits, in Claude Code's sandbox path syntax. Typical for a public
+# repository: hide the home folder and open only the package cache.
+# deny_read = ["~"]
+# allow_read = ["~/.cache/uv", "~/.gitconfig"]
+# allow_write = ["~/.cache/uv"]
+# Open caches, never a folder of installed tools (~/.local/share/uv/tools, ~/.local/bin):
+# other projects run what is in it. Point such a tool at a folder in the working copy.
+# Filled in by /pulsar:init. `pulsar sync` refuses to schedule while this is empty.
+verified = ""
+
+[protect]
+# Files only the human changes, on top of pulsar's own. Agents cannot edit them or push a
+# branch that changes them. A name with no "/" is that file at any depth; a single name
+# ending in "/" is that folder at any depth; anything else is a path from the top.
+# Good candidates: steering files, CI workflows, test and lint configuration.
+paths = []
+
+[merge]
+# By default the reviewer merges every pull request it approves, yours included, so nothing
+# waits for you to press a button. An agent cannot change a protected file in any case: the
+# guard refuses its edit and its push. These two lists name what you merge yourself instead.
+# A pull request that touches one of these paths (same syntax as [protect] paths):
+owner_merges = []
+# No agent merges into these branches. Typical use: agents merge into "dev", the target of
+# the constellations, and you merge dev into "main" when you choose, as a release.
+owner_branches = []
+
+[report]
+# The page "<repo>:Pulsar" shows the project on a phone: report, milestones, open work,
+# constellations, last runs. After each constellation pass the runner writes the state
+# the page reads to a Claude Sheet in your account: put its link here. /pulsar:init
+# creates the sheet and the page. Each write is one short session. Empty means no page.
+sheet = ""
+
+[notify]
+# A push notification to your phone, through the Claude app, when something newly waits for
+# you: an issue that needs you, an approved pull request you merge yourself, a constellation
+# that could not start. Each notice is one short session. Off by default.
+push = false
+
+[budget]
+# Stops new sessions once reached; a session that runs is never cut for it. The amounts are
+# what Claude Code reports for each session: on a subscription, the price the same use would
+# have by the token, so read them as a measure of usage. Empty or 0 means no limit.
+# daily_usd = 60     # all the repository's agent sessions since midnight
+# run_usd = 25       # one run of a constellation
+
+[schedule]
+# Schedules in agent files are systemd calendar expressions in this time zone.
+timezone = ""

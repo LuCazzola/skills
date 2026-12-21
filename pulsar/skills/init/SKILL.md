@@ -1,0 +1,137 @@
+---
+name: init
+description: Set up this repository for pulsar agents - sandbox, rules, protocol and the first agent.
+disable-model-invocation: true
+---
+
+Everything you say to the user follows `${CLAUDE_PLUGIN_ROOT}/templates/pulsar/WRITING.md`: the conclusion first, short sentences, lists, and no fact lost to brevity.
+
+Set up the current repository so scheduled Claude Code agents can advance it. Templates live in `${CLAUDE_PLUGIN_ROOT}/templates`. Write everything in the target repository in English.
+
+Two cases change the steps below; read the one that applies first.
+
+**The repository already has work in it** (code, issues, milestones, pull requests). Nothing of it is touched without a yes. Before the interview, read and report in one short list:
+
+- **Milestones:** each open one, checked against the table in `${CLAUDE_PLUGIN_ROOT}/skills/milestone/SKILL.md`. Name the ones the planner cannot work from and offer to complete them by that skill's interview. An open milestone the agents must leave alone gets closed or loses its due date by the user, not by you.
+- **Issues:** the agents take only issues in the work state `ready-for-agent`. Open issues without a work state stay untouched; ask which ones the agents may take, and label only those.
+- **Pull requests and branches:** the reviewer reviews every open pull request, because the protected default branch accepts no merge without its status. It merges only the agents' own (`claude/` branches); the human's it reviews and leaves for the human to merge. Name the open pull requests this will reach. Existing branches are protected from the agents.
+- **CI and checks:** use the commands the existing CI runs, so the agents' checks and the CI agree.
+- **The human's own flow:** step 5 protects the default branch for administrators too. Say plainly that from then on the user also merges through pull requests, and get a yes before it.
+
+**An older `.pulsar/` exists** (pulsar before 2026-12-20). Move it with `git mv .pulsar .skills/pulsar`, point the hook in `.claude/settings.json` at the new path, and go on as for an update.
+
+**`.skills/pulsar/` already exists.** This is an update, not a setup: do the section "Update" at the end of this file, and none of the numbered steps it does not name.
+
+## 1. Preconditions
+
+- The directory is a git repository with a GitHub remote, and `gh api repos/{owner}/{repo}` succeeds.
+- The working tree is clean.
+
+Stop and say what is missing if either fails.
+
+## 2. Sibling plugins
+
+Pulsar works alone, and works better beside two independent plugins. Check for each, recommend it when its skill is available and its marker is absent, and wait for the user's choice:
+
+- **azimuth** (`.skills/azimuth/azimuth.toml`, set up with `/azimuth:init`): development rules, the check commands, tickets and work states. With it, agents follow `.skills/azimuth/RULES.md` and run `.skills/azimuth/tools/check.py`; `[checks]` in `.skills/pulsar/config.toml` stays empty.
+- **parallax** (`docs/parallax/parallax.toml`, set up with `/parallax:init`): docs that follow the code. With it, agents start every session from its pages and keep them current.
+
+With azimuth present, read `[tickets] auto_file_issues` in `.skills/azimuth/azimuth.toml` and tell the user that where it says to ask first, unattended agents file an idea instead of an issue.
+
+## 3. Interview
+
+Ask only what the repository cannot tell you. Inspect it first (languages, manifests, existing CI, tests), then ask in one round:
+
+- **Checks:** only without azimuth. Confirm the commands you found for test, lint and build, or ask for them. An empty repository has none yet.
+- **Project rules:** rules every agent must obey beyond the built-in ones. For each, agree on what enforces it (a check command, a hook pattern). A rule with no enforcement goes into the builder's agent file as guidance instead.
+- **Protected files:** what only the human changes, for `[protect] paths`. Propose the steering files, the CI workflows, and the files that decide what the checks run (test and lint configuration, tolerances); the user confirms the list.
+- **Environment:** the command that builds a fresh clone, for `[environment] setup`. Run it once in a clean clone on this machine before writing it down: a lockfile for another platform fails here, not at 3 a.m. Ask whether a `plan` agent (the planner, the reporter) runs anything the setup provides; if so, set `setup_roles = ["plan", "code", "review"]`.
+- **Constellations:** which of `nightly-dev` (planner, builder, reviewer), `morning-report` (reporter), `weekly-upkeep` (gardener, reviewer), `midday-triage` (planner) and `hotfix` (builder, reviewer; by hand only) to install (all five by default), when each starts, and the time zone.
+- **Builder method:** `lion` (one session does everything; cheap, the default) or `elephant-goldfish` (the session plans and reviews, memoryless subagents implement; costs more usage, catches more). Schedules are systemd calendar expressions such as `*-*-* 03:00:00`; check one with `systemd-analyze calendar`.
+- **Milestones:** when no open milestone is fit for the planner, the first one to three, each a sentence on the outcome for now; step 7 completes them.
+
+## 4. Install files
+
+1. Copy `templates/pulsar/` to `.skills/pulsar/`.
+2. Merge `templates/claude/settings.json` into `.claude/settings.json`, keeping existing entries.
+3. Append `templates/CLAUDE.section.md` to `CLAUDE.md`, creating the file if needed.
+4. Fill `.skills/pulsar/config.toml` (`[checks]`, `[environment] setup`, `[schedule] timezone`), each constellation's `schedule`, the builder's `method`, and the "Project rules" table in `RULES.md` from the interview.
+
+Done when `echo '{"tool_name":"Edit","tool_input":{"file_path":".skills/pulsar/RULES.md"}}' | CLAUDE_PROJECT_DIR=. python3 .skills/pulsar/hooks/guard.py` exits with status 2.
+
+## 5. Sandbox
+
+On a public repository, where issues can hold text written by anyone, also set `deny_read = ["~"]` under `[sandbox]` and open only what the build needs with `allow_read` and `allow_write`.
+
+What to open, and what to keep shut:
+
+- **A cache is fine** (`~/.cache/uv`, `~/.cache/pip`, `~/.npm`): it holds downloads, and a wrong entry costs a download.
+- **A folder of installed tools is not** (`~/.local/share/uv/tools`, `~/.local/bin`, a global `node_modules`): other projects run what is in it, outside any sandbox. When a check wants to write there, point the tool at a folder inside the working copy instead: for uv, `UV_TOOL_DIR="$PWD/<a git-ignored folder>"` in the check command or the setup.
+- **The working copy needs nothing:** each session runs in its own clone, which stands alone. Do not open pulsar's own folder (`~/.local/share/pulsar`).
+- Run every check command once inside the sandbox before you call it verified. A check that needs a path the sandbox hides fails at night, and the session reports it as a blocker.
+
+Agents run on this machine as headless sessions in auto mode. Every item must pass before the sandbox counts as verified. Show the user the list with a pass or fail for each.
+
+1. **Runner.** Run `pulsar install`. `claude`, `git`, `gh`, `bwrap` and `socat` are on the PATH, and `loginctl show-user "$USER" -p Linger` says `yes` (otherwise timers stop when the user logs out; the fix is `loginctl enable-linger`).
+2. **Bash sandbox.** `claude -p "Run the command: true" --settings '{"sandbox":{"enabled":true,"failIfUnavailable":true}}' < /dev/null` starts and succeeds. On Ubuntu it can fail with an AppArmor message about user namespaces; the fix is to install bubblewrap's AppArmor profile as described at https://code.claude.com/docs/en/sandboxing, which needs `sudo` and is the user's step.
+3. **Network allowlist.** `[sandbox] allowed_domains` in `config.toml` lists GitHub plus only the hosts the project's checks need (package indexes, dataset hosts). Propose the list from the manifests and confirm it.
+4. **Scoped GitHub tokens, one per role.** Run `pulsar tokens`: it prints the exact file names the runner reads for this repository (the repository's name in lower case, other characters as `-`) and says what is missing. Never guess a name: a file under another spelling is not read, and the sessions then run without a token. The user creates two fine-grained personal access tokens, both limited to this repository:
+
+   | File | Token | Why |
+   |---|---|---|
+   | `<name>.env` | Read and write on contents, issues and pull requests. **No** commit statuses. | Every role reads it. A session that builds or plans cannot post the status that unlocks a merge, whatever it runs. |
+   | `<name>.review.env` | The same, plus read and write on commit statuses. | Only the reviewer's sessions read it. |
+
+   Each file has mode 600 and one line `GH_TOKEN=<token>`. Never read or print a file's contents; `pulsar tokens` checks that they exist and are private. The remote must be HTTPS with `gh auth setup-git` in place so `git push` uses the same token. Without the files, sessions fall back to the user's full GitHub login, which fails this item, and the preflight refuses to start a constellation.
+5. **Branch protection.** The default branch requires a pull request, requires the status check `pulsar/review`, and applies to administrators (`enforce_admins`), because agents push with the user's own GitHub identity. Read the current state with `gh api repos/{owner}/{repo}/branches/<default>/protection`. If it is missing, show the exact change and apply it only after the user agrees. Applying it also stops the user from pushing to the default branch directly; say so. Say this too: from now on nothing merges without the reviewer's status, so while pulsar is paused the user's own pull requests cannot merge either. `pulsar waiting` lists them, and `pulsar review <pr>` reviews one during a pause.
+6. **Guard hook.** The check at the end of step 4 passed.
+7. **Labels.** Create the label `ci` (`gh api repos/{owner}/{repo}/labels`). The work-state labels depend on azimuth:
+   - **With azimuth:** create none. Azimuth owns the states and may give a state another label name (`[labels]` in `.skills/azimuth/azimuth.toml`); a second label for the same state would show an issue in two states. Run `python3 .skills/azimuth/tools/set_state.py --stray`: it lists state labels the mapping does not use. Offer to delete each, after moving its issues with `set_state.py`.
+   - **Without azimuth:** one label per work state: `ready-for-agent`, `in-progress`, `in-review`, `changes-requested`, `blocked`, `ready-for-human`.
+
+When all pass, set `[sandbox] verified` to today's date. If any fails, leave it empty and tell the user what remains.
+
+## 6. The project on a phone
+
+The human checks the project from a phone on a page named `<repo>:Pulsar`, an artifact in their Claude account. It shows the report, what waits for them, milestones, open work, constellations and the last runs. The runner keeps it current by itself: after each constellation pass it writes the state to a Claude Sheet in the user's account, and the page reads that sheet through Claude Docs. This works the same for a public and a private repository, and nothing goes to GitHub. Each write is one short session.
+
+Creating the page needs tools to publish an artifact. Without them, say that the page must be created from a session that has them, and go on. The user may also want no page. On a yes:
+
+1. Create an artifact of the Sheets type titled `<repo>:Pulsar data`, and put its link in `sheet` under `[report]` in `.skills/pulsar/config.toml`.
+2. Copy `${CLAUDE_PLUGIN_ROOT}/templates/artifact/index.html`. Replace `__OWNER__` and `__REPO__`, and `__SHEET__` with the sheet's link. Replace `__LOGO__` with the repository's logo as a `data:image/...;base64,` URI (png, jpeg, webp, gif or svg, at most 300 kB; look for an image named `logo` and for the first image of the README, and the user confirms), or with nothing when there is none: the page then shows the first letter of the name.
+3. Publish it with the title `<repo>:Pulsar`, then declare its capability: `{"mcp": {"servers": [{"server": "Claude Docs", "tools": ["read"]}]}}`.
+4. Give the user the link once. The page is empty until the first pass; `pulsar publish` fills it at once.
+
+## 7. Milestones
+
+First the milestone `Issueless`, in every repository: it holds every open issue no other milestone claims, it is never closed, and the planner works through it after the dated milestones. Create it when it is missing, with no due date:
+
+```bash
+gh api "repos/{owner}/{repo}/milestones" -f title="Issueless" -f description="Every open issue that no other milestone claims. Its goal is its name: no open issue left. Always open; the planner fills it, questions its oldest issues against the code, and moves an issue out when another milestone needs it."
+```
+
+Tell the user what it does to existing issues: the planner puts each open issue of theirs that has no milestone into it, and closes the ones the code has overtaken, each with its evidence.
+
+Write each milestone from the interview as `${CLAUDE_PLUGIN_ROOT}/skills/milestone/SKILL.md` describes: the same interview, description and command. The planner writes the tasks on its first run. Later milestones come from `/pulsar:milestone`.
+
+## 8. Commit and hand over
+
+Commit the new files on a branch named `claude/pulsar-init` and open a pull request (the default branch is now protected). Ask the user to merge it now and to say so. Then use the `sync` skill: it creates the timers. If the user merges it later, the timers appear at the next session opened in this repository, through the hook installed in step 4. `pulsar run <repo>-nightly-dev` starts a first run by hand.
+
+## Update
+
+For a repository where pulsar is already installed. Nothing is replaced without a yes, and a file the user changed is never overwritten unseen. The agents keep their timers during the update; pause them first (`pulsar pause`) when a run could start in the middle, and resume at the end.
+
+1. **Compare.** Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/compare.py"`, and read `${CLAUDE_PLUGIN_ROOT}/CHANGELOG.md` from the installed version up. Tell the user the installed version and the plugin's, then what is new in a few lines, then three lists:
+   - **The same**: a count.
+   - **Changed by the user**: `yours` (the template did not change: it stays) and `changed` (the template changed too).
+   - **New or changed in the templates**: `new` and `update` (the user never touched these).
+2. **Files.** Offer `new` and `update` together; on a yes, `compare.py --apply <path> …`. For each `changed` file show `compare.py --diff <path>` and let the user take the template, keep theirs, or merge the two by hand. `yours` stays. A constellation renamed in the templates is offered as a rename of the user's file, keeping its schedule. An agent file the user tuned (model, effort, limits) keeps those lines when the rest is taken from the template.
+3. **Rules.** `RULES.md` is compared row by row, and the rows under "Project rules" are the user's. For each row marked `update`, `new` or `changed`, show the installed row and the template's row together and replace or add it only on a yes. A row marked `taken` is a new rule of pulsar whose number the user gave to a rule of their own: on a yes, move the user's rule to the next free number, change every mention of its old number in the repository, and add pulsar's row under its own number.
+4. **Configuration.** Add each key that `config.toml` lacks, with the template's comment and default. Every new key is off or neutral by default; name the ones that change what the agents do and ask for each: `[merge]` (which pull requests the owner merges), `[budget]`, `[notify]`.
+5. **Shared files.** For `merge` on `.claude/settings.json`, add or correct the hooks the report lists and keep every other entry. For the section in `CLAUDE.md`, replace only that section.
+6. **The runner.** Run `"${CLAUDE_PLUGIN_ROOT}/bin/pulsar" install`. It replaces the installed runner; when `pulsar doctor` (step 8) said the installed copy differs from the plugin's and the user patched it by hand, say that the patch is lost and ask first.
+7. **Tokens and GitHub.** Item 4 of step 5 (a token per role) when the reviewer has no token of its own (`pulsar tokens` shows it). Create the milestone `Issueless` when it is missing (step 7). With azimuth installed, create no state label: its own update does that. Without it, create the label of each state added since (`blocked`).
+8. **Check.** Run `pulsar doctor . --plugin "${CLAUDE_PLUGIN_ROOT}/bin/pulsar"`. Report each line that says FAIL with its fix, and fix what the user accepts. Do not call the update done while a line fails without the user's word that it may.
+9. **The page.** When `[report] sheet` is set, build the page again from `templates/artifact/index.html` with the same placeholders and publish it to the same artifact, then `pulsar publish`. Open it and look at it.
+10. **Finish.** Run `compare.py --stamp`. Commit on a branch, open a pull request, and after it merges run the `sync` skill. A restless run that is going reloads the new runner by itself at its next run. Report what was replaced, what was kept and what is left open.

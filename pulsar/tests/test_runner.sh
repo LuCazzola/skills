@@ -1,0 +1,206 @@
+#!/usr/bin/env bash
+# Tests bin/pulsar with a stub `claude`, a throwaway repository and no systemctl calls.
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+TMP="$(mktemp -d)"
+export PULSAR_HOME="$TMP/state" PULSAR_UNIT_DIR="$TMP/units" PULSAR_NO_SYSTEMCTL=1 PULSAR_CONFIG="$TMP/config"
+export PULSAR_PREFLIGHT=off  # the preflight has its own tests below; the others run without a token
+R="python3 $ROOT/bin/pulsar"
+fail=0
+ok() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fail=1; fi; }
+commit() { git -c user.name=test -c user.email=test@example.com commit -q "$@"; }
+
+# Stub claude: records its arguments and working directory, prints a JSON result.
+mkdir -p "$TMP/bin"
+cat > "$TMP/bin/claude" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$@" > "$STUB_OUT/args"; pwd > "$STUB_OUT/cwd"
+echo "${ANTHROPIC_API_KEY:-unset}" > "$STUB_OUT/key"; echo "${PULSAR_CAN:-unset}" > "$STUB_OUT/can"
+echo "${ENABLE_CLAUDEAI_MCP_SERVERS:-unset}" > "$STUB_OUT/connectors"; echo "${GH_TOKEN:-unset}" > "$STUB_OUT/token.${PULSAR_CAN:-none}"
+n=$(( $(cat "$STUB_OUT/calls" 2>/dev/null || echo 0) + 1 )); echo $n > "$STUB_OUT/calls"
+if [ $n -ge 5 ]; then msg="nothing to do"; else msg="did the thing"; fi
+if [ -s "$STUB_OUT/write-report" ]; then cat "$STUB_OUT/write-report" > .pulsar-run/report.md; msg="No docs need updating."; fi
+echo "{\"result\":\"$msg\",\"session_id\":\"abc-123\",\"total_cost_usd\":0.1,\"is_error\":false}"
+EOF
+chmod +x "$TMP/bin/claude"
+export PATH="$TMP/bin:$PATH" STUB_OUT="$TMP" ANTHROPIC_API_KEY=should-be-removed
+
+# A repository with pulsar installed and one scheduled agent.
+cd "$TMP" && git init -q --bare -b main demo.git && git clone -q demo.git checkout 2>/dev/null && cd checkout || exit 1
+git checkout -q -b main
+mkdir -p .skills/pulsar .claude && cp -r "$ROOT/templates/pulsar/." .skills/pulsar/ && cp "$ROOT/templates/claude/settings.json" .claude/
+sed -i 's/^verified = ""/verified = "2026-12-19"/; s/^timezone = ""/timezone = "Europe\/Rome"/' .skills/pulsar/config.toml
+sed -i '/^loop = /d; /^max_rounds = /d' .skills/pulsar/constellations/nightly-dev.toml  # the loop has its own test below
+sed -i 's|^# setup = .*|setup = "echo built >> ../setup-ran"|; s|^# deny_read = .*|deny_read = ["~"]|' .skills/pulsar/config.toml
+git add -A && commit -m init && git push -q origin main
+
+$R install >/dev/null
+ok "install copies the runner"      '[ -x "$PULSAR_HOME/bin/pulsar" ]'
+out="$($R sync . 2>&1)"
+ok "sync creates the builder"       'echo "$out" | grep -q "create .*demo-builder"'
+ok "sync creates the constellation" 'echo "$out" | grep -q "create .*demo-nightly-dev "'
+ok "an agent has no timer of its own" '[ ! -e "$PULSAR_UNIT_DIR/pulsar-demo-builder.timer" ]'
+ok "timer has schedule and zone"    'grep -q "OnCalendar=\*-\*-\* 01:00:00 Europe/Rome" "$PULSAR_UNIT_DIR/pulsar-demo-nightly-dev.timer"'
+ok "timer catches up missed runs"   'grep -q "Persistent=true" "$PULSAR_UNIT_DIR/pulsar-demo-nightly-dev.timer"'
+ok "service runs the installed copy" 'grep -q "ExecStart=$PULSAR_HOME/bin/pulsar run demo-builder" "$PULSAR_UNIT_DIR/pulsar-demo-builder.service"'
+ok "sync warns when the token file is missing" '$R sync . 2>&1 >/dev/null | grep -q "warning: no token file for code sessions: $PULSAR_CONFIG/demo.env is missing"'
+ok "tokens names the file the runner reads" '$R tokens | head -1 | grep -q "^$PULSAR_CONFIG/demo.env " && ! $R tokens >/dev/null'
+mkdir -p "$PULSAR_CONFIG" && echo "GH_TOKEN=x" > "$PULSAR_CONFIG/demo.env" && chmod 644 "$PULSAR_CONFIG/demo.env"
+ok "a token file others can read is a problem" '$R tokens | grep -q "can be read by other users"'
+chmod 600 "$PULSAR_CONFIG/demo.env"
+ok "a private token file passes"    '$R tokens >/dev/null && [ -z "$($R sync . 2>&1 >/dev/null)" ]'
+rm -r "$PULSAR_CONFIG"
+ok "second sync is unchanged"       '$R sync . 2>&1 | grep -q "unchanged .*demo-builder"'
+
+out="$($R run demo-builder 2>&1)"
+ok "run succeeds"                   'echo "$out" | grep -q "demo-builder: success"'
+ok "prompt names the agent"         'grep -q "Follow .skills/pulsar/PROTOCOL.md as agent builder." "$TMP/args"'
+ok "prompt names the method"        'grep -q "Your method is .skills/pulsar/methods/lion.md" "$TMP/args"'
+ok "runs in auto mode"              'grep -qx "auto" "$TMP/args"'
+ok "bash sandbox is on"             'grep -q "\"failIfUnavailable\": true" "$TMP/args"'
+ok "runs in a fresh clone"          'grep -q "/runs/demo-builder/.*/work$" "$TMP/cwd" && [ -f "$(cat "$TMP/cwd")/.skills/pulsar/PROTOCOL.md" ]'
+ok "the working copy borrows no objects" '[ ! -s "$(cat "$TMP/cwd")/.git/objects/info/alternates" ] && git -C "$(cat "$TMP/cwd")" log -1 >/dev/null'
+ok "filesystem limits reach the sandbox" 'grep -q "\"denyRead\": \[\"~\"\]" "$TMP/args"'
+ok "session is told its stop time"  'grep -q "This session is stopped at [0-9][0-9]:[0-9][0-9]" "$TMP/args"'
+ok "code session runs the setup"    '[ -s "$(dirname "$(cat "$TMP/cwd")")/setup-ran" ]'
+$R run demo-planner >/dev/null 2>&1
+ok "plan session skips the setup"   '[ ! -e "$(dirname "$(cat "$TMP/cwd")")/setup-ran" ]'
+$R run demo-builder >/dev/null 2>&1
+ok "API key is removed"             'grep -qx unset "$TMP/key"'
+ok "logs show the session id"       '$R logs demo-builder | grep -q "success .*session abc-123"'
+ok "list shows the last result"     '$R list | grep -q "demo-builder.*last: success"'
+
+ok "a session gets a folder git ignores" '[ -d "$(cat "$TMP/cwd")/.pulsar-run" ] && [ -z "$(git -C "$(cat "$TMP/cwd")" status --porcelain)" ]'
+printf 'Opened #12 for issue 7.\nLeft: nothing.\n' > "$TMP/write-report"; $R run demo-builder >/dev/null 2>&1; : > "$TMP/write-report"
+ok "the report comes from the file, not the last message" '$R logs demo-builder -n 1 | grep -q "Opened #12 for issue 7." && ! $R logs demo-builder -n 1 | grep -q "No docs need updating"'
+$R run demo-builder >/dev/null 2>&1
+ok "without the file the last message is the report" '$R logs demo-builder -n 1 | grep -Eq "did the thing|nothing to do" && ! $R logs demo-builder -n 1 | grep -q "Opened #12"'
+printf 'blocked: gh has no login (HTTP 401).\n' > "$TMP/write-report"; out="$($R run demo-builder 2>&1)"; : > "$TMP/write-report"
+ok "a session that could not work is blocked, not success" 'echo "$out" | grep -q "demo-builder: blocked" && $R list | grep -q "demo-builder.*last: blocked"'
+ok "role reaches the guard"        'grep -qx "code" "$TMP/can"'
+ok "an agent session gets no connectors" 'grep -qx "false" "$TMP/connectors"'
+mkdir -p "$PULSAR_CONFIG" && echo 'GH_TOKEN="shared"' > "$PULSAR_CONFIG/demo.env" && echo "GH_TOKEN=reviewer-only" > "$PULSAR_CONFIG/demo.review.env"
+$R run demo-builder >/dev/null 2>&1; $R run demo-reviewer >/dev/null 2>&1
+ok "the repository's token reaches a session" 'grep -qx "shared" "$TMP/token.code"'
+ok "a role's own token file wins"   'grep -qx "reviewer-only" "$TMP/token.review"'
+rm -r "$PULSAR_CONFIG"
+ok "sync registers agents and constellations" '[ "$($R list | wc -l)" -eq 10 ]'
+echo 0 > "$TMP/calls"; out="$($R run demo-nightly-dev 2>&1)"
+ok "a constellation runs its agents in order" '[ "$(echo "$out" | head -3 | cut -d" " -f1 | tr "\n" " ")" = "planner builder reviewer " ]'
+ok "prompt names the target"        'grep -q "Your target branch is main." "$TMP/args"'
+ok "a pass leaves a record"         '$R list | grep -q "demo-nightly-dev .*last: success"'
+ok "reviewer has the review role"   'grep -q "\"can\": \"review\"" "$PULSAR_HOME/routines/demo-reviewer.json"'
+
+$R pause demo >/dev/null; : > "$TMP/args"
+ok "paused repo skips the session"  '$R run demo-builder 2>&1 | grep -q "paused" && [ ! -s "$TMP/args" ]'
+out="$($R review 7 2>&1)"
+ok "a review of one pull request runs during a pause" 'echo "$out" | grep -q "demo-reviewer: success" && grep -q "Review pull request #7 and no other" "$TMP/args" && grep -qx review "$TMP/can"'
+ok "paused restless run stops at once" '$R restless nightly-dev --hours 1 2>&1 | grep -q "repository is paused"'
+ok "sprint is gone"                 '! $R sprint demo --hours 1 >/dev/null 2>&1'
+$R resume demo >/dev/null
+echo 0 > "$TMP/calls"
+out="$($R restless nightly-dev --hours 1 --goal "ship login" 2>&1)"
+ok "restless needs a constellation" '! $R restless --hours 1 >/dev/null 2>&1'
+ok "restless takes the repository from the folder" 'echo "$out" | head -1 | grep -q "pass 1 planner"'
+ok "restless passes the goal"       'grep -q "Goal of this run: ship login" "$TMP/args"'
+ok "restless loops while work is done" 'echo "$out" | grep -q "pass 2 reviewer"'
+ok "restless stops when all are idle" 'echo "$out" | tail -1 | grep -q "every agent reports nothing to do" && ! echo "$out" | grep -q "pass 4"'
+# A restless run goes on as the updated runner: the stub changes the runner's file during pass 1.
+mkdir -p "$TMP/copy" && cp "$ROOT/bin/pulsar" "$TMP/copy/pulsar"
+mv "$TMP/bin/claude" "$TMP/bin/claude.plain"; printf '#!/usr/bin/env bash\nif [ -s "$STUB_OUT/update-runner" ]; then : > "$STUB_OUT/update-runner"; echo "# updated" >> "$STUB_OUT/copy/pulsar"; fi\nexec "$STUB_OUT/bin/claude.plain" "$@"\n' > "$TMP/bin/claude"; chmod +x "$TMP/bin/claude"
+echo 0 > "$TMP/calls"; echo yes > "$TMP/update-runner"
+out="$(python3 "$TMP/copy/pulsar" restless morning-report --repo demo --hours 1 2>&1)"
+ok "a restless run goes on as the updated runner" 'echo "$out" | grep -q "the runner was updated" && echo "$out" | grep -q "pass 2 reporter" && [ "$(echo "$out" | grep -c "pass 1 reporter")" -eq 1 ]'
+mv "$TMP/bin/claude.plain" "$TMP/bin/claude"
+printf 'loop = ["builder", "reviewer"]\nmax_rounds = 3\n' >> .skills/pulsar/constellations/nightly-dev.toml && commit -am loop && git push -q origin main && $R sync . >/dev/null
+echo 0 > "$TMP/calls"; out="$($R run demo-nightly-dev 2>&1)"
+ok "a loop runs its agents again while there is work" '[ "$(echo "$out" | grep -c "^builder")" -eq 3 ] && [ "$(echo "$out" | grep -c "^planner")" -eq 1 ]'
+ok "an agent gets its model and effort" 'grep -qx "claude-opus-5-5" "$TMP/args" && grep -qx "high" "$TMP/args"'
+sed -i 's/^loop = .*/loop = ["reviewer", "planner"]/' .skills/pulsar/constellations/nightly-dev.toml && commit -am badloop && git push -q origin main
+ok "sync refuses a loop that is not a run of the agents" '$R sync . 2>&1 | grep -q "loop. must name agents"'
+sed -i '/^loop = /d; /^max_rounds = /d' .skills/pulsar/constellations/nightly-dev.toml && commit -am noloop && git push -q origin main && $R sync . >/dev/null
+echo 'runs = 2' >> .skills/pulsar/constellations/nightly-dev.toml && commit -am runs && git push -q origin main
+echo 0 > "$TMP/calls"; out="$($R run demo-nightly-dev 2>&1)"
+ok "runs = 2 gives two runs at one start" 'echo "$out" | grep -q "^run 1 of 2 planner" && echo "$out" | grep -q "^run 2 of 2 reviewer" && ! echo "$out" | grep -q "run 3"'
+ok "a run records its sessions and which run it was" 'python3 -c "
+import json,sys,glob
+m=json.load(open(sorted(glob.glob(sys.argv[1]+\"/runs/demo-nightly-dev/*/meta.json\"))[-1]))
+assert m[\"run\"]=={\"mode\":\"start\",\"run\":2,\"of\":2}, m[\"run\"]
+assert [s[\"agent\"] for s in m[\"sessions\"]]==[\"planner\",\"builder\",\"reviewer\"] and m[\"cost_usd\"]==0.3, m" "$PULSAR_HOME"'
+ok "nothing is marked active after a run" '[ -z "$(ls "$PULSAR_HOME/active" 2>/dev/null)" ]'
+sed -i '/^runs = /d' .skills/pulsar/constellations/nightly-dev.toml && commit -am oneRun && git push -q origin main && $R sync . >/dev/null
+mv "$TMP/bin/claude" "$TMP/bin/claude.ok"; printf '#!/usr/bin/env bash\nif [ -e "$STUB_OUT/limit" ]; then rm "$STUB_OUT/limit"; pwd > "$STUB_OUT/cwd.limit"; touch "$STUB_OUT/after"; echo "{\\"result\\":\\"usage limit reached\\",\\"is_error\\":true}"; exit 1; fi\nif [ -e "$STUB_OUT/after" ]; then rm "$STUB_OUT/after"; pwd > "$STUB_OUT/cwd.first"; printf "%%s\\n" "$@" > "$STUB_OUT/args.first"; fi\nexec "$STUB_OUT/bin/claude.ok" "$@"\n' > "$TMP/bin/claude"; chmod +x "$TMP/bin/claude"
+echo 0 > "$TMP/calls"; touch "$TMP/limit"
+out="$(PULSAR_BACKOFF=1 $R restless morning-report --repo demo --hours 1 2>&1)"
+ok "a cut session is resumed, not restarted" 'grep -q -- "--resume" "$TMP/args.first" && grep -q "cut off before it finished" "$TMP/args.first" && [ "$(cat "$TMP/cwd.first")" = "$(cat "$TMP/cwd.limit")" ]'
+ok "restless waits out a failed session" 'echo "$out" | grep -q "only failures: waiting" && echo "$out" | grep -q "pass 2 reporter *success"'
+
+# A fetch that fails once (another fetch holds a ref) is tried again.
+REAL_GIT="$(command -v git)"; printf '#!/usr/bin/env bash\nif [ "$1" = fetch ] && [ -e "$STUB_OUT/fetch-fails" ]; then rm "$STUB_OUT/fetch-fails"; echo "error: cannot lock ref" >&2; exit 1; fi\nexec %s "$@"\n' "$REAL_GIT" > "$TMP/bin/git"; chmod +x "$TMP/bin/git"
+touch "$TMP/fetch-fails"; out="$(PULSAR_FETCH_RETRIES=0 $R sync . 2>&1)"
+ok "a fetch that fails once is tried again" 'echo "$out" | grep -q "unchanged .*demo-builder" && [ ! -e "$TMP/fetch-fails" ]'
+rm "$TMP/bin/git"
+# A budget stops new sessions: each stub session costs $0.10.
+sed -i 's/^# run_usd = .*/run_usd = 0.15/' .skills/pulsar/config.toml && commit -am budget && git push -q origin main
+echo 0 > "$TMP/calls"; out="$($R run demo-nightly-dev 2>&1)"
+ok "a run stops at its budget"      'echo "$out" | grep -q "^budget .*this run reached its budget" && echo "$out" | grep -q "^builder" && ! echo "$out" | grep -q "^reviewer"'
+ok "the run is recorded as stopped for the budget" '$R list | grep -q "demo-nightly-dev .*last: budget"'
+sed -i 's/^run_usd = .*/daily_usd = 0.05/' .skills/pulsar/config.toml && commit -am daily && git push -q origin main
+out="$($R run demo-nightly-dev 2>&1)"
+ok "the day's budget stops every new session" 'echo "$out" | grep -q "today.s budget is spent" && ! echo "$out" | grep -q "^planner"'
+sed -i 's/^daily_usd = .*/# run_usd = 25/' .skills/pulsar/config.toml && commit -am nobudget && git push -q origin main
+sed -i 's/^owner_branches = .*/owner_branches = ["main"]/' .skills/pulsar/config.toml && commit -am owner && git push -q origin main
+ok "sync refuses a constellation that merges into an owner branch" '$R sync . 2>&1 | grep -q "its target .main. is an owner branch"'
+sed -i 's/^owner_branches = .*/owner_branches = []/' .skills/pulsar/config.toml && commit -am noowner && git push -q origin main && $R sync . >/dev/null
+# The preflight: a constellation does not start when its sessions could not work.
+out="$(PULSAR_PREFLIGHT=on $R run demo-morning-report 2>&1)"; code=$?
+ok "a missing token file stops the start" 'echo "$out" | grep -q "not started: no token file for plan sessions" && [ "$code" -ne 0 ] && ! echo "$out" | grep -q "reporter"'
+ok "the refusal is in the run history" '$R logs demo-morning-report -n 1 | grep -q "preflight-failed"'
+mkdir -p "$PULSAR_CONFIG" && echo "GH_TOKEN=t" > "$PULSAR_CONFIG/demo.env" && chmod 600 "$PULSAR_CONFIG/demo.env"
+printf '#!/usr/bin/env bash\necho "HTTP 401: Bad credentials" >&2; exit 1\n' > "$TMP/bin/gh"; chmod +x "$TMP/bin/gh"
+out="$(PULSAR_PREFLIGHT=on $R run demo-morning-report 2>&1)"
+ok "a token GitHub refuses stops the start" 'echo "$out" | grep -q "gh cannot read the repository with the token of plan sessions: HTTP 401"'
+printf '#!/usr/bin/env bash\necho "[]"\n' > "$TMP/bin/gh"
+out="$(PULSAR_PREFLIGHT=on $R run demo-morning-report 2>&1)"
+ok "a constellation that passes the preflight starts" 'echo "$out" | grep -q "^reporter"'
+mv "$PULSAR_CONFIG" "$TMP/config.used"; mv "$TMP/bin/gh" "$TMP/bin/gh.used"
+ok "state is not published by default" '$R publish demo | grep -q "state off"'
+printf '#!/usr/bin/env bash\necho "[]"\n' > "$TMP/bin/gh"; chmod +x "$TMP/bin/gh"  # GitHub answers with empty lists
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "$STUB_OUT/args.sheet"; echo "{\\"result\\":\\"written\\"}"\n' > "$TMP/bin/claude"; chmod +x "$TMP/bin/claude"
+sed -i 's|^sheet = ""|sheet = "https://claude.ai/artifact/SHEET1"|' .skills/pulsar/config.toml && commit -am sheet && git push -q origin main
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "$STUB_OUT/args.sheet"; echo "${ENABLE_CLAUDEAI_MCP_SERVERS:-unset}" > "$STUB_OUT/connectors.sheet"; echo "{\\"result\\":\\"written\\"}"\n' > "$TMP/bin/claude"
+ok "publish hands the state to a sheet" '$R publish | grep -q "published to the sheet" && grep -q "SHEET1" "$TMP/args.sheet" && grep -qx "opus" "$TMP/args.sheet"'
+ok "the session that writes the sheet keeps its connectors" 'grep -qx "unset" "$TMP/connectors.sheet"'
+sed -i 's/^push = false/push = true/' .skills/pulsar/config.toml && commit -am push && git push -q origin main
+: > "$TMP/args.sheet"; PULSAR_PREFLIGHT=on $R run demo-morning-report >/dev/null 2>&1
+ok "a start that fails the preflight sends a notice" 'grep -q "PushNotification" "$TMP/args.sheet" && grep -q "morning-report did not start" "$TMP/args.sheet" && grep -qx haiku "$TMP/args.sheet"'
+sed -i 's/^push = true/push = false/' .skills/pulsar/config.toml && commit -am nopush && git push -q origin main
+out="$($R doctor . --plugin "$ROOT/bin/pulsar" 2>&1)"; code=$?
+ok "doctor passes what is in place" 'echo "$out" | grep -q "^pass  runner is the plugin.s" && echo "$out" | grep -q "^pass  the guard sees file edits, commands and connector tools" && echo "$out" | grep -q "^pass  timers in step"'
+ok "doctor fails what is missing, with the fix" 'echo "$out" | grep -q "^FAIL  token files: no token file for code sessions" && echo "$out" | grep -q "^FAIL  the milestone Issueless" && [ "$code" -ne 0 ]'
+ok "doctor says what each constellation does" 'echo "$out" | grep -q "^note  constellation nightly-dev: on, " && echo "$out" | grep -q "^note  constellation hotfix: off"'
+echo "# patched" >> "$PULSAR_HOME/bin/pulsar"
+ok "doctor finds a runner that differs from the plugin" '$R doctor . --plugin "$ROOT/bin/pulsar" 2>&1 | grep -q "^FAIL  runner is the plugin.s: the installed copy differs"'
+$R install >/dev/null
+ok "waiting says when no pull request waits" '$R waiting | grep -q "no pull request waits"'
+ok "the sheet rows carry a checksum and the state" 'python3 -c "
+import json,hashlib,sys
+rows=json.load(open(sys.argv[1])); pieces=[r[0][1:] for r in rows[2:] if r[0]]; text=\"\".join(pieces)
+assert rows[-1]==[None] and rows[0][0]==hashlib.sha256(text.encode()).hexdigest() and int(rows[1][0])==len(pieces) and json.loads(text)[\"repo\"]==\"demo\"" "$PULSAR_HOME/publish/demo.json"'
+sed -i 's/01:00:00/03:30:00/' .skills/pulsar/constellations/nightly-dev.toml && commit -am later && git push -q origin main
+$R run demo-nightly-dev >/dev/null 2>&1
+ok "a run follows a merged change by itself" 'grep -q "OnCalendar=\*-\*-\* 03:30:00" "$PULSAR_UNIT_DIR/pulsar-demo-nightly-dev.timer"'
+out="$(flock -n "$PULSAR_HOME/locks/demo-nightly-dev.lock" $R run demo-nightly-dev 2>&1)"; code=$?
+ok "a pass is skipped while its constellation runs" 'echo "$out" | grep -q "skipped, this constellation is already running" && [ "$code" -eq 0 ] && ! echo "$out" | grep -q planner'
+out="$(flock -n "$PULSAR_HOME/locks/demo-builder.lock" $R run demo-nightly-dev 2>&1)"; code=$?
+ok "an agent at work elsewhere is skipped" 'echo "$out" | grep -q "builder  *busy" && echo "$out" | grep -q "reviewer  *success" && [ "$code" -eq 0 ]'
+sed -i 's/^verified = .*/verified = ""/' .skills/pulsar/config.toml && commit -am unverify && git push -q origin main
+ok "sync refuses unverified sandbox" '! $R sync . >/dev/null 2>&1'
+out="$($R run demo-builder 2>&1)"; code=$?
+ok "nothing runs on files that fail the sync" 'echo "$out" | grep -q "sync failed, nothing ran: sandbox is not verified" && [ "$code" -ne 0 ]'
+
+sed -i 's/^verified = .*/verified = "x"/' .skills/pulsar/config.toml && git rm -q .skills/pulsar/agents/reporter.md && commit -am drop && git push -q origin main
+ok "sync refuses a constellation with a missing agent" '$R sync . 2>&1 | grep -q "no agent .reporter."'
+git rm -q .skills/pulsar/constellations/morning-report.toml && commit -am drop2 && git push -q origin main
+ok "sync removes what was deleted"  '$R sync . 2>&1 | grep -q "remove .*demo-morning-report$" && [ ! -e "$PULSAR_UNIT_DIR/pulsar-demo-morning-report.timer" ]'
+exit $fail
