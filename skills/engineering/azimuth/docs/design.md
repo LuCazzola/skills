@@ -38,10 +38,10 @@ Three Claude Code plugins, each useful alone, with no concept owned twice.
 
 ### Distribution
 
-The three plugins live in one repository, `LuCazzola/skills`, each in its own folder under `engineering/`. The marketplace file at the root, `.claude-plugin/marketplace.json`, is named `lucazzola` and lists them:
+The three plugins live in one repository, `LuCazzola/skills`, each in its own folder under `skills/engineering/`. The marketplace file at the root, `.claude-plugin/marketplace.json`, is named `lucazzola` and lists them:
 
 - **Separately.** `/plugin install parallax@lucazzola`, `azimuth@lucazzola` or `pulsar@lucazzola`. Anyone installs the one they want.
-- **As one package.** `/plugin install engineering@lucazzola`. `engineering/bundle/` is a fourth, empty plugin, named after the set, that declares the three as `dependencies`, so installing it installs and enables all of them. The coupling lives only in this bundle: the three plugins still declare nothing about each other.
+- **As one package.** `/plugin install engineering@lucazzola`. `skills/engineering/bundle/` is a fourth, empty plugin, named after the set, that declares the three as `dependencies`, so installing it installs and enables all of them. The coupling lives only in this bundle: the three plugins still declare nothing about each other.
 
 Each plugin keeps its own version in its `plugin.json`. One repository means a change that spans plugins is one commit, and the rules for the set are versioned with it.
 

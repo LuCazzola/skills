@@ -17,27 +17,27 @@ and they use each other when a repo has more than one.
 <th width="90">Site</th>
 </tr>
 <tr>
-<td align="center"><img src="engineering/parallax/assets/logo.svg" width="44" alt=""></td>
+<td align="center"><img src="skills/engineering/parallax/assets/logo.svg" width="44" alt=""></td>
 <td><b>Parallax</b></td>
 <td>Where are things really?</td>
 <td>The docs drift from the code</td>
-<td align="center"><a href="engineering/parallax/README.md">Open</a></td>
+<td align="center"><a href="skills/engineering/parallax/README.md">Open</a></td>
 <td align="center">&mdash;</td>
 </tr>
 <tr>
-<td align="center"><img src="engineering/azimuth/assets/logo.svg" width="44" alt=""></td>
+<td align="center"><img src="skills/engineering/azimuth/assets/logo.svg" width="44" alt=""></td>
 <td><b>Azimuth</b></td>
 <td>Which way do we go?</td>
 <td>The work drifts from the rules</td>
-<td align="center"><a href="engineering/azimuth/README.md">Open</a></td>
+<td align="center"><a href="skills/engineering/azimuth/README.md">Open</a></td>
 <td align="center">&mdash;</td>
 </tr>
 <tr>
-<td align="center"><img src="engineering/pulsar/assets/logo.svg" width="44" alt=""></td>
+<td align="center"><img src="skills/engineering/pulsar/assets/logo.svg" width="44" alt=""></td>
 <td><b>Pulsar</b></td>
 <td>When does it happen?</td>
 <td>Nothing moves unless you push</td>
-<td align="center"><a href="engineering/pulsar/README.md">Open</a></td>
+<td align="center"><a href="skills/engineering/pulsar/README.md">Open</a></td>
 <td align="center"><a href="https://lucazzola.github.io/skills/pulsar/">Visit</a></td>
 </tr>
 </table>
@@ -74,8 +74,8 @@ No plugin needs another. In a repo they find each other through the files they i
 
 ## Development
 
-`engineering/` is the first set. Each folder in it is one plugin with its own version, changelog
-and tests. `CLAUDE.md` holds the rules for the set. Another set gets its own folder beside it.
+`skills/engineering/` is the first set. Each folder in it is one plugin with its own version, changelog
+and tests. `CLAUDE.md` holds the rules for the set. Another set gets its own folder beside it, under `skills/`.
 
 ## License
 

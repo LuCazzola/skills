@@ -8,22 +8,22 @@
     {
       "name": "parallax",
       "description": "Documentation that follows the code.",
-      "source": "./engineering/parallax"
+      "source": "./skills/engineering/parallax"
     },
     {
       "name": "azimuth",
       "description": "Development rules that each name what enforces them, plus tickets and work states for what is left undone.",
-      "source": "./engineering/azimuth"
+      "source": "./skills/engineering/azimuth"
     },
     {
       "name": "pulsar",
       "description": "Scheduled local agents that plan, build, review and merge while you sleep.",
-      "source": "./engineering/pulsar"
+      "source": "./skills/engineering/pulsar"
     },
     {
       "name": "engineering",
       "description": "The engineering set: installs parallax, azimuth and pulsar together.",
-      "source": "./engineering/bundle"
+      "source": "./skills/engineering/bundle"
     }
   ]
 }
