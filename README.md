@@ -20,7 +20,7 @@ and they use each other when a repo has more than one.
 </tr>
 <tr>
 <td align="center"><img src="skills/engineering/azimuth/assets/logo.svg" width="56" alt=""><br><b>Azimuth</b></td>
-<td><b>Your repo's rulebook, enforced by checks instead of memory.</b><br>It writes the rules of a repo in one table, each with its lint, test or review question, and keeps tickets with one priority and one work state.</td>
+<td><b>Your repo's rulebook, enforced by checks instead of memory.</b><br>It writes the rules of a repo in one table, each with its lint, test or review question, and keeps tickets that say what's next and store your ideas.</td>
 <td align="center"><a href="skills/engineering/azimuth">skill</a></td>
 </tr>
 <tr>
