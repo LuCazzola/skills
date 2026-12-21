@@ -122,10 +122,10 @@ class Compare(unittest.TestCase):
         finally:
             sys.path.pop(0)
         lock = {"0.0.0-0.1.0": "a", "0.0.0-0.2.0": "b", "0.1.0": "c", "0.1.1": "d"}
-        self.assertEqual(compare.since(lock, "0.1.1"), ["d"])
-        self.assertEqual(compare.since(lock, "0.2.0"), ["b", "c", "d"])
-        self.assertEqual(compare.since(lock, "0.1.0"), ["a", "b", "c", "d"])
-        self.assertEqual(compare.since(lock, None), ["a", "b", "c", "d"])
+        self.assertEqual(compare.since(lock, "0.1.1"), (["a", "b", "c"], ["d"]))
+        self.assertEqual(compare.since(lock, "0.2.0"), (["a"], ["b", "c", "d"]))
+        self.assertEqual(compare.since(lock, "0.1.0"), ([], ["a", "b", "c", "d"]))
+        self.assertEqual(compare.since(lock, None), ([], ["a", "b", "c", "d"]))
 
     def test_a_row_changed_on_both_sides_is_changed(self):
         rules = self.repo / ".skills/azimuth/RULES.md"
@@ -167,6 +167,15 @@ class Compare(unittest.TestCase):
         self.release("0.3.0", {"githooks/pre-push": "hook v3\n"})
         self.run_compare("--stamp")
         self.assertEqual((self.repo / ".skills/azimuth/azimuth.toml").read_text().count("version ="), 1)
+
+    def test_after_stamp_a_file_left_old_is_behind_and_never_yours(self):
+        self.second_release()
+        self.run_compare("--stamp")  # nothing applied
+        result, states = self.states()
+        self.assertEqual(states[".skills/azimuth/tools/a.py"], "behind")
+        self.assertEqual({row["id"]: row["state"] for row in result["rows"][".skills/azimuth/RULES.md"]}["D4"], "behind")
+        self.release("0.3.0", {"azimuth/tools/a.py": "v3\n"})
+        self.assertEqual(self.states()[1][".skills/azimuth/tools/a.py"], "update")
 
     def test_a_repository_without_the_plugin_is_refused(self):
         shutil.rmtree(self.repo / ".skills")

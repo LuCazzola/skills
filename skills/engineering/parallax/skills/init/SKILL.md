@@ -127,6 +127,7 @@ yes to it. `<plugin>` is two levels above this skill's base directory.
    | `same`, `absent` | The template, or an optional file the repo does not use | Nothing |
    | `new` | The template has it, the repo does not | Add it |
    | `update` | The file is an earlier release's template; nobody changed it | Replace it |
+   | `behind` | An earlier release's template, left old at the last update; the template did not change since | Name it in one line; replace it on a yes |
    | `yours` | The user changed it; the template did not change | Leave it |
    | `changed` | The user changed it and the template changed too | Show `--diff <path>`, then ask |
 

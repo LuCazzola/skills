@@ -2,6 +2,12 @@
 
 What changed in each release, newest first. `/parallax:init` reads this file when it updates a repository that already has the docs.
 
+## 0.1.2 (2026-12-21)
+
+**Fixed**
+
+- After `compare.py --stamp`, a file left old was called `yours`, and a later template change made it `changed`. Now the comparison looks in every release. A file left old at the last update is `behind`: named in one line, offered again only when the template changes.
+
 ## 0.1.1 (2026-12-21)
 
 **Fixed**

@@ -15,6 +15,7 @@ States:
   same     the installed file is the template
   new      the template has it, the repository does not
   update   the installed file is the template of an earlier release: nobody changed it, replace it
+  behind   the same, but it was left old at the last update and the template did not change since
   yours    you changed it, and the template did not change since: leave it
   changed  you changed it and the template changed too: read the diff, then decide
   taken    (a row) the template's new row has an ID the repository gave to a rule of its own
@@ -110,14 +111,19 @@ def version_key(version):
 
 
 def since(lock, installed):
-    """The releases a repository may have been installed from: its recorded one and later, or all."""
+    """The releases before the recorded one, and the recorded one and later. With no version
+    recorded, every release is in the second list."""
     versions = sorted(lock, key=version_key)
     # The numbers restarted once. A release from before is under `0.0.0-<its number>`. A number
     # used on both sides counts from the earlier one: more releases compared, none missed.
     start = next((v for v in (f"0.0.0-{installed}", installed) if v in lock), None)
-    if start:
-        versions = [v for v in versions if version_key(v) >= version_key(start)]
-    return [lock[v] for v in versions]
+    later = [v for v in versions if not start or version_key(v) >= version_key(start)]
+    return [lock[v] for v in versions if v not in later], [lock[v] for v in later]
+
+
+def past(releases, template, part="files"):
+    """What this template was in each of these releases: its hash, or its text for a file init fills."""
+    return [r[part][template] for r in releases if template in r.get(part, {})]
 
 
 def installed_version(repo):
@@ -127,14 +133,19 @@ def installed_version(repo):
         return None
 
 
-def state_of(mine, now, earlier):
-    """`mine` and `now` are hashes; `earlier` the hashes this template had in the releases since."""
+def state_of(mine, now, earlier, older=()):
+    """`mine` and `now` are hashes; `earlier` the hashes this template had in the recorded release
+    and later, `older` the hashes it had before."""
     if mine is None:
         return "new"
     if mine == now:
         return "same"
     if mine in earlier:
         return "update"
+    if mine in older:
+        # Nobody changed it: it was left old at the last update. Offer it again only when the
+        # template changed since then.
+        return "update" if any(h != now for h in earlier) else "behind"
     return "changed" if any(h != now for h in earlier) else "yours"
 
 
@@ -156,18 +167,18 @@ def report(repo):
     lock = load_lock()
     installed = installed_version(repo)
     refused = declined(repo)
-    releases = since(lock, installed)
+    older, releases = since(lock, installed)
     now = snapshot()
     out = {"installed": installed, "plugin": plugin_version(), "files": [], "rows": {}, "keys": {}}
     for template, target in template_files().items():
         path = repo / target
-        earlier = [r["files"][template] for r in releases if template in r["files"]]
+        earlier, before = (past(rs, template) for rs in (releases, older))
         if template in DATA:
             state = "data" if path.exists() else "new"
         elif template in ROWS | KEYS:
             state = "yours" if path.exists() else "new"
         else:
-            state = state_of(digest(path.read_bytes()) if path.is_file() else None, now["files"][template], earlier)
+            state = state_of(digest(path.read_bytes()) if path.is_file() else None, now["files"][template], earlier, before)
         if state == "new" and refused & {target, template}:
             state = "declined"
         out["files"].append({"state": state, "path": target, "template": template})
@@ -175,8 +186,9 @@ def report(repo):
             mine, theirs = rows_of(path.read_text()), rows_of((TEMPLATES / template).read_text())
             rows = []
             for rid, row in theirs.items():
-                earlier_rows = [r["rows"][template][rid] for r in releases if rid in r["rows"].get(template, {})]
-                state = state_of(digest(mine[rid]) if rid in mine else None, digest(row), earlier_rows)
+                earlier_rows, before_rows = ([r["rows"][template][rid] for r in rs if rid in r["rows"].get(template, {})]
+                                             for rs in (releases, older))
+                state = state_of(digest(mine[rid]) if rid in mine else None, digest(row), earlier_rows, before_rows)
                 if state in ("yours", "changed") and releases and rid not in releases[0]["rows"].get(template, {}):
                     # The ID was free when the repository was set up, and its row was never the
                     # template's: the repository gave the ID to a rule of its own. Tested before
@@ -194,8 +206,8 @@ def report(repo):
     for template, (target, start, end) in BLOCKS.items():
         path = repo / target
         mine = block_of(path.read_text(), start, end) if path.is_file() else None
-        earlier = [r["files"][template] for r in releases if template in r["files"]]
-        state = state_of(digest(mine) if mine else None, digest((TEMPLATES / template).read_text().strip() + "\n"), earlier)
+        earlier, before = (past(rs, template) for rs in (releases, older))
+        state = state_of(digest(mine) if mine else None, digest((TEMPLATES / template).read_text().strip() + "\n"), earlier, before)
         out["files"].append({"state": state, "path": f"{target} (the block between its markers)", "template": template})
     return out
 

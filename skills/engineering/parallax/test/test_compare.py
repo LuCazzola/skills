@@ -127,7 +127,17 @@ class Compare(unittest.TestCase):
         marker.write_text('version = "0.7.0"\n' + marker.read_text())
         result, states = self.states()
         self.assertEqual(result["installed"], "0.7.0")
-        self.assertEqual(states["docs/parallax/tools/a.py"], "changed", "0.7.0 installed v2, so v1 is somebody's change")
+        self.assertEqual(states["docs/parallax/tools/a.py"], "update", "v1 is an old template, never somebody's change")
+
+    def test_after_stamp_a_file_left_old_is_behind_until_the_template_changes(self):
+        self.second_release()
+        self.run_compare("--stamp")  # nothing applied: a.py and the workflow stay as 0.6.0 had them
+        states = self.states()[1]
+        self.assertEqual(states["docs/parallax/tools/a.py"], "behind")
+        self.assertEqual(states[".github/workflows/docs.yml"], "behind", "a filled file too")
+        self.assertEqual(states["docs/parallax/tools/b.py"], "same")
+        self.release("0.8.0", {"docs/parallax/tools/a.py": "v3\n"})
+        self.assertEqual(self.states()[1]["docs/parallax/tools/a.py"], "update", "the template moved again: offer it")
 
     def test_stamp_writes_the_version_once(self):
         self.run_compare("--stamp")

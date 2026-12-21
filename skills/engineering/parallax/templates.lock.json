@@ -118,5 +118,25 @@
   "texts": {
    ".github/workflows/docs.yml": "name: docs\n\non:\n  push:\n    branches: [{{default_branch}}]\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\nconcurrency:\n  group: pages\n  cancel-in-progress: true\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.12\"\n      - run: python3 docs/parallax/tools/check_docs.py\n      - run: python3 docs/parallax/tools/serve.py --build -d \"$GITHUB_WORKSPACE/site\"\n      - uses: actions/upload-pages-artifact@v3\n        with:\n          path: site\n  deploy:\n    if: github.event_name != 'pull_request'\n    needs: build\n    runs-on: ubuntu-latest\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    steps:\n      - id: deployment\n        uses: actions/deploy-pages@v4\n"
   }
+ },
+ "0.1.2": {
+  "files": {
+   ".github/workflows/docs.yml": "8fba854e4c5477e6",
+   "docs/parallax/.gitignore": "e4b4e42525ff9865",
+   "docs/parallax/docker-compose.yml": "1afb2770aeaedd16",
+   "docs/parallax/mkdocs.yml": "40dd4fb50f9cce5e",
+   "docs/parallax/pages/javascripts/mermaid.js": "2e47640ea2d17a22",
+   "docs/parallax/pages/javascripts/parallax.js": "404678eac1f8a312",
+   "docs/parallax/pages/stylesheets/extra.css": "f1413fd9897ae2d6",
+   "docs/parallax/parallax.toml": "608db0379564714f",
+   "docs/parallax/requirements.txt": "eb2f520c0c9ff0dd",
+   "docs/parallax/tools/blocks.py": "e9e29295feda6423",
+   "docs/parallax/tools/check_docs.py": "5dbed4b2fdea075e",
+   "docs/parallax/tools/serve.py": "eeceb8675706b560",
+   "CLAUDE-stub.md": "14a59318af7dfd47"
+  },
+  "texts": {
+   ".github/workflows/docs.yml": "name: docs\n\non:\n  push:\n    branches: [{{default_branch}}]\n  pull_request:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n  pages: write\n  id-token: write\n\nconcurrency:\n  group: pages\n  cancel-in-progress: true\n\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.12\"\n      - run: python3 docs/parallax/tools/check_docs.py\n      - run: python3 docs/parallax/tools/serve.py --build -d \"$GITHUB_WORKSPACE/site\"\n      - uses: actions/upload-pages-artifact@v3\n        with:\n          path: site\n  deploy:\n    if: github.event_name != 'pull_request'\n    needs: build\n    runs-on: ubuntu-latest\n    environment:\n      name: github-pages\n      url: ${{ steps.deployment.outputs.page_url }}\n    steps:\n      - id: deployment\n        uses: actions/deploy-pages@v4\n"
+  }
  }
 }

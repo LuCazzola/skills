@@ -112,6 +112,7 @@ Ask in small groups, one message for each: the files (step 2), then the rules (s
    - **The same**: a count.
    - **Changed by the user**: `yours` (the template did not change: it stays) and `changed` (the template changed too).
    - **New or changed in the templates**: `new` and `update` (the user never touched these).
+   - **Left old at the last update**: `behind`, in one line with the paths. Nobody changed these, and the template did not change since. Replace one only on a yes.
    - **Left out on purpose**: `declined`, a count. Do not offer these.
 2. **Files.** Offer `new` and `update` together; on a yes, `compare.py --apply <path> …`. For a `new` file the user does not want, add its path to `[update] declined` in `azimuth.toml`. For each `changed` file show `compare.py --diff <path>` and let the user take the template, keep theirs, or merge the two by hand. `yours` and `data` stay.
 3. **Rules.** `RULES.md` is the user's, so it is compared row by row. For each row marked `update`, `new` or `changed`, show the installed row and the template's row together and replace or add it only on a yes. A row marked `taken` is a new rule of azimuth whose ID the user gave to a rule of their own: on a yes, give the user's rule the next free ID, change every mention of the old one, and add azimuth's row. A rule the user dropped on purpose shows as `new`: ask once, and if they say so leave it out and add its ID to `[update] declined` in `azimuth.toml`. The report then says `declined`, and no later update asks again.
