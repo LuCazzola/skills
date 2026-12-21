@@ -107,7 +107,7 @@ Claude starts `ticket` and `triage` by itself when the moment fits.
 Azimuth is one of three plugins. Each works alone, and they use each other when a repo has them.
 
 - [parallax](../parallax/README.md): docs that follow the code.
-- [pulsar](https://lucazzola.github.io/skills/): agents that work on the repo while you sleep.
+- [pulsar](https://lucazzola.github.io/skills/pulsar/): agents that work on the repo while you sleep.
   They obey Azimuth's rules and move issues through its work states.
 
 ## Status

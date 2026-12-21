@@ -121,7 +121,7 @@ Parallax is one of three plugins. Each works alone, and they use each other when
 - [azimuth](../azimuth/README.md): development rules and tickets. When `gap`
   or `dive` finds something worth keeping, it files it through azimuth; without azimuth it
   reports it to you. Parallax once kept tickets itself: `azimuth:init` moves them.
-- [pulsar](https://lucazzola.github.io/skills/): agents that work on the repo while you sleep.
+- [pulsar](https://lucazzola.github.io/skills/pulsar/): agents that work on the repo while you sleep.
   They start from these docs and keep them current.
 
 ## Requirements

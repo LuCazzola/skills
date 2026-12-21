@@ -13,7 +13,7 @@ and they use each other when a repo has more than one.
 | <img src="azimuth/assets/logo.svg" width="44" alt=""> | [**Azimuth**](azimuth/README.md) | Which way do we go? | The work drifts from the rules |
 | <img src="pulsar/assets/logo.svg" width="44" alt=""> | [**Pulsar**](pulsar/README.md) | When does it happen? | Nothing moves unless you push |
 
-[The site](https://lucazzola.github.io/skills/) shows Pulsar at work.
+[The site](https://lucazzola.github.io/skills/pulsar/) shows Pulsar at work.
 
 ## Install
 
