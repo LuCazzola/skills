@@ -2,6 +2,13 @@
 
 What changed in each release, newest first. `/azimuth:init` reads this file when it updates a repository where azimuth is already installed.
 
+## 0.1.3 (2026-12-21)
+
+**Fixed**
+
+- The README shows the work states as a still picture (`assets/work-states.svg`), not an interactive chart. It states each state, how `blocked` ends, and every installed file. Its tables fill the page.
+- An update names the files left old at the last update (`behind`) in their own list.
+
 ## 0.1.2 (2026-12-21)
 
 **Fixed**

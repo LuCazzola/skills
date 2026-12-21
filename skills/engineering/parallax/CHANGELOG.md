@@ -2,6 +2,13 @@
 
 What changed in each release, newest first. `/parallax:init` reads this file when it updates a repository that already has the docs.
 
+## 0.1.3 (2026-12-21)
+
+**Fixed**
+
+- The README says that the hook stays silent when the docs changed in the same commit as the code, has a Status line, and its tables fill the page.
+- An update names the files left old at the last update (`behind`) in one more line.
+
 ## 0.1.2 (2026-12-21)
 
 **Fixed**

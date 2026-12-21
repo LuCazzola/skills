@@ -184,7 +184,7 @@ Azimuth is one of three plugins. Each works alone, and they use each other when 
 
 ## Status
 
-Version 0.1.2. Unit-tested, and in use on one real repo with scheduled agents.
+Version 0.1.3. Unit-tested, and in use on one real repo with scheduled agents.
 [CHANGELOG.md](CHANGELOG.md) lists what each release changed. [docs/design.md](docs/design.md)
 holds the design. Expect faults.
 
