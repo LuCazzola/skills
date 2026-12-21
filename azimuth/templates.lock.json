@@ -1,5 +1,5 @@
 {
- "0.1.0": {
+ "0.0.0-0.1.0": {
   "files": {
    "CLAUDE-stub.md": "1332ceb304b8235f",
    "githooks/pre-push": "d35c5e88536c103e",
@@ -40,7 +40,7 @@
    }
   }
  },
- "0.2.0": {
+ "0.0.0-0.2.0": {
   "files": {
    "githooks/pre-push": "d35c5e88536c103e",
    "github/ISSUE_TEMPLATE/bug.md": "ff78d23eec85a5b4",
@@ -83,7 +83,7 @@
    }
   }
  },
- "0.3.0": {
+ "0.1.0": {
   "files": {
    "githooks/pre-push": "a88ec403d3963fd0",
    "github/ISSUE_TEMPLATE/bug.md": "ff78d23eec85a5b4",

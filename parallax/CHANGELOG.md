@@ -2,13 +2,21 @@
 
 What changed in each release, newest first. `/parallax:init` reads this file when it updates a repository that already has the docs.
 
-## 0.7.1 (2026-12-21)
+## 0.1.0 (2026-12-21)
 
-**Changed**
+The first release from the single repository, `LuCazzola/skills`. The version numbers of the three plugins restart here.
 
+**Changed, and needs a step on update**
+
+- Install from the new marketplace: `/plugin marketplace add LuCazzola/skills`, then `/plugin install parallax@lucazzola`. Remove the plugin installed from the old repository.
 - The plugin meridian is now named azimuth. `gap` and `dive` file what they find through `.skills/azimuth/`. A repository still set up as meridian is moved by `/azimuth:init`; until then they report to you and file nothing.
+- A repository set up before this release updates as before: `/parallax:init` compares it with every earlier template.
 
-## 0.7.0 (2026-12-20)
+## Before the single repository
+
+These releases came from the plugin's own repository, under the numbers shown.
+
+### 0.7.0 (2026-12-20)
 
 From the first repository that ran parallax with scheduled agents.
 

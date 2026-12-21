@@ -1,10 +1,18 @@
 {
   "name": "parallax",
   "description": "Docs for two readers, humans and agents, that always follow the code.",
-  "version": "0.7.1",
-  "author": { "name": "Luca Cazzola" },
-  "repository": "https://github.com/LuCazzola/parallax",
-  "homepage": "https://github.com/LuCazzola/parallax",
+  "version": "0.1.0",
+  "author": {
+    "name": "Luca Cazzola"
+  },
+  "repository": "https://github.com/LuCazzola/skills",
+  "homepage": "https://github.com/LuCazzola/skills/tree/main/parallax",
   "license": "MIT",
-  "keywords": ["documentation", "docs", "mkdocs", "agents", "drift"]
+  "keywords": [
+    "documentation",
+    "docs",
+    "mkdocs",
+    "agents",
+    "drift"
+  ]
 }

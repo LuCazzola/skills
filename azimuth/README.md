@@ -38,8 +38,8 @@ when a rule test has no row.
 ## Install
 
 ```text
-/plugin marketplace add LuCazzola/azimuth
-/plugin install azimuth@azimuth
+/plugin marketplace add LuCazzola/skills
+/plugin install azimuth@lucazzola
 ```
 
 Then, in your repo:
@@ -106,8 +106,8 @@ Claude starts `ticket` and `triage` by itself when the moment fits.
 
 Azimuth is one of three plugins. Each works alone, and they use each other when a repo has them.
 
-- [parallax](https://github.com/LuCazzola/parallax): docs that follow the code.
-- [pulsar](https://lucazzola.github.io/pulsar/): agents that work on the repo while you sleep.
+- [parallax](../parallax/README.md): docs that follow the code.
+- [pulsar](https://lucazzola.github.io/skills/): agents that work on the repo while you sleep.
   They obey Azimuth's rules and move issues through its work states.
 
 ## Status

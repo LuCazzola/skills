@@ -1,6 +1,6 @@
 # azimuth: design
 
-Status (2026-12-21): version 0.3.0. The plugin is public: templates, tools with tests, and the four skills. `init` ran on one real repository with scheduled agents; `CHANGELOG.md` lists what that run changed. Parallax and pulsar are changed as "What changes in the other two" describes, and released. The three names are what a navigator reads from the sky: parallax fixes a position, an azimuth gives the direction, a pulsar keeps the time. The plugin was named meridian up to 0.2.0.
+Status (2026-12-21): version 0.1.0, the first from the single repository. The plugin is public: templates, tools with tests, and the four skills. `init` ran on one real repository with scheduled agents; `CHANGELOG.md` lists what that run changed. Parallax and pulsar are changed as "What changes in the other two" describes, and released. The three names are what a navigator reads from the sky: parallax fixes a position, an azimuth gives the direction, a pulsar keeps the time. The plugin was first named meridian.
 
 ## The ecosystem
 
@@ -38,25 +38,12 @@ Three Claude Code plugins, each useful alone, with no concept owned twice.
 
 ### Distribution
 
-Sold two ways from one marketplace repository (for example `LuCazzola/skills`):
+The three plugins live in one repository, `LuCazzola/skills`, each in its own folder. The marketplace file at the root, `.claude-plugin/marketplace.json`, is named `lucazzola` and lists them:
 
-- **Separately.** The marketplace lists parallax, azimuth and pulsar, each sourced from its own GitHub repository. Anyone installs the one they want.
-- **As one package.** A fourth, empty plugin in the same marketplace declares the three as `dependencies`, so installing it installs and enables all of them. The coupling lives only in this bundle: the three plugins still declare nothing about each other.
+- **Separately.** `/plugin install parallax@lucazzola`, `azimuth@lucazzola` or `pulsar@lucazzola`. Anyone installs the one they want.
+- **As one package.** `/plugin install all@lucazzola`. `all/` is a fourth, empty plugin that declares the three as `dependencies`, so installing it installs and enables all of them. The coupling lives only in this bundle: the three plugins still declare nothing about each other.
 
-```json
-{
-  "name": "lucazzola",
-  "owner": { "name": "Luca Cazzola" },
-  "plugins": [
-    { "name": "parallax", "source": { "source": "github", "repo": "LuCazzola/parallax" } },
-    { "name": "azimuth",    "source": { "source": "github", "repo": "LuCazzola/azimuth" } },
-    { "name": "pulsar", "source": { "source": "github", "repo": "LuCazzola/pulsar" } },
-    { "name": "all",      "source": "./all" }
-  ]
-}
-```
-
-`all/.claude-plugin/plugin.json` holds only `"dependencies": ["parallax", "azimuth", "pulsar"]`. To confirm when built: that an empty plugin with only dependencies validates and installs.
+Each plugin keeps its own version in its `plugin.json`. One repository means a change that spans plugins is one commit, and the rules for the set are versioned with it.
 
 Git submodules are ruled out: Claude Code copies an installed plugin into a cache and has no supported way to nest one plugin in another, and a user with parallax installed twice would get its hook firing twice.
 

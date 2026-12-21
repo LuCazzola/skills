@@ -1,9 +1,18 @@
 {
   "name": "azimuth",
   "description": "Development rules that each name what enforces them, plus tickets and work states for what is left undone.",
-  "version": "0.3.0",
-  "author": { "name": "Luca Cazzola" },
-  "repository": "https://github.com/LuCazzola/azimuth",
+  "version": "0.1.0",
+  "author": {
+    "name": "Luca Cazzola"
+  },
+  "repository": "https://github.com/LuCazzola/skills",
   "license": "MIT",
-  "keywords": ["rules", "tdd", "lint", "tickets", "triage", "agents"]
+  "keywords": [
+    "rules",
+    "tdd",
+    "lint",
+    "tickets",
+    "triage",
+    "agents"
+  ]
 }

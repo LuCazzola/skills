@@ -49,7 +49,7 @@ BLOCKS = {"CLAUDE-stub.md": ("CLAUDE.md", "<!-- azimuth:start -->", "<!-- azimut
 ROWS = {"azimuth/RULES.md"}                    # tables compared row by row, by the ID in the first cell
 KEYS = {"azimuth/azimuth.toml"}               # TOML compared key by key
 DATA = {"azimuth/tickets/ideas.md"}            # the repository's own content
-# The plugin was named meridian up to 0.2.0. `--rename` moves such a repository to this name.
+# The plugin was first named meridian. `--rename` moves such a repository to this name.
 OLD_TREE, OLD_MARKER = ".skills/meridian", "meridian.toml"
 RENAMES = [(re.compile(r"\.skills/meridian\b"), ".skills/azimuth"),
            (re.compile(r"\bmeridian\.toml\b"), "azimuth.toml"),
@@ -111,7 +111,7 @@ def version_key(version):
 def since(lock, installed):
     """The releases a repository may have been installed from: its recorded one and later, or all."""
     versions = sorted(lock, key=version_key)
-    if installed in lock:
+    if installed in lock and installed != "0.1.0":  # 0.1.0 was also a version before the numbers restarted: take every release
         versions = [v for v in versions if version_key(v) >= version_key(installed)]
     return [lock[v] for v in versions]
 

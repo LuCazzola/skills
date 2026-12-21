@@ -110,5 +110,5 @@ For a repository where azimuth is already installed. Nothing is replaced without
    - **New labels.** Create what is missing: `Prio:HIGH`, and the label of each state added since (`blocked`).
    - **Stray labels**, as step 6 describes.
 5. **Checks.** Offer `python3 .skills/azimuth/tools/check_rules.py` for the fast checks when it is not there, and the docs-build form of step 3.
-6. **What the first setup did not do.** Do step 4 when `auto_file_issues` was never asked as a question (every install before 0.2.0), and step 7 again for the issues opened since the last run.
+6. **What the first setup did not do.** Do step 4 when `auto_file_issues` was never asked as a question (every install made as meridian), and step 7 again for the issues opened since the last run.
 7. **Finish.** `python3 .skills/azimuth/tools/check.py` passes, or you name the check that fails and why. Then run `compare.py --stamp`, and report what was replaced, what was kept and what is left open.

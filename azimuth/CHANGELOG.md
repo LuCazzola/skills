@@ -2,20 +2,23 @@
 
 What changed in each release, newest first. `/azimuth:init` reads this file when it updates a repository where azimuth is already installed.
 
-## 0.3.0 (2026-12-21)
+## 0.1.0 (2026-12-21)
 
-The plugin is now named azimuth. It was meridian up to 0.2.0.
+The first release from the single repository, `LuCazzola/skills`. The version numbers of the three plugins restart here.
 
 **Changed, and needs a step on update**
 
-- The skills are `/azimuth:init`, `/azimuth:rule`, `/azimuth:ticket` and `/azimuth:triage`.
-- The files are in `.skills/azimuth/`, and the marker file is `azimuth.toml`.
+- Install from the new marketplace: `/plugin marketplace add LuCazzola/skills`, then `/plugin install azimuth@lucazzola`. Remove the plugin installed from the old repository.
+- The plugin is now named azimuth. It was meridian before.
+- The skills are `/azimuth:init`, `/azimuth:rule`, `/azimuth:ticket` and `/azimuth:triage`. The files are in `.skills/azimuth/`, and the marker file is `azimuth.toml`.
 - A repository set up as meridian is moved by `init`: it runs `compare.py --rename`, which moves the folder and corrects the old name in the repository's own files (the check commands, CI, `CLAUDE.md`). Files nobody changed are then replaced by the normal update.
-- Install the plugin again under its new name: `/plugin marketplace add LuCazzola/azimuth`, then `/plugin install azimuth@azimuth`. Remove the old `meridian` plugin.
+- A repository set up before this release updates as before: `/azimuth:init` compares it with every earlier template.
 
-Sections below name the plugin as it is named now.
+## Before the single repository
 
-## 0.2.0 (2026-12-20)
+These releases came from the plugin's own repository, under the numbers shown.
+
+### 0.2.0 (2026-12-20)
 
 From the first repository that ran azimuth with scheduled agents.
 
@@ -41,6 +44,6 @@ From the first repository that ran azimuth with scheduled agents.
 - `set_state.py` removes every state label it knows, so an issue never shows two states. `set_state.py --stray` lists labels that mean a state under another name.
 - The docs-build check that `init` writes needs no shared uv tool folder.
 
-## 0.1.0 (2026-12-20)
+### 0.1.0 (2026-12-20)
 
 First release: rules that name what enforces them, the check script, tickets and work states.

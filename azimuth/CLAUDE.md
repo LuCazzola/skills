@@ -18,10 +18,10 @@ Azimuth is a Claude Code plugin: development rules that each name what enforces 
 
 - `templates/azimuth/` is copied to `.skills/azimuth/` in a target repository by `/azimuth:init`. Its `tools/` scripts must run there with only the Python standard library and `gh`, with no plugin installed: pulsar runs agents in fresh clones and depends on this.
 - `tools/open_ticket.py` is the shared module: the other ticket scripts and `set_state.py` import its `gh`, `config` and `label` helpers. Tests run the scripts as subprocesses in a throwaway repository with a fake `gh` on the PATH that logs its calls.
-- The ticket scripts came from parallax 0.5.0 (`templates/docs/parallax/tools/`). Keep their behaviour and output format compatible until parallax has dropped its copies, so repositories can migrate without rewriting issues.
+- The ticket scripts came from an early parallax (`templates/docs/parallax/tools/`). Keep their behaviour and output format compatible until parallax has dropped its copies, so repositories can migrate without rewriting issues.
 - `templates/azimuth/RULES.md` is the default rule set. Every rule row needs an "Enforced by" value from the ladder at the top of that file.
 
-- `scripts/compare.py` is the update path: `/azimuth:init` on an installed repository runs it to tell a file the user changed from one that is only older. It knows an older template by its hash in `templates.lock.json`, one entry per released version. A release bumps the version in `plugin.json` and `marketplace.json`, adds its section to `CHANGELOG.md`, and records the hashes.
+- `scripts/compare.py` is the update path: `/azimuth:init` on an installed repository runs it to tell a file the user changed from one that is only older. It knows an older template by its hash in `templates.lock.json`, one entry per released version. A release bumps the version in `plugin.json`, adds its section to `CHANGELOG.md`, and records the hashes.
 
 ## Boundaries with the sibling plugins
 
