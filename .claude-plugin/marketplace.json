@@ -19,11 +19,6 @@
       "name": "pulsar",
       "description": "Scheduled local agents that plan, build, review and merge while you sleep.",
       "source": "./skills/engineering/pulsar"
-    },
-    {
-      "name": "engineering",
-      "description": "The engineering set: installs parallax, azimuth and pulsar together.",
-      "source": "./skills/engineering/bundle"
     }
   ]
 }

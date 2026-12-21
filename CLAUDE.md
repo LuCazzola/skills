@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This repository holds three independent Claude Code plugins by the same author, each in its own folder under `skills/engineering/`. `.claude-plugin/marketplace.json` lists them, so each installs alone; `skills/engineering/bundle/` is an empty plugin, named `engineering`, that installs the three together. A later set of plugins gets its own folder beside it, under `skills/`.
+This repository holds three independent Claude Code plugins by the same author, each in its own folder under `skills/engineering/`. `.claude-plugin/marketplace.json` lists them, so each installs alone. A later set of plugins gets its own folder beside it, under `skills/`.
 
 | Folder | Plugin | Owns |
 |---|---|---|
@@ -10,7 +10,7 @@ This repository holds three independent Claude Code plugins by the same author, 
 
 ## Rules across the three
 
-- Each plugin works alone. No `dependencies` in the `plugin.json` of the three (only the bundle `skills/engineering/bundle/` has them), and no plugin calls another's skills.
+- Each plugin works alone. No `dependencies` in any `plugin.json`, and no plugin calls another's skills.
 - A concept has one owner. The ownership table is in `skills/engineering/azimuth/docs/design.md`; check it before adding a concept anywhere.
 - They meet in a target repository through marker files (`docs/parallax/parallax.toml`, `.skills/azimuth/azimuth.toml`, `.skills/pulsar/config.toml`) and through scripts committed there.
 - Everything written into these repositories is in English.

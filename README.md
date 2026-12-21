@@ -50,17 +50,13 @@ Add the marketplace once:
 /plugin marketplace add LuCazzola/skills
 ```
 
-Then install one plugin, or the set:
+Then install the ones you want:
 
 ```
 /plugin install parallax@lucazzola
 /plugin install azimuth@lucazzola
 /plugin install pulsar@lucazzola
-
-/plugin install engineering@lucazzola
 ```
-
-`engineering` holds nothing of its own. It installs the three.
 
 Run `/parallax:init`, `/azimuth:init` or `/pulsar:init` in a repo to set a plugin up there.
 

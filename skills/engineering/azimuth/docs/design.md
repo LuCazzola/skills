@@ -40,8 +40,7 @@ Three Claude Code plugins, each useful alone, with no concept owned twice.
 
 The three plugins live in one repository, `LuCazzola/skills`, each in its own folder under `skills/engineering/`. The marketplace file at the root, `.claude-plugin/marketplace.json`, is named `lucazzola` and lists them:
 
-- **Separately.** `/plugin install parallax@lucazzola`, `azimuth@lucazzola` or `pulsar@lucazzola`. Anyone installs the one they want.
-- **As one package.** `/plugin install engineering@lucazzola`. `skills/engineering/bundle/` is a fourth, empty plugin, named after the set, that declares the three as `dependencies`, so installing it installs and enables all of them. The coupling lives only in this bundle: the three plugins still declare nothing about each other.
+Anyone installs the one they want: `/plugin install parallax@lucazzola`, `azimuth@lucazzola` or `pulsar@lucazzola`. The set is the three installs from the same marketplace. A bundle plugin that declares the three as `dependencies` was built and dropped on 2026-12-21: it saved two commands and put the only `dependencies` in a set that has none.
 
 Each plugin keeps its own version in its `plugin.json`. One repository means a change that spans plugins is one commit, and the rules for the set are versioned with it.
 
@@ -233,7 +232,7 @@ Done in both working trees on 2026-12-19, uncommitted. Parallax's change is on t
 3. **Work states and `triage`.**
 4. **`azimuth:rule`.**
 5. **pulsar adopts azimuth**: protocol, rules, config and dashboard as listed above.
-6. **The shared marketplace repository and the bundle plugin.**
+6. **The shared marketplace repository.**
 
 Proving ground: LeRoboLab already has almost every piece by hand (ruff with reasons, architecture tests, pre-push hook, PR template, tickets, triage labels). `azimuth:init` run there should reproduce its current setup with few differences; each difference is either a gap in azimuth or a rule LeRoboLab keeps for itself.
 
