@@ -185,7 +185,19 @@ The theme owns the look, so every page of every repository reads the same way:
   from azimuth's ideas table when the site builds.
 
 A page adds no colours, fonts or layout of its own. A figure takes its colours from the classes
-above, so it follows the palette and the dark mode.
+above, so it follows the palette and the dark mode. The theme gives a page of the User Guide
+these few means, written in Markdown:
+
+- `![name](../assets/logo.png){ .px-logo }` before the title of the home chapter;
+- `{ .px-lead }` on the line after the opening paragraph, for the sentence that says what the
+  project is;
+- `## Title { data-kicker="Why it exists" }`: a small label over a section title, which says the
+  section's role;
+- `<div class="grid cards" markdown>` around a list: the chapters as cards, on the home chapter;
+- `hide: [toc]` in the front matter, when the page is read top to bottom and its titles are few.
+
+The numbers before the chapters in the menu and the "Chapter N" label over each title come from
+`javascripts/parallax.js`, in nav order: never write them by hand.
 
 ### Blocks a reader can use
 

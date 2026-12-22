@@ -369,8 +369,26 @@ function filterIdeas() {
   box.before(bar);
 }
 
+/* The User Guide's pages are its chapters: a number before each in the menu, in nav order, and
+   "Chapter N" over the title of the page you read. */
+function numberChapters() {
+  const links = [...document.querySelectorAll(".md-sidebar--primary .md-nav__link[href]")]
+    .filter((a) => /(^|\/)user-guide\//.test(new URL(a.href, location.href).pathname));
+  const seen = new Map();
+  for (const a of links) {
+    const path = new URL(a.href, location.href).pathname;
+    if (!seen.has(path)) seen.set(path, seen.size + 1);
+    if (a.querySelector(".px-badge")) continue;
+    a.prepend(h("span", { class: "px-badge", "aria-hidden": "true" }, String(seen.get(path))));
+  }
+  const number = seen.get(location.pathname.replace(/index\.html$/, ""));
+  const title = document.querySelector(".md-content h1");
+  if (number && title && !title.previousElementSibling?.classList.contains("px-kick")) title.before(h("div", { class: "px-kick" }, `Chapter ${number}`));
+}
+
 if (typeof document !== "undefined") {
   drawBlocks();
   runStories();
   filterIdeas();
+  numberChapters();
 }

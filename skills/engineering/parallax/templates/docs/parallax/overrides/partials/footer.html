@@ -2,7 +2,8 @@
     shows the next page's title and the `description` of its front matter. -#}
 <footer class="md-footer">
   {% if page.next_page and not (page.meta and page.meta.hide and "footer" in page.meta.hide) %}
-    {% set chapter = page.url.startswith("user-guide/") and page.next_page.url.startswith("user-guide/") %}
+    {#- slicing, not startswith: Zensical's template engine has no string methods -#}
+    {% set chapter = page.url[:11] == "user-guide/" and page.next_page.url[:11] == "user-guide/" %}
     <a href="{{ page.next_page.url | url }}" class="px-next" aria-label="{{ 'Next chapter' if chapter else 'Next page' }}: {{ page.next_page.title | e }}">
       <span class="px-next__inner md-grid">
         <span class="px-next__text">

@@ -13,6 +13,8 @@ What changed in each release, newest first. `/parallax:init` reads this file whe
 **Changed, and needs a step on update**
 
 - The site has a new look. The menu stays on the left and opens with the logo. The page you read is a filled row. A band across the whole width at the foot of each page names the next page. Add the lines `compare.py` lists for `mkdocs.yml` (`custom_dir`, `hooks`, `primary: custom`, `palette.css`).
+- The User Guide's pages are numbered chapters: a number before each in the menu and "Chapter N" over its title, from `javascripts/parallax.js`. The header is a quiet white bar. Remove `navigation.indexes` from `mkdocs.yml` and give the guide's index a title in the nav (`What <project> is: user-guide/index.md`), so the home chapter is chapter 1 and not the section's label; `compare.py` does not list a line to remove.
+- A page of the User Guide has a few means of its own, in Markdown: `{ .px-logo }`, `{ .px-lead }`, `data-kicker` on a section title, grid cards and `hide: [toc]`.
 - The colours come from `stylesheets/palette.css`, filled from the logo: its colours lead, with a deeper step, a tint, the ink and one accent. `check_docs.py` fails when a colour that holds text has less than 4.5:1 on its ground.
 
 **New**
