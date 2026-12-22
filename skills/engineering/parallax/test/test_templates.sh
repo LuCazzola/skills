@@ -37,7 +37,7 @@ classDiagram
     cssClass "Run" impl
 ```
 P
-sed -i 's#      - user-guide/index.md#      - user-guide/index.md\n      - Core: user-guide/core.md#' $D/mkdocs.yml
+sed -i 's#^\(      - What .* is: user-guide/index.md.*\)$#\1\n      - Core: user-guide/core.md#' $D/mkdocs.yml
 printf '  - API:\n      - fixture: api/fixture/index.md\n' >> $D/mkdocs.yml
 python3 $D/tools/check_docs.py
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e NO_MKDOCS_2_WARNING=1 -v "$TMP:/repo" -w /repo \
@@ -59,7 +59,7 @@ grep -q 'Next chapter' site/user-guide/index.html      # inside the User Guide i
 grep -q 'stylesheets/palette.css' site/index.html
 grep -q 'id="idea-ab12"' site/ideas/index.html         # one card per idea, from azimuth's table
 grep -q 'a | in a cell' site/ideas/index.html
-grep -q 'Ideas · 2' site/index.html                    # the menu entry carries the count
+grep -q 'Ideas · 2' site/index.html && grep -q 'What Fixture is' site/index.html                   # the menu entry carries the count
 grep -q 'branches: \[trunk\]' .github/workflows/docs.yml
 grep -q 'pull_request' .github/workflows/docs.yml
 python3 - <<'P'

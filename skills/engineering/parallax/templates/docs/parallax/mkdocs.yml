@@ -18,7 +18,6 @@ theme:
   # logo: assets/logo.png  # init sets the repository's logo, copied under pages/assets/
   features:
     - navigation.sections
-    - navigation.indexes
     - navigation.top
     - content.code.copy
     - search.highlight
@@ -89,10 +88,10 @@ extra_javascript:
 nav:
   - Home: index.md
   - User Guide:
-      - user-guide/index.md
+      - What {{site_name}} is: user-guide/index.md  # chapter 1, the home chapter
   - Ideas: ideas.md
   - Agent Guide:
-      - agent-guide/index.md
+      - Overview: agent-guide/index.md
       - Map: agent-guide/map.md
       - Recipes: agent-guide/recipes.md
       - Testing: agent-guide/testing.md
