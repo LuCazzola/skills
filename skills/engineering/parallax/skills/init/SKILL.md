@@ -71,7 +71,7 @@ in `.github/workflows/`, and the stub in `CLAUDE.md`.
    a `::: <package>` block per module, and list each under an `API` section at the end of the nav. Other languages: use a generator
    if one fits, otherwise remove `mkdocstrings` and rely on the map.
 4. Port by moving pages to the approved places with `git mv`, meaning unchanged. Convert other
-   formats (`.rst`, `.mdx`) to Markdown, keeping every statement; a file MkDocs cannot render does
+   formats (`.rst`, `.mdx`) to Markdown, keeping every statement; a file the site cannot render does
    not count as ported. A leftover config such as a root `mkdocs.yml` goes in the mapping, and is
    removed only if the user approves.
 5. **The look.** With a logo, copy it to `docs/parallax/pages/assets/` and set `theme.logo` in
@@ -88,8 +88,9 @@ in `.github/workflows/`, and the stub in `CLAUDE.md`.
 
    `check_docs.py` fails when a colour that holds text has less than 4.5:1 on its ground. Without
    a logo, keep the template's palette.
-6. **Ideas.** With azimuth, keep `pages/ideas.md` and its nav entry, after the User Guide. Without
-   it, delete both: `tools/ideas.py` then does nothing.
+6. **Ideas.** With azimuth, keep the nav entry `Ideas: ideas.md`, after the User Guide:
+   `tools/ideas.py` writes that page from azimuth's table before each build (`serve.py` runs it),
+   and git ignores it. Without azimuth, delete the nav entry: `tools/ideas.py` then does nothing.
 7. Fill the guides from the code, following the page comments in the templates and the writing
    rules in `parallax:sync`. Create pages only for things that exist, and delete template pages with
    nothing to say, with their nav entries. Group by meaning, and give each section an index saying

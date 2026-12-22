@@ -105,11 +105,11 @@ class CheckDocs(unittest.TestCase):
         self.assert_flags("docs/parallax/pages/user-guide/part.md", "Code:")
 
     def test_user_guide_index_is_exempt(self):
-        self.write("docs/parallax/pages/user-guide/index.md", "# Why\n\nProse.\n")
+        self.write("docs/parallax/pages/user-guide/index.md", "# Why\n\nProse.\n" + self.SECTION)
         self.assert_clean()
 
     def test_code_line_accepted(self):
-        self.write("docs/parallax/pages/user-guide/part.md", "# Part\n\nCode: `src/pkg/core.py`, `src/pkg`\n")
+        self.write("docs/parallax/pages/user-guide/part.md", "# Part\n\nCode: `src/pkg/core.py`, `src/pkg`\n" + self.SECTION)
         self.assert_clean()
 
     def test_code_line_path_must_exist(self):
@@ -249,8 +249,72 @@ class CheckDocs(unittest.TestCase):
         self.assertIn("no page claims", self.run_style().stdout)
 
     def test_a_long_sentence_does_not_fail_the_docs_check(self):
-        self.style_page(self.LONG + "\n")
+        self.style_page(self.LONG + "\n" + self.SECTION)
         self.assert_clean()
+
+    # ---- the page's own layout
+    SECTION = '\n## The parts { data-kicker="1 · Parts" }\n\nProse.\n'
+
+    def layout_page(self, body, rel="docs/parallax/pages/user-guide/part.md"):
+        self.write(rel, "# Part\n\nCode: `src/pkg/core.py`\n" + self.SECTION + "\n" + body)
+
+    def test_an_attribute_list_markdown_does_not_read_is_named(self):
+        cases = {"The opening sentence. { .px-lead }\n": ":9: `{ .px-lead }` shows on the page as text",
+                 "The opening sentence.\n\n{ .px-lead }\n": ":11:",
+                 "One line.\n{ .px-lead }\nAnd more of the paragraph.\n": ":10:",
+                 "![logo](a.png) { .px-logo }\n": ":9:",
+                 "## Title { data-kicker=\"Why\" } more words\n": ":9:",
+                 '<div class="px-wide" markdown>\n{ .px-lead }\n</div>\n': ":10:"}
+        for body, where in cases.items():
+            self.layout_page(body)
+            self.assert_flags("user-guide/part.md" + where, "write it at the end of a title, or on its own line")
+
+    def test_an_attribute_list_markdown_reads_passes(self):
+        for body in ("The opening sentence.\n{ .px-lead }\n", "One line\nand two.\n{: .px-lead }\n\nNext.\n",
+                     "![logo](a.png){ .px-logo }\n", "`code`{ .px-lead } and [a](#b){ .px-lead }\n",
+                     "A set {a, b} and a {hole}.\n", "```text\nx { .px-lead }\n```\n", "| a { .px-lead } |\n|---|\n| b |\n",
+                     '<div class="px-wide" markdown>\nText.\n{ .px-lead }\n</div>\n'):
+            self.layout_page(body)
+            self.assert_clean()
+
+    def test_title_attributes_take_known_values(self):
+        cases = {'## T { data-kicker="2 · X" data-figure="top" }\n': '`data-figure="top"` must be `left` or `right`',
+                 '## T { data-kicker="2 · X" data-box="gold" }\n': '`data-box="gold"` must be `lead-1` or `lead-2` or `muted`',
+                 '## T { data-kicker="" }\n': "`data-kicker` is empty",
+                 '## T { data-kicker="2 · X" data-tone="lead-2" }\n': "`data-tone` on a title is now `data-box`",
+                 '## T { data-kicker=Two words }\n': "`words` in the title's attributes is not an attribute",
+                 '## T { data-kicker=“Two” }\n': "curly quotes"}
+        for body, needle in cases.items():
+            self.layout_page(body)
+            self.assert_flags("user-guide/part.md:9", needle)
+        self.layout_page('## T { #t data-kicker="2 · X" data-figure="left" data-box="muted" }\n')
+        self.assert_clean()
+
+    def test_a_class_the_theme_does_not_offer_is_named(self):
+        self.layout_page('<div class="px-wide px-dark" markdown>\nText.\n</div>\n\nA line.\n{ .px-leed }\n')
+        self.assert_flags("part.md:9: unknown class `px-dark`", "part.md:14: unknown class `px-leed`", "a page may use px-bare")
+
+    def test_every_page_class_has_a_rule_or_a_use_in_the_theme(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import check_docs  # noqa: E402  (reads parallax.toml only when run)
+        theme = "".join(p.read_text() for p in (SCRIPT.parents[1] / "pages").rglob("*") if p.suffix in (".css", ".js"))
+        for name in check_docs.PAGE_CLASSES:
+            self.assertRegex(theme, rf"[.\"' ]{name}\b", name)
+
+    def test_a_user_guide_page_without_a_kicker_is_named(self):
+        self.write("docs/parallax/pages/user-guide/part.md", "# Part\n\nCode: `src/pkg/core.py`\n\n## The parts\n\nProse.\n")
+        self.assert_flags("user-guide/part.md:1: this User Guide page has no `data-kicker`", "to the end of each `##` title")
+
+    def test_a_story_or_an_unfilled_template_needs_no_kicker(self):
+        self.write("docs/parallax/pages/user-guide/part.md", "# Part\n\nCode: `src/pkg/core.py`\n\n"
+                   '<div class="parallax-story" markdown>\n</div>\n')
+        self.write("docs/parallax/pages/user-guide/index.md", "# Home\n\n<!-- parallax: the home chapter. -->\n")
+        out = self.run_check()
+        self.assertNotIn("no `data-kicker`", out.stdout)
+
+    def test_a_code_line_under_a_section_is_named(self):
+        self.layout_page("Source: `src/pkg/core.py`\n")
+        self.assert_flags("part.md:9: move the `Source:` line above the page's `#` title")
 
     def test_malformed_toml_reports_clearly(self):
         self.write("docs/parallax/parallax.toml", "= nonsense [\n")

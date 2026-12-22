@@ -17,11 +17,11 @@ repository (`docs/parallax/`) and keeps it in step with the code through skills 
 ## Architecture in short
 
 - Skills: `init` (setup and update), `sync` (docs follow a code change; holds the writing rules
-  of the User Guide), `dive` (whether docs and code agree on something wrong), `gap` (when a
+  of the User Guide; `skills/sync/blocks/<kind>.md` is the reference of each block kind), `dive` (whether docs and code agree on something wrong), `gap` (when a
   person's picture differs). `agents/diver.md` reads code for `dive`.
 - `hooks/check_sync.py` is the Stop hook: it asks for a sync when code changed without docs.
 - `templates/docs/parallax/` is what lands in a repository. Its `tools/` hold the checks
-  (`check_docs.py`, `blocks.py`), the preview (`serve.py`) and the MkDocs hook `ideas.py`.
+  (`check_docs.py`, `blocks.py`), the preview and build (`serve.py`, which runs Zensical) and `ideas.py`, which writes the Ideas page before each build.
 - The look lives in the templates, not in pages: `overrides/partials/footer.html` (the next-page
   band), `stylesheets/palette.css` (colours from the logo; init fills it), `stylesheets/extra.css`
   and `javascripts/parallax.js` (the blocks, stories and the Ideas filter).

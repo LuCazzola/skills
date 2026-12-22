@@ -2,6 +2,34 @@
 
 What changed in each release, newest first. `/parallax:init` reads this file when it updates a repository that already has the docs.
 
+## 0.1.5 (2026-12-22)
+
+**Changed, and needs a step on update**
+
+- The site builds with Zensical, the successor of MkDocs Material, from the same `mkdocs.yml`. `requirements.txt` pins Zensical and no longer MkDocs or Material. `serve.py` runs it; Zensical has no `-d`, so `serve.py --build -d <dir>` moves the built site there, and CI keeps working.
+- Zensical runs no MkDocs hooks. `tools/ideas.py` now writes `pages/ideas.md` before each build, from `serve.py`; the page is git-ignored and marked as generated. Remove the `hooks:` lines from `mkdocs.yml` and delete the committed `pages/ideas.md` (`compare.py` names neither).
+- The menu no longer lists the start page (`index.md`): it is where agents start, and the logo leads to it. Remove `- Home: index.md` from the nav in `mkdocs.yml`; `compare.py` does not list a line to remove.
+- The start page is one narrow column: the logo, the title, one short paragraph (what the repository is, what it does, who the docs are for), a short list of the key features it aims for by design, the map of these docs, and last the code-is-the-oracle note, drawn small. Move the oracle section under the map; the template's comments say what each part holds.
+- Every User Guide page carries `data-kicker` on its `##` titles, or is told as a story: the kicker is what lays a page out as a chapter. `check_docs.py` fails a page without one.
+- A section title sets its box with `data-box`, not `data-tone`: `tone` now means only a colour inside a block. `check_docs.py` names each title to change.
+- A flow no longer reads `direction`: write `layout: down`. The kind `layout` is gone: write `cells`. `tabs` no longer has `layout: side`: a choice between ways is a `choices` block.
+- `palette.css` has eight more colours: the chapter's text, small labels, the page ground, the lines and card edges, and the dark band. Copy them from the template into a palette made by an earlier release; `compare.py` does not list them.
+
+**New**
+
+- The site has the look of a designed page, from plain Markdown. Every page shares one frame: a fixed menu that scrolls on its own, with search, the light and dark switch, and the repository at its foot; no top bar on a wide screen; the page ground; the credit line. A chapter has a large title with its `Code:` line, its opening figure in a dark band or a white card, each section as a row of text and figure card with the sides taking turns, and a "Next chapter" band. The Agent Guide and the API stay plain text, with their list of titles.
+- Eleven block kinds, each one module: a script, a stylesheet, a check and a reference. New: `cards` (parts with their choices as chips, as a grid, a list or a stack; the chapters from the menu), `choices` (groups of options that change a live command), `cells` (rows of cells in named groups, formed step by step under a slider), `status` (checks and their state, in one mode or several), `matrix` (a small table that shades its numbers or colours its words). `flow` draws six layouts: `row`, `down`, `cards`, `ring`, `two-way` and `tree`. `plot` draws a number line, `compare` takes drawings, and `tabs` marks the lines a tab changes and can show facts.
+- A story keeps one figure in view: the section and the card being read light it, and a heading's `data-state` and `data-caption` set its tag and caption. A figure that no block can draw is a custom figure: `<div class="px-custom" data-script="javascripts/figures/<name>.js">`, one script of the repository's own, with a text fallback. `check_docs.py` checks the script, the role and the label.
+- The Ideas page is one `cards` block that `tools/ideas.py` writes: a filter by folder, each idea cut at 240 characters with a button to read it all, and old `#idea-<id>` links still open their card.
+- `check_docs.py` checks a page's own layout: an attribute list that Markdown shows as text, the values of `data-figure`, `data-box` and `data-kicker`, a `px-` class the theme does not offer, and a `Code:` line under a section.
+- `parallax:sync` keeps the writing rules and the page settings; each block kind has its reference in `skills/sync/blocks/<kind>.md`, read only when a page uses that kind.
+- Drawings have an ink colour, text classes for the code face, bold and small labels, and frames that play in turn (`data-play`). Code blocks in a chapter are dark.
+
+**Fixed**
+
+- The stylesheet named Material's font variables, which Zensical does not define, so headings fell back to the body face.
+- A row of cards in the dark band that wraps keeps every card at one width.
+
 ## 0.1.4 (2026-12-22)
 
 **Changed, and needs a decision on update**

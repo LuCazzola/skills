@@ -72,9 +72,6 @@ plugins:
             show_signature_annotations: true
             separate_signature: true
 
-hooks:
-  - tools/ideas.py  # fills pages/ideas.md from azimuth's ideas table
-
 extra_css:
   - stylesheets/palette.css
   - stylesheets/extra.css
@@ -86,10 +83,10 @@ extra_javascript:
     type: module
 
 nav:
-  - Home: index.md
+  # index.md, the agents' start page, is the site's root: the logo leads to it, the menu does not list it
   - User Guide:
       - What {{site_name}} is: user-guide/index.md  # chapter 1, the home chapter
-  - Ideas: ideas.md
+  - Ideas: ideas.md  # written by tools/ideas.py from azimuth's table; only with azimuth
   - Agent Guide:
       - Overview: agent-guide/index.md
       - Map: agent-guide/map.md
