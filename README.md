@@ -1,7 +1,7 @@
 <h1 align="center">Parallax · Azimuth · Pulsar</h1>
 
 <p align="center">
-<i>Three Claude Code plugins, named after what a navigator reads from the sky:<br>a position, a direction, and the time.</i>
+<i>Claude Code plugins for repos that AI agents work on:<br>docs that follow the code, rules held by checks, and agents that ship while you sleep.</i>
 </p>
 
 A repo that agents work on drifts in three ways. Each plugin stops one of them. Each works alone,
