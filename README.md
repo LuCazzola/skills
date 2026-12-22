@@ -2,7 +2,7 @@
 
 <p align="center">
 <i>I use AI extensively, every day, in my work on:</i><br>
-<b>Research · Deep learning · Robot learning · Motion synthesis · Character animation · AI agents · Developer tooling</b>
+<b>Research, Deep learning, Robot learning, Motion synthesis, Character animation</b>
 </p>
 
 <p align="center">
