@@ -1,11 +1,12 @@
 <h1 align="center">LuCazzola's skills</h1>
 
 <p align="center">
+<i>I use AI extensively, every day, in my work on:</i><br>
 <b>Research · Deep learning · Robot learning · Motion synthesis · Character animation · AI agents · Developer tooling</b>
 </p>
 
 <p align="center">
-<i>The Claude Code plugins I use every day to get more done with AI agents.<br>Grouped in sets; each plugin installs alone.</i>
+<i>These are the Claude Code plugins that make that work faster and keep it sound.<br>Grouped in sets; each plugin installs alone.</i>
 </p>
 
 <br>
