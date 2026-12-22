@@ -59,28 +59,53 @@ code rather than paraphrasing it. Keep out counts that rot and per-change log en
 
 ## Writing the User Guide
 
-The User Guide exists so a person can hold a picture of the system and notice where it differs
-from theirs. They read it front to back, like a book, so the nav order is the reading order:
-the whole system first, then each part in the order a change or a request travels through it.
-Sections are the chapters: a section's index opens the chapter with the picture of that part,
-and its pages follow in reading order. The guide's index draws the whole system in one diagram
-and gives the reading order with the reason for it.
+The User Guide narrates the repository to a person: what it is, why it exists, and its parts,
+one chapter after the other. It reads like a walkthrough of the project, with pictures the reader
+can click, switch and drag. Its goal is that the reader's picture of the system and the agent's
+agree. Exact narration reaches that goal: a reader who meets the real values, names and limits
+sees for themselves where the system differs from what they expected.
+
+The guide is not three things:
+
+- **Not a tutorial or a how-to.** It does not lead the reader through commands to a first
+  result. Commands and recipes belong to the Agent Guide and the README.
+- **Not a list of hints**, such as "you may expect X, but". It says what the code does, and the
+  reader finds the difference.
+- **Not generic.** "The data is prepared and normalised" hides everything. Name the value, the
+  condition and the limit: "a spread below 1e-4 becomes 1.0, so a joint that never moves is not
+  divided by zero." A narration that stays general hides the drift that parallax exists to show.
+
+The nav order is the reading order. The home chapter (`user-guide/index.md`) comes first:
+
+1. The logo, when the repository has one, and one sentence that says what kind of thing the
+   project is (a library, a framework, a service, a toolbox). Use the owner's word for it, from
+   the README, the goals or the owner; never call it by one of its parts.
+2. Why it exists: the problem before it, in a few sentences.
+3. One picture of how the parts connect. Each part names the chapter that tells it.
+4. What the project claims, with its evidence (measured numbers), when it claims anything.
+5. How to read the guide: one line per chapter, with the question that chapter answers.
+
+The chapters follow, each part in the order a request or a piece of data travels through it.
+Sections are chapters too: a section's index opens it with the picture of that part, and its
+pages follow in reading order.
 
 Every other User Guide page has these parts, in this order:
 
 1. The `Code:` line.
-2. **Where we are:** one or two sentences that pick up from the page before it in the nav and
-   name the question this page answers.
-3. **The picture**, when the page describes steps, branches, states, parts that talk to each
-   other, or a value changing over time. It uses the words the prose uses.
-4. **The reasons:** lean prose that walks the picture in the picture's order and explains why.
-   The picture carries the shape; the prose carries the commitments. Each statement is one a
-   reader could find wrong: it names the value or condition in the code and says what follows
-   from it, as in "Uploads above 50 MB are rejected (`MAX_UPLOAD_MB`) before the file is read,
-   so a too-large upload fails with no entry in the audit log." Follow each branch and limit to its
-   consequence, the odd ones above all. Plain words, exact facts.
-5. **Where next:** a closing line linking the next page in the nav, with the question it
-   picks up.
+2. **The opening:** what the subject is and why it exists, then one or two sentences that pick
+   up from the page before it and name the question this page answers.
+3. **The walk:** text and pictures in turn. A picture comes each time the text describes steps,
+   branches, states, parts that talk to each other, or a value changing over time. It uses the
+   words the prose uses.
+4. **The reasons**, inside the walk: lean prose that follows the picture in the picture's order
+   and explains why. The picture carries the shape; the prose carries the commitments. Each
+   statement is one a reader could find wrong: it names the value or condition in the code and
+   says what follows from it, as in "Uploads above 50 MB are rejected (`MAX_UPLOAD_MB`) before
+   the file is read, so a too-large upload fails with no entry in the audit log." Follow each
+   branch and limit to its consequence, the odd ones above all. Plain words, exact facts.
+5. **The question, in the front matter:** `description:` holds the question this page answers,
+   in one sentence. The theme shows it in the "Next chapter" band at the foot of the page before.
+   A page writes no closing link of its own.
 
 A page too long for one picture is split into numbered sections (`## 1) Title {#anchor}`), one
 per step of its story, and each section gets parts 3 and 4. When one picture holds all the steps,
@@ -100,7 +125,8 @@ sentences, and a reader whose first language is not English reads them as well.
 - **A word of this repository is explained in passing, where it first appears on the page:** "the
   manifest (the file that lists a rig's joints)". The User Guide has no glossary; the Agent
   Guide keeps its own.
-- **The page opens with what its subject is and why it exists**, before "where we are".
+- **The page opens with what its subject is and why it exists**, before it picks up from the page
+  before it.
 - **Examples explain the mechanism.** Give cases a reader can check against their own: "for
   example, two cases". A dataset, file or function name only illustrates the case. The reader
   must be able to tell where the system differs from their picture without knowing those names.
@@ -116,7 +142,7 @@ People take in a structure faster from a picture, and a picture written as text 
 agent can read, grep and correct. Use two kinds:
 
 - **Boxes and arrows** (a flow, states, a sequence, parts and their links): a ` ```mermaid `
-  block. Tint a group with `style <id> fill:#2f6db326,stroke:#2f6db3`.
+  block. Tint a group with the palette's first lead colour, as in `style <id> fill:#2f6db326,stroke:#2f6db3`.
 - **What Mermaid cannot draw** (a value over time, a timeline, geometry): an inline SVG sketch.
 
   ```html
@@ -133,8 +159,33 @@ agent can read, grep and correct. Use two kinds:
 
   It is a sketch: a few shapes and curve commands, short enough to read as text. The classes
   come from `stylesheets/extra.css` and follow light and dark mode: `s1` to `s6` stroke,
-  `f1` to `f6` fill, `grid`, `axis`, `note`, `faint`, `dash`. A process in steps gets one small
-  figure per step, on the same axes.
+  `f1` to `f6` fill, `grid`, `axis`, `note`, `faint`, `dash`. `s1` and `s3` are the palette's two
+  lead colours, `s4` its accent. A process in steps gets one small figure per step, on the same
+  axes.
+
+Every picture obeys two rules:
+
+- **No part covers another.** Draw lines and arrows first and boxes after, so that a box hides
+  the end of a line and no line crosses a box or its text. A label sits beside a line, never on
+  it. Leave room for the longest label: no text runs past its box or into another. Render the
+  page and look at it before you call the picture done.
+- **The shape follows the structure.** One source with branches is a tree that goes down: the
+  source on top, the branches one under the other. A sequence goes across, or down on a narrow
+  page. A loop is a ring.
+
+### The look
+
+The theme owns the look, so every page of every repository reads the same way:
+
+- the menu on the left, which stays in view, opened by the logo;
+- the palette in `stylesheets/palette.css`, made from the logo: its colours lead, and a deeper
+  step, a tint, the ink and one more accent complete them;
+- the "Next chapter" band across the whole width at the foot of each page;
+- with azimuth, the Ideas page (`ideas.md`) between the User Guide and the Agent Guide, filled
+  from azimuth's ideas table when the site builds.
+
+A page adds no colours, fonts or layout of its own. A figure takes its colours from the classes
+above, so it follows the palette and the dark mode.
 
 ### Blocks a reader can use
 
@@ -206,7 +257,7 @@ the figure. Use it only when one figure holds every step; other pages keep the p
 
 ```html
 <div class="parallax-overview" data-label="Overview" markdown>
-What the subject is and why it exists, then "where we are".
+What the subject is and why it exists, then where the page picks up.
 <div class="parallax-short" markdown>
 Two or three sentences: the whole page for a reader who stops here.
 </div>
@@ -228,7 +279,7 @@ Two or three sentences: the whole page for a reader who stops here.
 </div>
 
 <div class="parallax-end" data-label="Summary" markdown>
-What the reader now knows, in a few lines, then "where next".
+What the reader now knows, in a few lines.
 </div>
 ```
 
@@ -240,5 +291,6 @@ What the reader now knows, in a few lines, then "where next".
 
 A colour means one thing per picture, and a line under the picture says what. A picture states
 things, so it follows the code like any sentence: step 3 corrects a stale label, arrow or
-`aria-label`. A new page goes where the story needs it in the nav, and the pages on either
-side get their "where we are" and "where next" lines rewritten to include it.
+`aria-label`. A new page goes where the story needs it in the nav. The page after it gets its
+opening rewritten to pick up from the new page; the new page's `description` fills the band of
+the page before it.

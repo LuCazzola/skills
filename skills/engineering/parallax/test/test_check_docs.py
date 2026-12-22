@@ -43,6 +43,28 @@ class CheckDocs(unittest.TestCase):
         for needle in needles:
             self.assertIn(needle, out.stdout)
 
+    def test_the_template_palette_passes(self):
+        palette = SCRIPT.parents[1] / "pages/stylesheets/palette.css"
+        self.write("docs/parallax/pages/stylesheets/palette.css", palette.read_text())
+        self.assert_clean()
+
+    def test_a_lead_colour_too_light_for_text_fails(self):
+        self.write("docs/parallax/pages/stylesheets/palette.css",
+                   ":root { --px-lead-1: #e2a620; --px-lead-1-deep: #0e3a6e; --px-ink: #101418; }\n")
+        self.assert_flags("palette.css: light: --px-lead-1 on ground (links)")
+
+    def test_the_dark_scheme_is_checked_on_the_dark_ground(self):
+        self.write("docs/parallax/pages/stylesheets/palette.css",
+                   ":root { --px-lead-1: #1d5fa6; }\n[data-md-color-scheme=\"slate\"] { --px-lead-1: #1d3557; }\n")
+        self.assert_flags("palette.css: dark: --px-lead-1 on ground")
+
+    def test_a_folder_git_ignores_is_not_a_path(self):
+        subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
+        self.write(".gitignore", "build/\n")
+        self.write("build/out.txt", "")
+        self.write("docs/parallax/pages/index.md", "# Home\n\nSee `build/out`.\n")
+        self.assert_clean()
+
     def test_clean_repo_passes(self):
         self.assert_clean()
 

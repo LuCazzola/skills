@@ -2,6 +2,29 @@
 
 What changed in each release, newest first. `/parallax:init` reads this file when it updates a repository that already has the docs.
 
+## 0.2.0 (2026-12-22)
+
+**Changed, and needs a decision on update**
+
+- The User Guide narrates the project: what it is, why it exists, its parts, chapter after chapter, with pictures. It is not a tutorial and not a list of hints; it stays exact, with values, conditions and limits. `parallax:sync` holds the new rules, and the update lists the pages that fall short.
+- The guide opens with a home chapter: the logo, what kind of thing the project is, why it exists, one picture of how its parts connect, and the chapters with their questions.
+- A page ends with no closing link. Its `description` in the front matter holds the question it answers, and the "Next chapter" band of the page before shows it.
+
+**Changed, and needs a step on update**
+
+- The site has a new look. The menu stays on the left and opens with the logo. The page you read is a filled row. A band across the whole width at the foot of each page names the next page. Add the lines `compare.py` lists for `mkdocs.yml` (`custom_dir`, `hooks`, `primary: custom`, `palette.css`).
+- The colours come from `stylesheets/palette.css`, filled from the logo: its colours lead, with a deeper step, a tint, the ink and one accent. `check_docs.py` fails when a colour that holds text has less than 4.5:1 on its ground.
+
+**New**
+
+- With azimuth, an Ideas page between the User Guide and the Agent Guide. `tools/ideas.py` fills it from `.skills/azimuth/tickets/ideas.md` at each build, one card per idea, and the menu shows the count. The page filters the ideas by folder.
+- Two picture rules: no part covers another, and the shape follows the structure (a source with branches is a tree that goes down).
+
+**Fixed**
+
+- `check_docs.py` took a top-level folder that git ignores for a path in a page. It now asks git, as it does for every other path.
+- `compare.py` missed a line that the template has twice, such as `type: module` under `extra_javascript`.
+
 ## 0.1.3 (2026-12-21)
 
 **Fixed**

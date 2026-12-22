@@ -348,7 +348,29 @@ function runStories() {
   update();
 }
 
+/* Ideas: a filter by top folder over the cards that tools/ideas.py writes. */
+function filterIdeas() {
+  const box = document.querySelector(".px-ideas");
+  if (!box) return;
+  const cards = [...box.querySelectorAll(".px-idea")];
+  const counts = new Map();
+  for (const card of cards) for (const top of card.dataset.where.split(" ").filter(Boolean)) counts.set(top, (counts.get(top) || 0) + 1);
+  if (counts.size < 2) return;
+  const bar = h("div", { class: "px-ideas-filter", role: "group", "aria-label": "Filter by folder" });
+  const choose = (top) => {
+    for (const card of cards) card.hidden = top !== "all" && !card.dataset.where.split(" ").includes(top);
+    for (const button of bar.children) button.setAttribute("aria-pressed", String(button.dataset.top === top));
+  };
+  for (const [top, n] of [["all", cards.length], ...[...counts].sort()]) {
+    const button = h("button", { type: "button", "data-top": top, "aria-pressed": String(top === "all") }, `${top} · ${n}`);
+    button.addEventListener("click", () => choose(top));
+    bar.append(button);
+  }
+  box.before(bar);
+}
+
 if (typeof document !== "undefined") {
   drawBlocks();
   runStories();
+  filterIdeas();
 }

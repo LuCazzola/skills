@@ -15,8 +15,9 @@ this file, and none of steps 1 to 8.
 ## 1. Look
 
 Read the repo: language, source roots, docs, `CLAUDE.md`, remote and visibility
-(`gh repo view --json visibility`), default branch, and generated files that are neither
-ignored by git nor source (logs, lockfiles). Check `python3 --version`: below 3.11 the hook and
+(`gh repo view --json visibility`), default branch, generated files that are neither
+ignored by git nor source (logs, lockfiles), the logo (an image named `logo`, or the first image
+of the README), and whether azimuth is set up (`.skills/azimuth/azimuth.toml`). Check `python3 --version`: below 3.11 the hook and
 checks do not run, so tell the user first. Done when you can name each.
 
 ## 2. Ask
@@ -37,6 +38,9 @@ Ask all of these in one message, and wait for the answers.
   repository word explained where it first appears, and examples a reader can check. Or free prose.
   Say what the choice does: with the style, `parallax:sync` writes every new page that way and
   `parallax:dive` reports sentences over 20 words.
+
+- **The logo**, only if you found one: name the file and ask whether it is the project's logo.
+  The site's palette starts from it.
 
 On abort, stop with the working tree unchanged.
 
@@ -70,7 +74,23 @@ in `.github/workflows/`, and the stub in `CLAUDE.md`.
    formats (`.rst`, `.mdx`) to Markdown, keeping every statement; a file MkDocs cannot render does
    not count as ported. A leftover config such as a root `mkdocs.yml` goes in the mapping, and is
    removed only if the user approves.
-5. Fill the guides from the code, following the page comments in the templates and the writing
+5. **The look.** With a logo, copy it to `docs/parallax/pages/assets/` and set `theme.logo` in
+   `mkdocs.yml`. Then fill `stylesheets/palette.css` from it:
+   - The two most prominent colours of the logo that are not grey become the leads,
+     `--px-lead-1` and `--px-lead-2`. A logo with one colour gives one lead; keep the template's
+     second.
+   - For each lead, a deeper step (`-deep`) dark enough for text on white, and a tint (`-tint`)
+     light enough for a soft fill. The ink is the logo's darkest colour, or near black.
+   - `--px-accent` is one more hue, far from both leads, for a third series in data.
+   - The dark scheme gets lighter steps of the same hues.
+   - `--px-heading-font` is a face that fits the logo's lettering, imported at the top of the
+     file, or `inherit`.
+
+   `check_docs.py` fails when a colour that holds text has less than 4.5:1 on its ground. Without
+   a logo, keep the template's palette.
+6. **Ideas.** With azimuth, keep `pages/ideas.md` and its nav entry, after the User Guide. Without
+   it, delete both: `tools/ideas.py` then does nothing.
+7. Fill the guides from the code, following the page comments in the templates and the writing
    rules in `parallax:sync`. Create pages only for things that exist, and delete template pages with
    nothing to say, with their nav entries. Group by meaning, and give each section an index saying
    why it exists. Remove the `<!-- parallax: -->` comments you fill. Check each statement you write
@@ -137,13 +157,15 @@ yes to it. `<plugin>` is two levels above this skill's base directory.
 2. **Show three lists and ask once:** the same; changed by the user; new or changed in the
    templates. Name the `behind` files in one more line. For each `changed` file show the diff and say what the user's change does. Say what
    each new piece brings in one line. The style key is a question, the one in step 2 of setup:
-   with `"ste100"`, every existing User Guide page goes under `style_pending`.
+   with `"ste100"`, every existing User Guide page goes under `style_pending`. A new
+   `palette.css` is filled from the logo as step 4.5 of setup says, and `pages/ideas.md` is added
+   only with azimuth (step 4.6); both go in this one question.
 3. **Apply what the user accepts:** `python3 <plugin>/scripts/compare.py --apply <path>…`. It
    keeps the values setup filled in (the branch in the workflow). For a `changed` file the user
    wants, merge their change into the new template by hand and show the result.
-4. **Check the pages against the current writing rules** in `parallax:sync`: the parts of a User
-   Guide page, the picture rules, and the style when the repo follows it
-   (`python3 docs/parallax/tools/check_docs.py --style`). Bring one list to the user, as the drift
+4. **Check the pages against the current writing rules** in `parallax:sync`: the home chapter,
+   the parts of a User Guide page (its `description` among them), the picture rules, and the
+   style when the repo follows it (`python3 docs/parallax/tools/check_docs.py --style`). Bring one list to the user, as the drift
    report does: each page that falls short and what it lacks. No page is rewritten before the
    user decides; a page they defer stays as it is.
 5. **Finish.** Run `python3 docs/parallax/tools/check_docs.py` and the strict build. A check that

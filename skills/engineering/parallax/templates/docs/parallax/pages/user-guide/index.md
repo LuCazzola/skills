@@ -1,11 +1,11 @@
-# Design rationale
+---
+description: What is this project, why does it exist, and how do its parts connect?
+---
 
-This guide is for a person supervising the system. It explains how the system is
-structured and why, so you can compare it with your own picture. Noticing "that is not
-how I imagined it" is the point: it may be a stale page, a bug, a design flaw, or a
-misunderstanding, and each of those is worth finding.
+# What {{site_name}} is
 
-<!-- parallax: draw the whole system in one mermaid diagram, then state the main design
-decisions and their consequences, grouped by how the system is understood. A reader should be
-able to disagree with each statement. End with the reading order of the pages and the reason
-for it. The page shape is in parallax:sync, "Writing the User Guide". -->
+<!-- parallax: the home chapter. In order: the logo, when the repository has one; one sentence
+on what kind of thing the project is, in its owner's word; why it exists, the problem before it;
+one picture of how the parts connect, each part naming the chapter that tells it; what the
+project claims, with its evidence, when it claims anything; one line per chapter with the
+question it answers. The rules are in parallax:sync, "Writing the User Guide". -->
