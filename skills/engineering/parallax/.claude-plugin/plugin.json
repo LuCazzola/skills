@@ -1,7 +1,7 @@
 {
   "name": "parallax",
   "description": "Agent-friendly, human-readable docs that strictly follow the code.",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "author": {
     "name": "Luca Cazzola"
   },
