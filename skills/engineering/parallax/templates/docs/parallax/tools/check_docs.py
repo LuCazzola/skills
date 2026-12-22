@@ -97,10 +97,9 @@ def page_lines(page):
 
 # ---- the page's own layout: what an author writes around the text -------------------------------
 
-# The classes a page may write (in `{ .name }` or `class="..."`); every other `px-` class belongs to
-# the theme, which sets it. test_check_docs.py holds each of these to a rule in the stylesheets or
-# a use in the scripts. px-codeline is what the theme sets on a `Code:` or `Source:` line; a page
-# that writes it changes nothing.
+# The classes a page may write (`{ .name }` or `class="..."`); the theme sets every other `px-`
+# class. test_check_docs.py ties each to a rule in the stylesheets or a use in the scripts;
+# px-codeline is what the theme sets on a `Code:` or `Source:` line, so writing it changes nothing.
 PAGE_CLASSES = {"px-logo", "px-lead", "px-wide", "px-bare", "px-light", "px-custom", "px-pose",
                 "px-switch", "px-modes", "px-codeline"}
 # What the values of a title's attributes may be.

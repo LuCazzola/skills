@@ -2,6 +2,18 @@
 
 What changed in each release, newest first. `/parallax:init` reads this file when it updates a repository that already has the docs.
 
+## 0.1.6 (2026-12-22)
+
+**Changed, and needs a step on update**
+
+- The site opens in the light scheme, whatever the reader's system prefers; the switch keeps the reader's choice. In `mkdocs.yml`, remove the two `media:` lines under `palette:` (`compare.py` lists no line to remove).
+
+**Fixed**
+
+- A folded section of the menu, such as the Agent Guide or the API, could not be clicked: the theme lets no click through a section's title. Its title is now a link to its first page.
+- A folded section no longer opens for a moment while a page loads: the stylesheet folds it before the script runs.
+- A comment in `check_docs.py` is three lines, not four.
+
 ## 0.1.5 (2026-12-22)
 
 **Changed, and needs a step on update**
