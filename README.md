@@ -1,7 +1,7 @@
 <h1 align="center">LuCazzola's skills</h1>
 
 <p align="center">
-<b>Deep learning · Motion synthesis · Character animation · AI agents · Developer tooling</b>
+<b>Research · Deep learning · Motion synthesis · Character animation · AI agents · Developer tooling</b>
 </p>
 
 <p align="center">
