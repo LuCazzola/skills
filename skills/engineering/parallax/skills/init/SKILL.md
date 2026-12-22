@@ -26,7 +26,11 @@ Ask all of these in one message, and wait for the answers.
 
 - **Hosting.** GitHub Actions (recommended), local, or elsewhere, and if elsewhere, the target.
   If the repo is private, say this first: Pages on a private repo needs a paid plan, and the site
-  is normally public anyway unless on Enterprise, so internals would be published.
+  is normally public anyway unless on Enterprise, so internals would be published. Then offer the
+  way that needs no paid plan: `publish.py` checks the built site for leaks and pushes it to a
+  second, public repository (`<docs organisation>/<project>`), from the user's computer
+  (recommended: it costs no Actions minutes) or from Actions. Ask for that repository's name and for
+  the words that must never be on the site.
 - **Existing docs**, only if the repo has them. Port everything into Parallax (recommended), keep
   both side by side (existing docs stay where they are), or abort. If a public site is involved and
   the choice is to port, warn that both guides would be published with it. If the repo already
@@ -66,6 +70,12 @@ in `.github/workflows/`, and the stub in `CLAUDE.md`.
 2. Hosting: Actions copies `templates/.github/workflows/docs.yml`, filling `{{default_branch}}`; if
    that file exists, ask for another name rather than replacing it. Local relies on
    `docs/parallax/tools/serve.py`. Elsewhere records the target and the build command in `testing.md`.
+   Another repository: write the `[publish]` table at the end of `parallax.toml`, with
+   `repository` and `forbidden`, and put `python3 docs/parallax/tools/publish.py` in `testing.md`.
+   Drop `repo_url` from `mkdocs.yml` when the code is private. Only when Actions publishes, copy
+   `templates/.github/workflows/docs-publish.yml` and fill it; with `.` as the source root, delete
+   its `paths:`. Creating the public repository, `--setup` and the first publish are the user's to
+   run: give the commands. Never add an `allow` entry yourself: show the leak and ask.
    Delete `docs/parallax/docker-compose.yml` unless the hosting is local and the repo uses Docker.
 3. Python: add one `docs/parallax/pages/api/<package/as/path>/index.md` per package, with
    a `::: <package>` block per module, and list each under an `API` section at the end of the nav. Other languages: use a generator

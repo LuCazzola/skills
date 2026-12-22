@@ -75,4 +75,10 @@ python3 - <<'P'
 import tomllib, sys
 cfg = tomllib.load(open("docs/parallax/parallax.toml", "rb"))
 P
+# The real site passes the leak check, theme and all, and lands in another repository: a local one here.
+printf '\n[publish]\nrepository = "%s"\n' "$TMP/public.git" >> $D/parallax.toml
+git init -q --bare -b main public.git
+python3 $D/tools/publish.py --site site
+git -C public.git show main:index.html | cmp - site/index.html
+test -z "$(git -C public.git ls-tree -r --name-only main | grep -E '\.(md|py|toml|yml)$')"
 echo "templates ok"
