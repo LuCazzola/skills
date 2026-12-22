@@ -1,11 +1,17 @@
-<h1 align="center">Parallax · Azimuth · Pulsar</h1>
+<h1 align="center">LuCazzola's Skills</h1>
 
 <p align="center">
-<i>Claude Code plugins for repos that AI agents work on:<br>docs that follow the code, rules held by checks, and agents that ship while you sleep.</i>
+<i>Claude Code plugins, grouped in sets. Each plugin installs alone.</i>
 </p>
 
-A repo that agents work on drifts in three ways. Each plugin stops one of them. Each works alone,
-and they use each other when a repo has more than one.
+<br>
+
+## Engineering
+
+<i>For repos that AI agents work on: docs that follow the code, rules held by checks, and agents that ship while you sleep.</i>
+
+A repo that agents work on drifts in three ways. Each plugin stops one of them, and they use each
+other when a repo has more than one.
 
 <table>
 <tr>
@@ -30,6 +36,14 @@ and they use each other when a repo has more than one.
 </tr>
 </table>
 
+### How they meet
+
+No plugin needs another. In a repo they find each other through the files they install:
+
+- `docs/parallax/parallax.toml` tells the others that the docs follow the code.
+- `.skills/azimuth/azimuth.toml` tells the others where the rules, the checks and the tickets are.
+- `.skills/pulsar/config.toml` tells the others that agents run on a schedule.
+
 <br>
 
 ## Install
@@ -49,16 +63,6 @@ Then install the ones you want:
 ```
 
 Run `/parallax:init`, `/azimuth:init` or `/pulsar:init` in a repo to set a plugin up there.
-
-<br>
-
-## How they meet
-
-No plugin needs another. In a repo they find each other through the files they install:
-
-- `docs/parallax/parallax.toml` tells the others that the docs follow the code.
-- `.skills/azimuth/azimuth.toml` tells the others where the rules, the checks and the tickets are.
-- `.skills/pulsar/config.toml` tells the others that agents run on a schedule.
 
 <br>
 
