@@ -30,6 +30,39 @@ and they use each other when a repo has more than one.
 </tr>
 </table>
 
+## The cornerstones
+
+Each plugin rests on one rule. The rest of it exists to keep that rule true.
+
+### Parallax: the code is the oracle
+
+> **The code is the oracle. Docs follow. Neither implies that the code is correct.**
+
+You and your agent look at the same project from two positions: the agent from the code, you
+from your picture of the system. Parallax keeps the two pictures comparable.
+
+- When docs and code disagree, the page changes. No skill changes code to match a doc.
+- When the code has a bug, the docs describe the behaviour with the bug. A strange behaviour,
+  said in plain words, is easy to question.
+- A doc is a lead, never proof. An agent checks a claim in the code before it relies on it.
+- The User Guide tells the project with its real values, conditions and limits. A vague page
+  hides the place where your picture and the code differ; an exact one shows it.
+
+### Azimuth: rules held by checks, not by memory
+
+> **Every rule names what enforces it.**
+
+A rule lives in one table, with its reason and the lint, test or review question that holds it.
+An agent cannot follow a habit nobody wrote down, and a person forgets one under pressure.
+
+### Pulsar: nothing reaches your main branch without you
+
+> **Agents advance the repo on their own branch. You decide what reaches yours.**
+
+The agents plan, build, review and merge into `agents/pulsar/main`. One pull request carries
+their work to your default branch, and it waits for your approval. Every rule they follow is
+held by a hook, a role or branch protection, never by a request in a prompt.
+
 ## Install
 
 Add the marketplace once:
