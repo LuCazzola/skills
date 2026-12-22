@@ -30,6 +30,8 @@ and they use each other when a repo has more than one.
 </tr>
 </table>
 
+<br>
+
 ## Install
 
 Add the marketplace once:
@@ -48,6 +50,8 @@ Then install the ones you want:
 
 Run `/parallax:init`, `/azimuth:init` or `/pulsar:init` in a repo to set a plugin up there.
 
+<br>
+
 ## How they meet
 
 No plugin needs another. In a repo they find each other through the files they install:
@@ -56,10 +60,7 @@ No plugin needs another. In a repo they find each other through the files they i
 - `.skills/azimuth/azimuth.toml` tells the others where the rules, the checks and the tickets are.
 - `.skills/pulsar/config.toml` tells the others that agents run on a schedule.
 
-## Development
-
-`skills/engineering/` is the first set. Each folder in it is one plugin with its own version, changelog
-and tests. `CLAUDE.md` holds the rules for the set. Another set gets its own folder beside it, under `skills/`.
+<br>
 
 ## License
 
