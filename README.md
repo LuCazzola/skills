@@ -1,7 +1,11 @@
-<h1 align="center">LuCazzola's Skills</h1>
+<h1 align="center">LuCazzola's skills</h1>
 
 <p align="center">
-<i>Claude Code plugins, grouped in sets. Each plugin installs alone.</i>
+<b>Deep learning · Motion synthesis · Character animation · AI agents · Developer tooling</b>
+</p>
+
+<p align="center">
+<i>The Claude Code plugins I use every day to get more done with AI agents.<br>Grouped in sets; each plugin installs alone.</i>
 </p>
 
 <br>
