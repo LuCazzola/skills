@@ -16,17 +16,17 @@ and they use each other when a repo has more than one.
 <tr>
 <td align="center"><img src="skills/engineering/parallax/assets/logo.svg" width="56" alt=""><br><b>Parallax</b></td>
 <td><b>Agent-friendly, human-readable docs that strictly follow the code.</b><br><i>The code is the oracle. Docs follow. Neither implies that the code is correct.</i><br>It sets up the docs of a repo, tells a session when a change left them behind, and checks them against the code from an independent reading.</td>
-<td align="center"><a href="skills/engineering/parallax">skill</a></td>
+<td align="center"><a href="skills/engineering/parallax">SKILL</a></td>
 </tr>
 <tr>
 <td align="center"><img src="skills/engineering/azimuth/assets/logo.svg" width="56" alt=""><br><b>Azimuth</b></td>
 <td><b>Your repo's rulebook, enforced by checks instead of memory, plus tickets that say what's next and store your ideas.</b><br><i>Every rule names what enforces it.</i><br>It writes the rules of a repo in one table, each with its lint, test or review question. Every ticket has one priority and one work state, so an agent knows what to pick up.</td>
-<td align="center"><a href="skills/engineering/azimuth">skill</a></td>
+<td align="center"><a href="skills/engineering/azimuth">SKILL</a></td>
 </tr>
 <tr>
 <td align="center"><img src="skills/engineering/pulsar/assets/logo.svg" width="56" alt=""><br><b>Pulsar</b></td>
 <td><b>Scheduled agents that ship while you sleep, in workflows you design, on your machine.</b><br><i>Agents advance the repo on their own branch. You decide what reaches yours.</i><br>You write the milestones. Scheduled Claude Code agents plan, build, review and merge, and one page tells you in the morning what waits for you. Your own sessions go on as before.</td>
-<td align="center"><a href="skills/engineering/pulsar">skill</a> &middot; <a href="https://lucazzola.github.io/skills/pulsar/">demo</a></td>
+<td align="center"><a href="skills/engineering/pulsar">SKILL</a> &middot; <a href="https://lucazzola.github.io/skills/pulsar/">DEMO</a></td>
 </tr>
 </table>
 
