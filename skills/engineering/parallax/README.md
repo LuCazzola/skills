@@ -59,9 +59,11 @@ python3 docs/parallax/tools/serve.py
 
 ## What you get
 
-An MkDocs Material site, with a dark mode and diagrams that you can zoom. The menu stays on the
-left, under your logo, and the site's colours come from the logo. A band across the foot of each
-page names the next chapter. Its docs are split by who reads them:
+A Zensical site, with a dark mode and diagrams that you can zoom. The menu stays on the left,
+under your logo, and the site's colours come from the logo. Each chapter of the User Guide is laid
+out like a designed page: a large title, its opening figure in a dark band, and each section as
+text beside a figure you can click, switch or run. A band across the foot of each page names the
+next chapter. Its docs are split by who reads them:
 
 <table>
 <tr>
@@ -115,7 +117,13 @@ YAML, and the site draws it with no extra library:
 <td><code>media</code></td>
 <td>A clip or picture that a script of your repo makes</td>
 </tr>
+<tr>
+<td><code>cards</code>, <code>cells</code>, <code>status</code>, <code>matrix</code>, <code>choices</code></td>
+<td>Parts side by side; rows of cells that form step by step; checks and their state; values between named things; options that rebuild a command or a file</td>
+</tr>
 </table>
+
+Each kind has a short reference beside the sync skill (`skills/sync/blocks/<kind>.md`).
 
 A page about a sequence is told as a story. The figure stays in view while you scroll, and the
 step that you read lights up. A docs check validates each block and each path that a page names.
