@@ -59,8 +59,9 @@ python3 docs/parallax/tools/serve.py
 
 ## What you get
 
-An MkDocs Material site, with a dark mode and diagrams that you can zoom. Its docs are split by
-who reads them:
+An MkDocs Material site, with a dark mode and diagrams that you can zoom. The menu stays on the
+left, under your logo, and the site's colours come from the logo. A band across the foot of each
+page names the next chapter. Its docs are split by who reads them:
 
 <table>
 <tr>
@@ -71,7 +72,12 @@ who reads them:
 <tr>
 <td><b>User Guide</b></td>
 <td>People who supervise the system</td>
-<td>Design decisions and their consequences, to check against your own picture</td>
+<td>The project told as a walkthrough: what it is, why it exists, its parts in reading order, with exact values and limits, so you can check them against your own picture</td>
+</tr>
+<tr>
+<td><b>Ideas</b></td>
+<td>Both, with azimuth</td>
+<td>azimuth's ideas table, one card per idea, read from the repo when the site builds</td>
 </tr>
 <tr>
 <td><b>Agent Guide</b></td>
@@ -187,7 +193,7 @@ Parallax is one of three plugins. Each works alone, and they use each other when
 
 ## Status
 
-Version 0.1.3. Unit-tested. [CHANGELOG.md](CHANGELOG.md) lists what each
+Version 0.2.0. Unit-tested. [CHANGELOG.md](CHANGELOG.md) lists what each
 release changed. Expect faults.
 
 ## Requirements

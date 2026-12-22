@@ -23,6 +23,7 @@ lists the lines or keys the template has and the file lacks. Pages are the repos
 content and are not compared here.
 """
 import argparse
+from collections import Counter
 import difflib
 import hashlib
 import json
@@ -167,14 +168,18 @@ def block_of(text, start, end):
 
 def missing_lines(mine, template, stop):
     """The template's lines the installed file lacks, up to the line that starts with `stop`;
-    a line init fills, and a comment, do not count."""
-    have = {line.split("  #")[0].strip() for line in mine.splitlines()}
+    a line init fills, and a comment, do not count. A line counts as often as it appears."""
+    have = Counter(line.split("  #")[0].strip() for line in mine.splitlines())
     out = []
     for line in template.splitlines():
         if line.startswith(stop):
             break
         bare = line.split("  #")[0].strip()
-        if bare and not bare.startswith("#") and not PLACEHOLDER.search(line) and bare not in have:
+        if not bare or bare.startswith("#") or PLACEHOLDER.search(line):
+            continue
+        if have[bare]:
+            have[bare] -= 1  # a line the template has twice (`type: module`) is found twice
+        else:
             out.append(line.rstrip())
     return out
 

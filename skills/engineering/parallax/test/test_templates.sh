@@ -16,6 +16,16 @@ printf '"""Fixture."""\n' > src/fixture/__init__.py
 printf 'def run(alpha_parameter: int, beta_parameter: str = "x", gamma_parameter: float = 1.0, delta_parameter: bool = False) -> dict[str, int]:\n    """Run."""\n    return {}\n' > src/fixture/core.py
 printf '::: fixture\n\n::: fixture.core\n' > $PG/api/fixture/index.md
 printf '# Note\n' > $D/notes/note.md
+# azimuth's ideas table, which tools/ideas.py turns into the Ideas page.
+mkdir -p .skills/azimuth/tickets
+cat > .skills/azimuth/tickets/ideas.md <<'I'
+# Ideas
+
+| ID | Noticed | Where | Issue |
+|---|---|---|---|
+| `ab12` | 2026-12-20 | `src/fixture/core.py` | Let `run` take a seed, so a \| in a cell stays in it. |
+| `cd34` | 2026-12-19 | `docs/parallax/mkdocs.yml`, `src/fixture/__init__.py` | Worth checking the nav order. |
+I
 cat > $PG/user-guide/core.md <<'P'
 # Core
 
@@ -39,11 +49,17 @@ test -f site/api/fixture/index.html
 test ! -e site/notes
 test ! -e site/tools
 test -z "$(find . -maxdepth 1 -type f)"
-test "$(ls -A | LC_ALL=C sort | tr '\n' ' ')" = ".github docs site src "
+test "$(ls -A | LC_ALL=C sort | tr '\n' ' ')" = ".github .skills docs site src "
 grep -q 'stylesheets/extra.css' site/index.html
 grep -q 'javascripts/mermaid.js' site/index.html
 grep -q 'mermaid-diagram' site/user-guide/core/index.html
 grep -q 'cssClass' site/user-guide/core/index.html
+grep -q 'class="px-next"' site/index.html            # the next-page band
+grep -q 'Next chapter' site/user-guide/index.html      # inside the User Guide it names a chapter
+grep -q 'stylesheets/palette.css' site/index.html
+grep -q 'id="idea-ab12"' site/ideas/index.html         # one card per idea, from azimuth's table
+grep -q 'a | in a cell' site/ideas/index.html
+grep -q 'Ideas · 2' site/index.html                    # the menu entry carries the count
 grep -q 'branches: \[trunk\]' .github/workflows/docs.yml
 grep -q 'pull_request' .github/workflows/docs.yml
 python3 - <<'P'

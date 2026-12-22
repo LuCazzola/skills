@@ -161,5 +161,15 @@ class Lock(unittest.TestCase):
         self.assertEqual(compare.load_lock().get(compare.plugin_version()), compare.snapshot())
 
 
+
+class Lines(unittest.TestCase):
+    def test_a_line_the_template_has_twice_is_found_twice(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        import compare
+        template = "x:\n  - path: a.js\n    type: module\n  - path: b.js\n    type: module\nnav:\n"
+        mine = "x:\n  - path: a.js\n    type: module\nnav:\n"
+        self.assertEqual(compare.missing_lines(mine, template, "nav:"), ["  - path: b.js", "    type: module"])
+
+
 if __name__ == "__main__":
     unittest.main()

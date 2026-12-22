@@ -14,6 +14,8 @@ validation:
 
 theme:
   name: material
+  custom_dir: overrides  # the next-page band (overrides/partials/footer.html)
+  # logo: assets/logo.png  # init sets the repository's logo, copied under pages/assets/
   features:
     - navigation.sections
     - navigation.indexes
@@ -23,9 +25,13 @@ theme:
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
+      primary: custom  # the colours are in stylesheets/palette.css
+      accent: custom
       toggle: {icon: material/weather-night, name: Dark mode}
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
+      primary: custom
+      accent: custom
       toggle: {icon: material/weather-sunny, name: Light mode}
 
 markdown_extensions:
@@ -67,7 +73,11 @@ plugins:
             show_signature_annotations: true
             separate_signature: true
 
+hooks:
+  - tools/ideas.py  # fills pages/ideas.md from azimuth's ideas table
+
 extra_css:
+  - stylesheets/palette.css
   - stylesheets/extra.css
 
 extra_javascript:
@@ -80,6 +90,7 @@ nav:
   - Home: index.md
   - User Guide:
       - user-guide/index.md
+  - Ideas: ideas.md
   - Agent Guide:
       - agent-guide/index.md
       - Map: agent-guide/map.md
