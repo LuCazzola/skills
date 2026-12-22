@@ -2,7 +2,7 @@
 
 What changed in each release, newest first. `/parallax:init` reads this file when it updates a repository that already has the docs.
 
-## 0.2.0 (2026-12-22)
+## 0.1.4 (2026-12-22)
 
 **Changed, and needs a decision on update**
 
