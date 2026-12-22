@@ -2,6 +2,70 @@
 
 What changed in each release, newest first. `/pulsar:init` reads this file when it updates a repository where pulsar is already installed.
 
+## 0.1.10 (2026-12-22)
+
+Software now holds what only text held before: who wrote a text, what a pull request shows, how much a session takes.
+
+**New**
+
+- `pulsar milestone create|edit <file>` writes a milestone. It refuses one with no outcome, no "Done when" or no scope, and names each gap. The due date goes out at noon, so GitHub keeps the day.
+- `pulsar verify` ends with a real, short session that tests the GitHub login inside the sandbox: `gh` reads the repository, and `git` may push (a dry run). `pulsar verify --login` runs that test alone. `pulsar doctor` starts no session and says that the login is not tested. Faults like the one of 0.1.2 to 0.1.8 now show before a run.
+- `pulsar set <setting> <value>` changes a setting on your machine only, with no pull request. It is kept in `~/.config/pulsar/<repo>.toml`.
+  - `nightly.enabled off` stops the timer of a constellation, and `nightly.schedule "Tue 03:00"` moves it.
+  - `nightly.builder.model opus` changes an agent in that constellation only, and `builder.model opus` in all of them. The more exact one wins.
+  - A changed agent holds from the next session, also in a restless run that is going on. A changed schedule holds at once.
+  - An agent has `model`, `effort`, `method`, `max_minutes` and `max_tasks`. A constellation has `schedule`, `enabled`, `max_rounds`, `runs` and `prefer`.
+  - The repository's values stay the defaults, and nothing is moved for you.
+  - A safety rule cannot be set there: review, protected paths, the sandbox and the trusted people stay in the repository. A wrong value is refused, and nothing changes.
+  - `--json` gives one JSON object and an exit code, for another program.
+- `pulsar status` shows the settings in use, and each setting that waits in an open pull request. A setting on a branch does nothing until the merge.
+- With `[notify] push`, you get a notification when a run is blocked in its first pass, such as by a login that fails.
+- `/pulsar:milestone` asks one short question in each message, with a recommended answer. It uses the question dialog when the session has it. Before, it sent every question at once.
+- `pulsar record <n>` posts an agent's comment from its fields, with the header line.
+- Software counts the words of what you read: 20 in a sentence, three sentences in a paragraph. Code, tables, links and quotes are left alone.
+  - An agent's pull request, question or report that breaks it is sent back with the sentences to split, twice at most.
+  - In your own session, while a pulsar skill is in use, a long answer is sent back once, never twice. More than one question in a message counts too.
+- The hook `session-guard` also holds these rules. Each refusal says how to do it right.
+  - A pull request of an agent has the section "Before and after", or a line `No effect claimed: <why>`.
+  - A `code` session takes at most `max_tasks` issues.
+  - Each subagent names its model, and gets no more effort than the session.
+  - Without the agents' app, a comment has the header line. Without the line it would read as yours.
+- `[limits]` guards the disk. No session starts with less than `free_gb` free (5 by default). Below half of that, a running session may only look, delete, commit and push. `run_gb` limits what one run holds; it is off by default.
+- When a run ends, its folders over 200 MB that git ignores are deleted, such as `.venv`. Files that are not committed stay, and so does a copy with work that is not pushed.
+
+**Fixed**
+
+- A stranger can no longer answer for you. On a public repository, the planner took any comment without an agent's header line as your answer. Now GitHub's own data says who wrote a text, never the text itself.
+  - Trusted are you, the agents' app, and the logins in the new setting `[trust] people`. When an organization owns the repository, name yourself there: until then the agents take nobody's issues.
+  - `pulsar issue <n>` shows an issue or a pull request with the text of trusted people only, and says whether you answered. `pulsar issues` and `pulsar pulls` list the open ones.
+  - A new hook of the runner, `session-guard`, refuses an agent that queues or claims a stranger's issue, or that reads raw comments. When the author cannot be read, it refuses too.
+  - An issue assigned to a person is that person's: the agents leave it.
+- A pull request from a fork is never an agent's, whatever its branch is called. Before, a fork with a branch under `agents/pulsar/` passed for one, and the reviewer would have run its code. With the agents' app, the app must also have opened it. The hook refuses to fetch, review or merge a fork's pull request, and `pulsar review <pr>` refuses it too.
+- A session that waits for a background subagent is no longer stopped after 10 minutes. Claude Code stopped it, and pulsar recorded `success` for unfinished work. The session's own `max_minutes` still ends it. When Claude Code stops one all the same, the run is recorded as `cut`, and the next run of that agent goes on with it.
+- `pulsar doctor` checks which app `pulsar/review` must come from. A branch protection that names the wrong app, such as GitHub Actions, makes GitHub refuse every merge (HTTP 405), and doctor compared only the status's name. It now prints the command that corrects it. On the default branch any source is right, because your workflow, `pulsar approve` and the reviewer all post there. `/pulsar:init` sets both.
+- An approved pull request that GitHub did not merge is no longer lost. After each run the runner merges it, with no model.
+  - It takes only an agent's pull request into the constellation's own collection branch. The reviewer's own approval must be on the present head, and every check must have passed.
+  - It names that head to GitHub, so a push in between stops the merge.
+  - It leaves what `[merge]` keeps for you, and never merges into the default branch.
+
+**The update needs**
+
+- `pulsar install`, then `/pulsar:init` for the agents' new texts and `[trust]`. The hook works at once, also with the older texts: its refusals say which command to use. An agent may lose a call or two to them until its texts are updated.
+- With the agents' app: a pull request that the agents opened before the app existed counts as yours. Merge it or close it yourself.
+- Run `pulsar doctor`. When it fails the source of `pulsar/review`, run the command it prints.
+
+## 0.1.9 (2026-12-22)
+
+The agents can use their GitHub App again, and their login is better kept.
+
+**Fixed**
+
+- An agent that acts as the GitHub App can log in. In 0.1.2 to 0.1.8 every such session ended `blocked`: "`gh` has no GitHub login". A permission rule kept the file tools off the login, and Claude Code applies such a rule to the Bash sandbox too, so `gh` could not read it either.
+- The login is no longer inside the working copy. It is in a folder beside it, so a search through the files cannot show it and a commit cannot take it.
+- A hook of the runner (`login-guard`) now keeps the login from the file tools and from a command that names it. In the runner's state, a file tool reaches its own session's working copy only. A fault in the hook refuses the call.
+
+Run `pulsar install` to get the fix. Nothing changes in your repository's files.
+
 ## 0.1.8 (2026-12-22)
 
 The Claude account of the agents, chosen once for each repository.

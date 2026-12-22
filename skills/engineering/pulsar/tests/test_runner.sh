@@ -122,7 +122,10 @@ ok "reviewer has the review role"   'grep -q "\"can\": \"review\"" "$PULSAR_HOME
 
 $R pause demo >/dev/null; : > "$TMP/args"
 ok "paused repo skips the session"  '$R run demo-builder 2>&1 | grep -q "paused" && [ ! -s "$TMP/args" ]'
-out="$($R review 7 2>&1)"
+printf '#!/usr/bin/env bash\ncase "$*" in *pulls/7*) r=1;; *pulls/8*) r=2;; *) echo "{\\"owner\\":{\\"login\\":\\"o\\",\\"id\\":1,\\"type\\":\\"User\\"}}"; exit;; esac\necho "{\\"head\\":{\\"ref\\":\\"agents/pulsar/builder/issue-1\\",\\"repo\\":{\\"id\\":$r}},\\"base\\":{\\"repo\\":{\\"id\\":1}}}"\n' > "$TMP/bin/gh"; chmod +x "$TMP/bin/gh"
+out="$($R review 8 2>&1)"
+ok "a review by hand refuses a fork with an agent's branch name" 'echo "$out" | grep -q "comes from a fork" && [ ! -s "$TMP/args" ]'
+out="$($R review 7 2>&1)"; rm "$TMP/bin/gh"
 ok "a review of one pull request runs during a pause" 'echo "$out" | grep -q "demo-reviewer: success" && grep -q "Review pull request #7 and no other" "$TMP/args" && grep -qx review "$TMP/can"'
 ok "paused restless run stops at once" '$R restless nightly-dev --hours 1 2>&1 | grep -q "repository is paused"'
 ok "sprint is gone"                 '! $R sprint demo --hours 1 >/dev/null 2>&1'
@@ -167,11 +170,28 @@ out="$(PULSAR_BACKOFF=1 $R restless morning-report --repo demo --hours 1 2>&1)"
 ok "a cut session is resumed, not restarted" 'grep -q -- "--resume" "$TMP/args.first" && grep -q "cut off before it finished" "$TMP/args.first" && [ "$(cat "$TMP/cwd.first")" = "$(cat "$TMP/cwd.limit")" ]'
 ok "restless waits out a failed session" 'echo "$out" | grep -q "only failures: waiting" && echo "$out" | grep -q "pass 2 reporter *success"'
 
+# A session that Claude Code ended while its background task still ran: no success, and taken up again.
+cp "$TMP/bin/claude" "$TMP/bin/claude.before"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "$STUB_OUT/args"; echo "${CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS:-unset}" > "$STUB_OUT/bgwait"\nif [ -e "$STUB_OUT/bg" ]; then rm "$STUB_OUT/bg"; echo "Background tasks still running 10m after the last turn (subagent); stopping them." >&2; fi\necho "{\\"result\\":\\"I will wait for its report\\",\\"is_error\\":false}"\n' > "$TMP/bin/claude"
+touch "$TMP/bg"; out="$($R run demo-builder 2>&1)"; code=$?
+ok "an agent session waits for its background tasks" 'grep -qx 0 "$TMP/bgwait"'
+ok "a session cut while a background task ran is no success" 'echo "$out" | grep -q "demo-builder: cut" && [ "$code" -ne 0 ] && [ -f "$PULSAR_HOME/resume/demo-builder.json" ]'
+out="$($R run demo-builder 2>&1)"
+ok "the next run takes it up again" 'grep -q -- "--resume" "$TMP/args" && echo "$out" | grep -q "demo-builder: success" && [ ! -e "$PULSAR_HOME/resume/demo-builder.json" ]'
+mv "$TMP/bin/claude.before" "$TMP/bin/claude"
 # A fetch that fails once (another fetch holds a ref) is tried again.
 REAL_GIT="$(command -v git)"; printf '#!/usr/bin/env bash\nif [ "$1" = fetch ] && [ -e "$STUB_OUT/fetch-fails" ]; then rm "$STUB_OUT/fetch-fails"; echo "error: cannot lock ref" >&2; exit 1; fi\nexec %s "$@"\n' "$REAL_GIT" > "$TMP/bin/git"; chmod +x "$TMP/bin/git"
 touch "$TMP/fetch-fails"; out="$(PULSAR_FETCH_RETRIES=0 $R sync . 2>&1)"
 ok "a fetch that fails once is tried again" 'echo "$out" | grep -q "unchanged .*demo-builder" && [ ! -e "$TMP/fetch-fails" ]'
 rm "$TMP/bin/git"
+# The disk: no session starts below the floor, and a finished run keeps no large folder that git ignores.
+sed -i 's/^free_gb = .*/free_gb = 900000000/' .skills/pulsar/config.toml && commit -am disk && git push -q origin main; : > "$TMP/args"
+out="$($R run demo-builder 2>&1)"
+ok "no session starts on a full disk" 'echo "$out" | grep -q "preflight-failed" && $R logs demo-builder -n 1 | grep -q "GB free, and .\[limits\] free_gb. is" && [ ! -s "$TMP/args" ]'
+sed -i 's/^free_gb = .*/free_gb = 0/; s|^setup = .*|setup = "mkdir -p .venv \&\& echo .venv/ >> .git/info/exclude \&\& fallocate -l 210M .venv/big"|' .skills/pulsar/config.toml && commit -am big && git push -q origin main
+$R run demo-builder >/dev/null 2>&1
+ok "a finished run keeps no large ignored folder" '[ ! -e "$(cat "$TMP/cwd")/.venv" ] && [ -f "$(cat "$TMP/cwd")/.skills/pulsar/RULES.md" ]'
+git -c user.name=test -c user.email=test@example.com revert --no-edit HEAD >/dev/null; sed -i 's/^free_gb = .*/free_gb = 0/' .skills/pulsar/config.toml && commit -am smalldisk && git push -q origin main
 # A budget stops new sessions: each stub session costs $0.10.
 sed -i 's/^# run_usd = .*/run_usd = 0.15/' .skills/pulsar/config.toml && commit -am budget && git push -q origin main
 echo 0 > "$TMP/calls"; out="$($R run demo-nightly-dev 2>&1)"
@@ -363,21 +383,32 @@ echo '{"result":"did the thing","session_id":"abc","total_cost_usd":0.1,"is_erro
 EOF
 chmod +x "$TMP/bin/claude"
 mkdir -p "$PULSAR_HOME/runs/demo-app-builder/old/work/.pulsar-run/gh" && echo stale > "$PULSAR_HOME/runs/demo-app-builder/old/work/.pulsar-run/gh/hosts.yml"
+mkdir -p "$PULSAR_HOME/runs/demo-app-builder/old/gh" && echo stale > "$PULSAR_HOME/runs/demo-app-builder/old/gh/hosts.yml"
 out="$(STUB_SLEEP=2.5 PULSAR_RENEW_SECONDS=1 SSH_AUTH_SOCK=/tmp/agent.sock GIT_ASKPASS=/bin/askpass $R run demo-app-builder 2>&1)"
-ok "a token left by a killed run of the routine is removed" '[ ! -e "$PULSAR_HOME/runs/demo-app-builder/old/work/.pulsar-run/gh" ]'
+ok "a token left by a killed run of the routine is removed" '[ ! -e "$PULSAR_HOME/runs/demo-app-builder/old/work/.pulsar-run/gh" ] && [ ! -e "$PULSAR_HOME/runs/demo-app-builder/old/gh" ]'
 ok "a run as the app succeeds" 'echo "$out" | grep -q "demo-app-builder: success"'
-ok "the session gets the app's token in a gh configuration, never the personal one" 'grep -qx "token=unset" "$TMP/app.env" && grep -q "oauth_token: ghs-read-" "$TMP/app.hosts.1" && grep -q "user: pulsar-acme-demo\[bot\]" "$TMP/app.hosts.1" && grep -q "^dir=.*/work/.pulsar-run/gh$" "$TMP/app.env"'
+ok "the session gets the app's token in a gh configuration, never the personal one" 'grep -qx "token=unset" "$TMP/app.env" && grep -q "oauth_token: ghs-read-" "$TMP/app.hosts.1" && grep -q "user: pulsar-acme-demo\[bot\]" "$TMP/app.hosts.1" && grep -q "^dir=.*/demo-app-builder/[0-9x-]*/gh$" "$TMP/app.env"'
 ok "commits carry the agent's name, the session and the bot's address" 'grep -qx "author=pulsar-builder (by hand 20[0-9-]* [0-9:]*) <4242+pulsar-acme-demo\[bot\]@users.noreply.github.com>" "$TMP/app.env"'
 ok "git asks gh, and none of the person's helpers" 'grep -qx "helpers=|!gh auth git-credential|" "$TMP/app.env"'
 ok "the session is told who it is on GitHub" 'grep -q "Your GitHub identity is .pulsar-acme-demo\[bot\]." "$TMP/app.args"'
-ok "the key, the runner's state and the owner's logins are hidden from the sandbox" 'grep -q "\"denyRead\": \[\"$PULSAR_CONFIG\", \"$PULSAR_HOME\", \"~/.config/gh\", \"~/.git-credentials\", \"~/.ssh\"\]" "$TMP/app.args" && grep -q "\"allowRead\": \[\"$PULSAR_HOME/runs/demo-app-builder/[0-9x-]*/work\"\]" "$TMP/app.args"'
-ok "the file tools cannot read them either" 'grep -q "\"Read(/$PULSAR_CONFIG/\*\*)\"" "$TMP/app.args" && grep -q "\"Read(/$PULSAR_HOME/runs/\*\*/.pulsar-run/gh/\*\*)\"" "$TMP/app.args" && grep -q "\"Read(~/.ssh/\*\*)\"" "$TMP/app.args" && ! grep -q "\"Read(/$PULSAR_HOME/\*\*)\"" "$TMP/app.args"'
+ok "the key, the runner's state and the owner's logins are hidden from the sandbox" 'grep -q "\"denyRead\": \[\"$PULSAR_CONFIG\", \"$PULSAR_HOME\", \"~/.config/gh\", \"~/.git-credentials\", \"~/.ssh\"\]" "$TMP/app.args" && grep -q "\"allowRead\": \[\"$PULSAR_HOME/runs/demo-app-builder/[0-9x-]*/work\", \"$PULSAR_HOME/runs/demo-app-builder/[0-9x-]*/gh\", \"$PULSAR_HOME/runs/demo-app-builder/[0-9x-]*/session.json\", \"$ROOT/bin\"\]" "$TMP/app.args"'
+ok "the session guard is a hook of the session, and knows who is trusted" 'grep -q "session-guard $PULSAR_HOME/runs/demo-app-builder/[0-9x-]*/work" "$TMP/app.args" && grep -q "\"app\": \"pulsar-acme-demo\[bot\]\"" "$PULSAR_HOME"/runs/demo-app-builder/*/session.json'
+ok "the file tools cannot read them either" 'grep -q "\"Read(/$PULSAR_CONFIG/\*\*)\"" "$TMP/app.args" && ! grep -q "Read(/$PULSAR_HOME/runs" "$TMP/app.args" && grep -q "\"Read(~/.ssh/\*\*)\"" "$TMP/app.args" && ! grep -q "\"Read(/$PULSAR_HOME/\*\*)\"" "$TMP/app.args"'
+ok "no login is inside a working copy, where a search or a commit could take it" '[ -z "$(find "$PULSAR_HOME"/runs/*/*/work -name hosts.yml 2>/dev/null)" ]'
+gwork="$PULSAR_HOME/runs/demo-app-builder/now/work"; mkdir -p "$gwork/.pulsar-run" "$gwork/../gh"; ln -s ../gh "$gwork/link"
+guard() { echo "{\"tool_name\":\"$1\",\"cwd\":\"$gwork\",\"tool_input\":$2}" | $R login-guard "$gwork" 2>/dev/null; echo $?; }
+ok "the login guard is a hook of the session" 'grep -q "login-guard $PULSAR_HOME/runs/demo-app-builder/[0-9x-]*/work" "$TMP/app.args"'
+ok "the login guard refuses the login to the file tools, through a link and in another session too" '[ "$(guard Read "{\"file_path\":\"$gwork/../gh/hosts.yml\"}")$(guard Read "{\"file_path\":\"link/hosts.yml\"}")$(guard Edit "{\"file_path\":\"$PULSAR_HOME/runs/other/now/gh/hosts.yml\"}")$(guard Grep "{\"pattern\":\"token\",\"path\":\"$PULSAR_HOME/runs\"}")$(guard Grep "{\"pattern\":\"token\",\"path\":\"/\"}")$(guard Glob "{\"pattern\":\"../gh/*\"}")" = 222222 ]'
+ok "the login guard refuses a command that names the login" '[ "$(guard Bash "{\"command\":\"cat ../gh/hosts.yml\"}")$(guard Bash "{\"command\":\"cp -r ../gh .\"}")$(guard Bash "{\"command\":\"ls $PULSAR_HOME/runs/demo-app-builder/now/gh\"}")" = 222 ]'
+ok "the login guard lets the session's own work pass" '[ "$(guard Read "{\"file_path\":\"README.md\"}")$(guard Write "{\"file_path\":\"$gwork/.pulsar-run/report.md\"}")$(guard Read "{\"file_path\":\"/usr/include/stdio.h\"}")$(guard Grep "{\"pattern\":\"x\"}")$(guard Bash "{\"command\":\"gh pr list; git push\"}")" = 00000 ]'
+ok "a login guard that cannot read its input refuses the call" '[ "$(echo broken | $R login-guard "$gwork" >/dev/null 2>&1; echo $?)" = 2 ]'
+rm -rf "$PULSAR_HOME/runs/demo-app-builder/now"
 ok "the owner's SSH agent and password prompts are gone" 'grep -qx "agent=unset" "$TMP/app.env"'
 ok "the token is renewed while the session runs" '! cmp -s "$TMP/app.hosts.1" "$TMP/app.hosts.2"'
 ok "the token is gone when the session ends" '[ ! -e "$(sed -n "s/^dir=//p" "$TMP/app.env")" ]'
 printf '[url "git@github.com:acme/"]\n\tpushInsteadOf = https://github.com/acme/\n' >> "$TMP/gitconfig"
 out="$($R run demo-app-builder 2>&1)"
-ok "a run whose push would leave over SSH, with the owner's key, does not start" 'echo "$out" | grep -q "preflight-failed" && grep -q "sends pushes to acme/demo-app to git@github.com:acme/demo-app.git" "$PULSAR_HOME"/runs/demo-app-builder/*/meta.json && ! ls "$PULSAR_HOME"/runs/demo-app-builder/*/work/.pulsar-run/gh/hosts.yml >/dev/null 2>&1'
+ok "a run whose push would leave over SSH, with the owner's key, does not start" 'echo "$out" | grep -q "preflight-failed" && grep -q "sends pushes to acme/demo-app to git@github.com:acme/demo-app.git" "$PULSAR_HOME"/runs/demo-app-builder/*/meta.json && ! ls "$PULSAR_HOME"/runs/demo-app-builder/*/gh/hosts.yml >/dev/null 2>&1'
 printf '[url "%s"]\n\tinsteadOf = https://github.com/acme/demo-app.git\n' "$TMP/demo-app.git" > "$TMP/gitconfig"
 sed -i 's/^bash_sandbox = true/bash_sandbox = false/' .skills/pulsar/config.toml && commit -qam nosandbox && git push -q origin main
 out="$($R run demo-app-builder 2>&1)"
