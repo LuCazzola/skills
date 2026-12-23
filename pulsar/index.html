@@ -2,379 +2,301 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pulsar: your repo moves while you sleep</title>
-<meta name="description" content="Pulsar is a Claude Code plugin. You write milestones; scheduled agents plan, build, review and merge, on your own machine and your own plan.">
-<meta property="og:title" content="pulsar: your repo moves while you sleep">
-<meta property="og:description" content="Pulsar is a Claude Code plugin. You write milestones; scheduled agents plan, build, review and merge, on your own machine and your own plan.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pulsar: your repo moves while you sleep</title>
+<meta name="description" content="You write the milestones. Scheduled agents plan, build and review on their own branch, on your own machine and your own Claude plan. You decide what reaches yours.">
+<meta property="og:title" content="Pulsar: your repo moves while you sleep">
+<meta property="og:description" content="You write the milestones. Scheduled agents plan, build and review on their own branch, on your own machine and your own Claude plan. You decide what reaches yours.">
 <meta property="og:type" content="website">
-<meta name="theme-color" content="#0A1020">
+<meta name="theme-color" content="#1b2250">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;650;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script>(function(){var d=document.documentElement;d.classList.add("js");var s=null;try{s=localStorage.getItem("theme")}catch(e){}if(s==="light"||s==="dark")d.setAttribute("data-theme",s);var light=s?s==="light":matchMedia("(prefers-color-scheme: light)").matches;d.classList.toggle("is-light",light)})()</script>
+<link rel="preload" href="assets/fonts/red-hat-display-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root{--bg:#0A1020;--panel:#111A30;--line:#1F2A47;--line2:#34426A;--ink:#EDF1FA;--muted:#9AA7C2;--accent:#F2B544;--onaccent:#0A1020;--ok:#5FD49A;--warn:#FF9F6B;color-scheme:dark}
-@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#F5F3EC;--panel:#FFFFFF;--line:#E4DFD2;--line2:#C9C2AE;--ink:#0A1020;--muted:#5A6480;--accent:#8F5A00;--onaccent:#FFFFFF;--ok:#15824A;--warn:#B4501A;color-scheme:light}}
-:root[data-theme="light"]{--bg:#F5F3EC;--panel:#FFFFFF;--line:#E4DFD2;--line2:#C9C2AE;--ink:#0A1020;--muted:#5A6480;--accent:#8F5A00;--onaccent:#FFFFFF;--ok:#15824A;--warn:#B4501A;color-scheme:light}
-.shot-light{display:none!important}
-@media (prefers-color-scheme: light){:root:not([data-theme="dark"]) .shot-light{display:block!important}:root:not([data-theme="dark"]) .shot-dark{display:none!important}}
-:root[data-theme="light"] .shot-light{display:block!important}:root[data-theme="light"] .shot-dark{display:none!important}
-[data-theme-toggle]{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--ink);cursor:pointer;padding:0}
-[data-theme-toggle]:hover{color:var(--accent);border-color:var(--accent)}[data-theme-toggle]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-[data-theme-toggle] .sun{display:none}.is-light [data-theme-toggle] .sun{display:block}.is-light [data-theme-toggle] .moon{display:none}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg)}
-a{color:inherit;text-decoration:none}a:hover{color:var(--accent)}
-a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-@keyframes n0{0.0%{border-color:var(--line2);color:var(--muted);box-shadow:0 0 0 0 transparent}0.4%{border-color:var(--line2);color:var(--muted);box-shadow:0 0 0 0 transparent}0.8%{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 16%,transparent),0 0 26px color-mix(in srgb,var(--accent) 40%,transparent)}4.6%{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 16%,transparent),0 0 26px color-mix(in srgb,var(--accent) 40%,transparent)}5.0%{border-color:var(--ok);color:var(--ok);box-shadow:0 0 0 0 transparent}95.8%{border-color:var(--ok);color:var(--ok);box-shadow:0 0 0 0 transparent}100.0%{border-color:var(--line2);color:var(--muted);box-shadow:0 0 0 0 transparent}}
-@keyframes n1{0.0%{border-color:var(--line2);color:var(--muted);box-shadow:0 0 0 0 transparent}12.1%{border-color:var(--line2);color:var(--muted);box-shadow:0 0 0 0 transparent}12.5%{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 16%,transparent),0 0 26px color-mix(in srgb,var(--accent) 40%,transparent)}20.4%{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 16%,transparent),0 0 26px color-mix(in srgb,var(--accent) 40%,transparent)}20.8%{border-color:var(--ok);color:var(--ok);box-shadow:0 0 0 0 transparent}95.8%{border-color:var(--ok);color:var(--ok);box-shadow:0 0 0 0 transparent}100.0%{border-color:var(--line2);color:var(--muted);box-shadow:0 0 0 0 transparent}}
-@keyframes n2{0.0%{border-color:var(--line2);color:var(--muted);box-shadow:0 0 0 0 transparent}27.1%{border-color:var(--line2);color:var(--muted);box-shadow:0 0 0 0 transparent}27.5%{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 16%,transparent),0 0 26px color-mix(in srgb,var(--accent) 40%,transparent)}39.6%{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 16%,transparent),0 0 26px color-mix(in srgb,var(--accent) 40%,transparent)}40.0%{border-color:var(--ok);color:var(--ok);box-shadow:0 0 0 0 transparent}59.6%{border-color:var(--ok);color:var(--ok);box-shadow:0 0 0 0 transparent}60.0%{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 16%,transparent),0 0 26px color-mix(in srgb,var(--accent) 40%,transparent)}67.9%{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 16%,transparent),0 0 26px color-mix(in srgb,var(--accent) 40%,transparent)}68.3%{border-color:var(--ok);color:var(--ok);box-shadow:0 0 0 0 transparent}95.8%{border-color:var(--ok);color:var(--ok);box-shadow:0 0 0 0 transparent}100.0%{border-color:var(--line2);color:var(--muted);box-shadow:0 0 0 0 transparent}}
-@keyframes n3{0.0%{border-color:var(--line2);color:var(--muted);box-shadow:0 0 0 0 transparent}46.2%{border-color:var(--line2);color:var(--muted);box-shadow:0 0 0 0 transparent}46.7%{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 16%,transparent),0 0 26px color-mix(in srgb,var(--accent) 40%,transparent)}52.9%{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 16%,transparent),0 0 26px color-mix(in srgb,var(--accent) 40%,transparent)}53.3%{border-color:var(--warn);color:var(--warn);box-shadow:0 0 0 0 transparent}74.6%{border-color:var(--warn);color:var(--warn);box-shadow:0 0 0 0 transparent}75.0%{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 16%,transparent),0 0 26px color-mix(in srgb,var(--accent) 40%,transparent)}81.2%{border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 16%,transparent),0 0 26px color-mix(in srgb,var(--accent) 40%,transparent)}81.7%{border-color:var(--ok);color:var(--ok);box-shadow:0 0 0 0 transparent}95.8%{border-color:var(--ok);color:var(--ok);box-shadow:0 0 0 0 transparent}100.0%{border-color:var(--line2);color:var(--muted);box-shadow:0 0 0 0 transparent}}
-@keyframes n4{0.0%{border-color:var(--line2);color:var(--muted);box-shadow:0 0 0 0 transparent}87.9%{border-color:var(--line2);color:var(--muted);box-shadow:0 0 0 0 transparent}88.3%{border-color:var(--ok);color:var(--ok);box-shadow:0 0 0 0 transparent}95.8%{border-color:var(--ok);color:var(--ok);box-shadow:0 0 0 0 transparent}100.0%{border-color:var(--line2);color:var(--muted);box-shadow:0 0 0 0 transparent}}
-@keyframes w0{0.0%{left:0%;opacity:0}4.6%{left:0%;opacity:0}5.0%{left:0%;opacity:1}12.5%{left:100%;opacity:1}13.3%{left:100%;opacity:0}100.0%{left:0%;opacity:0}}
-@keyframes w1{0.0%{left:0%;opacity:0}20.4%{left:0%;opacity:0}20.8%{left:0%;opacity:1}27.5%{left:100%;opacity:1}28.3%{left:100%;opacity:0}100.0%{left:0%;opacity:0}}
-@keyframes w2{0.0%{left:0%;opacity:0}39.6%{left:0%;opacity:0}40.0%{left:0%;opacity:1}46.7%{left:100%;opacity:1}47.5%{left:100%;opacity:0}67.9%{left:0%;opacity:0}68.3%{left:0%;opacity:1}75.0%{left:100%;opacity:1}75.8%{left:100%;opacity:0}100.0%{left:0%;opacity:0}}
-@keyframes w3{0.0%{left:0%;opacity:0}81.2%{left:0%;opacity:0}81.7%{left:0%;opacity:1}88.3%{left:100%;opacity:1}89.2%{left:100%;opacity:0}100.0%{left:0%;opacity:0}}
-@keyframes wl{0.0%{left:100%;opacity:0}52.9%{left:100%;opacity:0}53.3%{left:100%;opacity:1}60.0%{left:0%;opacity:1}60.8%{left:0%;opacity:0}100.0%{left:100%;opacity:0}}
-@keyframes fish{0.0%{opacity:.55}0.4%{opacity:1;border-color:var(--accent)}5.0%{opacity:1;border-color:var(--accent)}6.7%{opacity:.55}100.0%{opacity:.55}}
-@keyframes say{0%{opacity:0;transform:translateY(6px)}4%,100%{opacity:1;transform:none}}
-@keyframes step{0%{opacity:.55;border-color:var(--line2)}2%,22%{opacity:1;border-color:var(--accent)}27%,100%{opacity:.55;border-color:var(--line2)}}
-@keyframes march{to{stroke-dashoffset:-0.13}}
-@keyframes spark{0%,100%{transform:scale(.7) rotate(0deg);opacity:.6}50%{transform:scale(1.25) rotate(90deg);opacity:1}}
-@keyframes r0{0%,0%{width:0}20%,96%{width:100%}100%{width:0}}
-@keyframes r1{0%,20%{width:0}40%,96%{width:100%}100%{width:0}}
-@keyframes r2{0%,40%{width:0}60%,96%{width:100%}100%{width:0}}
-@keyframes r3{0%,60%{width:0}80%,96%{width:100%}100%{width:0}}
-@keyframes beat{0%,100%{opacity:.4}50%{opacity:1}}
-@keyframes draw{0%{stroke-dashoffset:1}22%,88%{stroke-dashoffset:0}100%{stroke-dashoffset:1}}
-@keyframes star{0%,100%{opacity:.55}50%{opacity:1}}
-@media (max-width:640px){
-[data-page]{gap:88px!important}
-[data-nav]{display:none}
-section,header,footer{padding-left:18px!important;padding-right:18px!important}
-[data-code]{font-size:11.5px!important;padding:10px 12px!important}
-[data-node]{width:50px!important}[data-node]>div:nth-child(2){font-size:11.5px!important}
-[data-ball]{width:38px!important;height:38px!important}
-[data-wire]{min-width:4px!important;margin-top:19px!important}
-[data-loop]{min-width:112px!important;flex-basis:112px!important}
-[data-arc]{left:25px!important;right:25px!important}
-[data-timeline]{flex-direction:column;gap:12px!important}[data-timeline]>div{flex:none!important;width:100%}
-[data-shots]{flex-wrap:nowrap!important;overflow-x:auto;scroll-snap-type:x mandatory;justify-content:flex-start!important}[data-shots]>figure{flex:0 0 80%!important;scroll-snap-align:start}
-[data-panel]{padding:20px 18px!important}
-[data-cons]>div:last-child{grid-column:1/-1}
+/* The look of pulsar's control page (web/page.css on main): the night sky on top, one light page below it, by day and by night. */
+@font-face{font-family:"Red Hat Display";font-weight:700;font-display:swap;src:url(assets/fonts/red-hat-display-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Red Hat Display";font-weight:700;font-display:swap;src:url(assets/fonts/red-hat-display-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Red Hat Text";font-weight:400 600;font-display:swap;src:url(assets/fonts/red-hat-text-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Red Hat Text";font-weight:400 600;font-display:swap;src:url(assets/fonts/red-hat-text-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root{color-scheme:light;--soft:#eef1fc;--ink:#11163a;--dim:#4c537c;--line:#d9def2;--blue:#1d5fc4;--amber:#ffb84d;--brown:#8a5200;--bg:#fff;
+--text:"Red Hat Text",system-ui,sans-serif;--big:"Red Hat Display",system-ui,sans-serif;--code:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:54px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--text);overflow-x:clip;overflow-wrap:break-word;-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:var(--big);font-weight:700;line-height:1.12;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,5vw,60px);line-height:1.04}h2{font-size:clamp(28px,3.4vw,38px)}h3{font-size:21px}
+p,figure,ul,ol{margin:0}ul,ol{padding:0;list-style:none}
+a{color:var(--blue)}small,.dim{color:var(--dim);font-size:15px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.in{max-width:1120px;margin:auto;padding-inline:max(4vw,16px)}
+
+.sky{position:relative;background:#0b0e24 linear-gradient(170deg,#1b2250,#0b0e24);color:#f4f6ff;--dim:#cdd4f3;--blue:#86c4ff}
+.sky :focus-visible{outline-color:var(--amber)}
+.sky>.in{position:relative}
+.dust{position:absolute;inset:0;width:100%;height:100%;fill:#f4f6ff;opacity:.35}
+.top{display:flex;align-items:center;gap:12px;padding-block:14px}
+.top svg{width:38px;height:38px;flex:none}
+.top b{font:700 21px var(--big);flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:1px solid #7a84c9;border-radius:12px;font:600 16px/1.4 var(--text);color:#f4f6ff;background:transparent;text-decoration:none;cursor:pointer}
+.btn.hot{background:var(--amber);border-color:var(--amber);color:#11163a}
+.btn.go{background:#1d5fc4;border-color:#1d5fc4;color:#fff}
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:36px 56px;align-items:center;padding-block:28px 52px}
+.hero>div{display:grid;gap:18px}
+.lede{font-size:19px;color:#cdd4f3;max-width:34em}
+.cmd{display:grid;gap:8px}
+.cmd>span{font-weight:600}
+.box{display:flex;align-items:center;gap:12px;background:#0b0e2499;border:1px solid #7a84c9;border-radius:14px;padding:10px 10px 10px 16px}
+.box code{flex:1;font:14px/1.55 var(--code);overflow-wrap:anywhere}
+.box .btn{flex:none}
+svg text{text-anchor:middle;font-family:var(--text)}
+.n{fill:#f4f6ff;font-size:14px;font-weight:600}.d{fill:#cdd4f3;font-size:13px}
+.map{display:block;width:100%;height:auto;overflow:visible}
+.night{font-size:16px}
+.night li{display:grid;grid-template-columns:50px 1fr;gap:10px;padding:7px 0;border-top:1px solid #ffffff1f;color:#cdd4f3}
+.night b{color:#f4f6ff;font-weight:600}.night time{font-variant-numeric:tabular-nums}
+.night .you,.night .you b{color:var(--amber)}
+
+/* One night, told three times. Then the last star stays lit. */
+.lit{opacity:0;animation:15s linear 3 both}
+.s0{animation-name:s0}.s1{animation-name:s1}.s2{animation-name:s2}.s3{animation-name:s3}
+@keyframes s0{0%{opacity:0}1%{opacity:1}12%{opacity:1}13%{opacity:0}}
+@keyframes s1{13%{opacity:0}14%{opacity:1}28%{opacity:1}29%{opacity:0}43%{opacity:0}44%{opacity:1}56%{opacity:1}57%{opacity:0}}
+@keyframes s2{29%{opacity:0}30%{opacity:1}42%{opacity:1}43%{opacity:0}57%{opacity:0}58%{opacity:1}70%{opacity:1}71%{opacity:0}}
+@keyframes s3{71%{opacity:0}72%{opacity:1}100%{opacity:1}}
+.pulse{transform-box:fill-box;transform-origin:center;animation:pulse 1.8s ease-out 25 both}
+@keyframes pulse{from{transform:scale(1);opacity:.7}to{transform:scale(2.3);opacity:0}}
+
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .in{display:flex}
+nav a{flex:1 1 auto;white-space:nowrap;text-align:center;padding:14px 4px;text-decoration:none;color:var(--dim);font-size:16px;line-height:24px;font-weight:600;border-bottom:3px solid transparent}
+nav a:focus-visible{outline-offset:-3px}
+nav a[aria-current]{color:var(--ink);border-color:var(--blue)}
+
+section{padding-block:clamp(56px,7vw,88px)}
+section>.in{display:grid;gap:clamp(24px,3vw,36px)}
+.tint{background:#dbe2f7;--dim:#444b73}
+.head{display:grid;gap:12px;max-width:640px}
+.head p{font-size:19px;color:var(--dim)}
+.cards{display:grid;gap:16px;grid-template-columns:repeat(2,1fr)}
+.card{background:#fff;border-radius:20px;overflow:hidden}
+article.card{display:flex;flex-direction:column}article .up{flex:1;display:flex;flex-direction:column}article .up svg{margin-top:auto!important}
+.card .up{background:#0b0e24 linear-gradient(#1b2250,#0b0e24);color:#f4f6ff;padding:18px 20px 6px}
+.card .up svg{display:block;width:100%;max-width:360px;margin:6px auto 0}
+.card .up p{color:#cdd4f3;font-size:16px}
+.card .low{padding:14px 20px 16px;font-weight:600}
+.pad{padding:22px;display:grid;gap:12px;align-content:start}
+.pad p{color:var(--dim)}
+pre,.line{margin:0;font:14px/1.65 var(--code);background:var(--soft);border-radius:12px;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ways{display:grid;gap:14px}.ways b{display:block}
+
+.night-run{border-radius:24px;overflow:hidden;padding:clamp(24px,4vw,44px);display:grid;gap:30px}
+.night-run>*{position:relative}.night-run .dust{position:absolute}
+.night-run .line{background:#0b0e2499;border:1px solid #7a84c9;justify-self:start}
+.runs{display:grid;grid-template-columns:repeat(5,1fr)}
+.runs li{position:relative;padding-top:32px}
+.runs li::before{content:"";position:absolute;top:9px;left:10px;right:-10px;height:2px;background:var(--amber)}
+.runs li:last-child::before{display:none}
+.runs li::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 7px #ffb84d40}
+.runs li:last-child::after{background:#f4f6ff;box-shadow:0 0 0 7px #5eb0ff38}
+.runs b,.runs small{display:block}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 36px}
+.three b,.three h3{display:block;margin-bottom:4px}.three p{color:var(--dim)}
+
+.shots{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.shots figure{display:grid;gap:12px;align-content:start}
+.shots img{display:block;width:100%;height:auto;aspect-ratio:1/2;object-fit:cover;object-position:top;border-radius:20px;background:#fff;box-shadow:0 0 0 1px var(--line),0 12px 32px #1b225026}
+.shots figcaption b{display:block;font:700 19px/1.3 var(--big)}
+.act{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}
+.rule{border-top:1px solid var(--line);padding-top:18px}
+.not{display:grid;gap:10px;background:#fff4e0;border-radius:16px;padding:16px 20px;max-width:760px}
+.not b{color:var(--brown)}
+.steps{display:grid;gap:12px;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:32px 1fr;gap:12px;color:#cdd4f3}
+.steps li::before{content:counter(s);width:32px;height:32px;border-radius:50%;background:var(--amber);color:#11163a;font:700 16px/32px var(--big);text-align:center}
+.last{display:grid;grid-template-columns:1fr 1fr;gap:36px 56px;align-items:start}
+.last>div{display:grid;gap:18px}
+footer{border-top:1px solid #ffffff1f;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;padding-block:18px 28px;font-size:16px;color:#cdd4f3}
+footer span{flex:1 1 260px}footer a{padding:10px 0}
+
+@media(max-width:940px){
+.hero,.last{grid-template-columns:1fr}
+.shots{grid-template-columns:repeat(2,1fr)}
+.shots img{aspect-ratio:1/1.5}.shots figure:first-child img{object-position:bottom}
+.map{max-width:500px;margin:auto}
 }
-@media (min-width:641px) and (max-width:1040px){
-[data-herocard]{max-width:none!important}
-[data-cons]{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+@media(max-width:640px){
+.hero{padding-block:16px 40px;gap:32px}
+.lede,.head p{font-size:18px}
+.cards,.three,.shots{grid-template-columns:1fr}
+.shots{gap:32px}.shots img{aspect-ratio:1/1.15}
+nav .in{padding-inline:6px}nav a{font-size:15px;padding-inline:2px}
+.box{flex-direction:column;align-items:stretch;padding:12px}
+.runs{grid-template-columns:1fr}
+.runs li{padding:0 0 20px 36px}.runs li:last-child{padding-bottom:0}
+.runs li::before{top:12px;bottom:-12px;left:9px;right:auto;width:2px;height:auto}
+.runs li::after{top:5px}
+.n{font-size:15px}.d{font-size:14px}
 }
-@media (prefers-reduced-motion: reduce){*{animation:none!important}}
-.js [data-reveal]{opacity:0;transform:translateY(28px);transition:opacity .7s ease,transform .7s ease}
-.js [data-reveal].in{opacity:1;transform:none}
-@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}.js [data-reveal]{opacity:1;transform:none;transition:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.lit,.pulse{animation:none}.s3{opacity:1}.pulse{opacity:.2}}
 </style>
 </head>
 <body>
-<div style="background: var(--bg); color: var(--ink); font-family: 'Hanken Grotesk', system-ui, sans-serif; display: flex; flex-direction: column; gap: 128px; padding-bottom: 48px" data-page>
-
-<header id="top" style="padding: 0 32px; max-width: 1120px; margin: 0 auto; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 36px; padding-top: 20px">
-<nav style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; font-size: 15px; color: var(--muted)">
-<a href="#top" style="font: 700 20px 'Hanken Grotesk', sans-serif; letter-spacing: -0.02em; margin-right: auto; display: flex; align-items: center; gap: 9px; color: var(--ink)"><img src="assets/logo.svg" alt="" style="width: 34px; height: 34px; border-radius: 9px; display: block">pulsar</a>
-<a data-nav href="#constellations">Constellations</a>
-<a data-nav href="#restless">Restless</a>
-<a data-nav href="#local">Local</a>
-<a data-nav href="#page">The page</a>
-<button type="button" data-theme-toggle aria-label="Switch between the light and the dark page"><svg class="moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
-<a href="https://github.com/LuCazzola/skills" style="display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink); border: 1px solid var(--line2); border-radius: 999px; padding: 9px 16px"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" style="fill: currentColor; flex: none"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.930-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"></path></svg>GitHub</a>
-</nav>
-<div style="display: flex; flex-wrap: wrap; gap: 48px 56px; align-items: center">
-<div style="flex: 999 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
-<div style="font: 500 13px 'JetBrains Mono', monospace; color: var(--accent)">Runs on your machine · your Claude plan</div>
-<h1 style="margin: 0; font: 800 clamp(40px, 5.2vw, 64px)/1 'Hanken Grotesk', sans-serif; letter-spacing: -0.04em; text-wrap: balance">Your repo moves while you sleep.</h1>
-<p style="margin: 0; font-size: 16px; line-height: 1.55; color: var(--muted); max-width: 54ch; font-size: 18px">You write the milestones. Scheduled Claude Code agents plan, build, review and merge on their own branch. You approve what reaches main.</p>
-<div style="display: flex; flex-direction: column; gap: 10px; max-width: 460px">
-<div style="font: 650 20px 'Hanken Grotesk', sans-serif; letter-spacing: -0.015em; color: var(--accent); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px">Start tonight.</div>
-<pre data-code style="font: 400 13.5px/1.7 'JetBrains Mono', monospace; color: var(--ink); background: var(--panel); border: 1px solid var(--line2); border-radius: 12px; padding: 12px 16px; margin: 0; overflow-x: auto; white-space: pre">/plugin marketplace add LuCazzola/skills
-/plugin install pulsar@lucazzola
-/pulsar:init</pre>
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding-top: 4px">
-<a href="https://github.com/LuCazzola/skills" style="display: inline-flex; align-items: center; gap: 8px; font: 600 15px 'Hanken Grotesk', sans-serif; color: var(--ink); border: 1px solid var(--accent); border-radius: 999px; padding: 10px 18px"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" style="fill: currentColor; flex: none"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.930-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"></path></svg>GitHub</a>
-<a href="#constellations" style="font: 500 15px 'Hanken Grotesk', sans-serif; color: var(--muted); padding: 6px 0">See how it works →</a>
+<header class="sky" id="top">
+<svg class="dust" aria-hidden="true"><circle cx="19.0%" cy="11.0%" r="1.4"/><circle cx="92.7%" cy="58.3%" r="0.8"/><circle cx="66.4%" cy="7.6%" r="0.8"/><circle cx="40.1%" cy="54.9%" r="0.8"/><circle cx="13.8%" cy="4.2%" r="1.4"/><circle cx="87.5%" cy="51.5%" r="0.8"/><circle cx="61.2%" cy="0.8%" r="0.8"/><circle cx="34.9%" cy="48.1%" r="0.8"/><circle cx="8.6%" cy="95.4%" r="1.4"/><circle cx="82.3%" cy="44.7%" r="0.8"/><circle cx="56.0%" cy="92.0%" r="0.8"/><circle cx="29.7%" cy="41.3%" r="0.8"/><circle cx="3.4%" cy="88.6%" r="1.4"/><circle cx="77.1%" cy="37.9%" r="0.8"/><circle cx="50.8%" cy="85.2%" r="0.8"/><circle cx="24.5%" cy="34.5%" r="0.8"/><circle cx="98.2%" cy="81.8%" r="1.4"/><circle cx="71.9%" cy="31.1%" r="0.8"/><circle cx="45.6%" cy="78.4%" r="0.8"/><circle cx="19.3%" cy="27.7%" r="0.8"/><circle cx="93.0%" cy="75.0%" r="1.4"/><circle cx="66.7%" cy="24.3%" r="0.8"/><circle cx="40.4%" cy="71.6%" r="0.8"/><circle cx="14.1%" cy="20.9%" r="0.8"/><circle cx="87.8%" cy="68.2%" r="1.4"/><circle cx="61.5%" cy="17.5%" r="0.8"/><circle cx="35.2%" cy="64.8%" r="0.8"/><circle cx="8.9%" cy="14.1%" r="0.8"/><circle cx="82.6%" cy="61.4%" r="1.4"/><circle cx="56.3%" cy="10.7%" r="0.8"/><circle cx="30.0%" cy="58.0%" r="0.8"/><circle cx="3.7%" cy="7.3%" r="0.8"/><circle cx="77.4%" cy="54.6%" r="1.4"/><circle cx="51.1%" cy="3.9%" r="0.8"/><circle cx="24.8%" cy="51.2%" r="0.8"/><circle cx="98.5%" cy="0.5%" r="0.8"/><circle cx="72.2%" cy="47.8%" r="1.4"/><circle cx="45.9%" cy="95.1%" r="0.8"/><circle cx="19.6%" cy="44.4%" r="0.8"/><circle cx="93.3%" cy="91.7%" r="0.8"/><circle cx="67.0%" cy="41.0%" r="1.4"/><circle cx="40.7%" cy="88.3%" r="0.8"/><circle cx="14.4%" cy="37.6%" r="0.8"/><circle cx="88.1%" cy="84.9%" r="0.8"/><circle cx="61.8%" cy="34.2%" r="1.4"/><circle cx="35.5%" cy="81.5%" r="0.8"/></svg>
+<div class="in">
+<div class="top"><svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="u" gradientUnits="userSpaceOnUse" x1="60" y1="60" x2="92" y2="12"><stop stop-color="#5eb0ff"/><stop offset="1" stop-color="#5eb0ff" stop-opacity="0"/></linearGradient><linearGradient id="v" gradientUnits="userSpaceOnUse" x1="60" y1="60" x2="28" y2="108"><stop stop-color="#ffb84d"/><stop offset="1" stop-color="#ffb84d" stop-opacity="0"/></linearGradient></defs><path d="M65 56 114 7 89-10 61 54z" fill="url(#u)"/><path d="M55 64 6 113 31 130 59 66z" fill="url(#v)"/><g transform="rotate(34 60 60)" fill="none" stroke="#f4f6ff" stroke-width="4"><path d="M96 60A36 13 0 0 1 24 60"/></g><circle cx="60" cy="60" r="10" fill="#f4f6ff"/></svg><b>Pulsar</b><a class="btn" href="https://github.com/LuCazzola/skills/tree/main/skills/engineering/pulsar">GitHub</a></div>
+<div class="hero">
+<div>
+<h1>Your repo moves while you sleep</h1>
+<p class="lede">You write the milestones. Scheduled agents plan, build and review on their own branch. You decide what reaches yours.</p>
+<div class="cmd"><span>Start tonight, in the folder of your repo:</span>
+<div class="box"><code>curl -fsSL https://<wbr>raw.githubusercontent.com/<wbr>LuCazzola/<wbr>skills/<wbr>main/<wbr>skills/<wbr>engineering/<wbr>pulsar/<wbr>install.sh | sh</code></div></div>
+<p class="dim">It runs on your own machine, on your own Claude plan.</p>
 </div>
-</div>
-</div>
-
-<div data-herocard style="flex: 1 1 460px; min-width: 0; max-width: 560px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 18px 18px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 40px 110px rgba(0,0,0,.35)">
-<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><b style="font: 650 18px 'Hanken Grotesk', sans-serif">nightly-dev</b><span style="font: 500 12px 'JetBrains Mono', monospace; color: var(--onaccent); background: var(--accent); border-radius: 999px; padding: 4px 10px">run 1 of 2</span></div>
-<div style="display: flex; flex-wrap: wrap; gap: 8px"><div style="flex: 1 1 110px; min-width: 0; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; gap: 1px"><span style="font: 500 10px 'JetBrains Mono', monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--muted)">Starts</span><b style="font: 600 14px 'Hanken Grotesk', sans-serif; color: var(--ink)">01:00, every day</b></div><div style="flex: 1 1 110px; min-width: 0; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; gap: 1px"><span style="font: 500 10px 'JetBrains Mono', monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--muted)">Merges into</span><b style="font: 600 14px 'Hanken Grotesk', sans-serif; color: var(--ink)">agents/pulsar/main</b></div><div style="flex: 1 1 110px; min-width: 0; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; gap: 1px"><span style="font: 500 10px 'JetBrains Mono', monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--muted)">Repeats</span><b style="font: 600 14px 'Hanken Grotesk', sans-serif; color: var(--ink)">builder → reviewer</b></div></div>
-<div style="display: flex; align-items: flex-start; overflow-x: auto; padding: 22px 0 2px">
-<div data-node style="flex: none; width: 70px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center">
-<div data-ball style="position: relative; width: 46px; height: 46px; border-radius: 13px; border: 2px solid var(--ok); color: var(--ok); background: var(--bg); display: grid; place-items: center; animation: n0 12.0s linear infinite"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l2.5 2"></path></svg></div>
-<div style="font: 600 13px 'Hanken Grotesk', sans-serif; color: var(--ink)">01:00</div>
-<div style="font: 400 11px 'Hanken Grotesk', sans-serif; color: var(--muted)">every day</div>
-</div><div data-wire style="flex: 1 1 14px; min-width: 12px; height: 2px; background: var(--line2); margin-top: 23px; position: relative"><div style="position: absolute; top: -3px; left: 100%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--accent); opacity: 0; animation: w0 12.0s linear infinite"></div></div><div data-node style="flex: none; width: 70px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center">
-<div data-ball style="position: relative; width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--ok); color: var(--ok); background: var(--bg); display: grid; place-items: center; animation: n1 12.0s linear infinite"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></div>
-<div style="font: 600 13px 'Hanken Grotesk', sans-serif; color: var(--ink)">planner</div>
-<div style="font: 400 11px 'Hanken Grotesk', sans-serif; color: var(--muted)">plans</div>
-</div><div data-wire style="flex: 1 1 14px; min-width: 12px; height: 2px; background: var(--line2); margin-top: 23px; position: relative"><div style="position: absolute; top: -3px; left: 100%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--accent); opacity: 0; animation: w1 12.0s linear infinite"></div></div>
-<div data-loop style="flex: 2 1 160px; min-width: 160px; display: flex; align-items: flex-start; position: relative">
-<div data-arc style="position: absolute; left: 35px; right: 35px; top: -14px; height: 12px; border: 2px solid var(--line2); border-bottom: 0; border-radius: 10px 10px 0 0"><div style="position: absolute; top: -5px; left: 0%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--warn); opacity: 0; animation: wl 12.0s linear infinite"></div></div>
-<div data-node style="flex: none; width: 70px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center">
-<div data-ball style="position: relative; width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--ok); color: var(--ok); background: var(--bg); display: grid; place-items: center; animation: n2 12.0s linear infinite"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span style="position: absolute; right: -8px; top: -8px; width: 20px; height: 20px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line2); color: var(--accent); display: grid; place-items: center"><svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none"><path d="M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4"></path></svg></span></div>
-<div style="font: 600 13px 'Hanken Grotesk', sans-serif; color: var(--ink)">builder</div>
-<div style="font: 400 11px 'Hanken Grotesk', sans-serif; color: var(--muted)">builds</div>
-</div><div data-wire style="flex: 1 1 14px; min-width: 12px; height: 2px; background: var(--line2); margin-top: 23px; position: relative"><div style="position: absolute; top: -3px; left: 100%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--accent); opacity: 0; animation: w2 12.0s linear infinite"></div></div><div data-node style="flex: none; width: 70px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center">
-<div data-ball style="position: relative; width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--ok); color: var(--ok); background: var(--bg); display: grid; place-items: center; animation: n3 12.0s linear infinite"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span style="position: absolute; right: -8px; top: -8px; width: 20px; height: 20px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line2); color: var(--accent); display: grid; place-items: center"><svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none"><path d="M17 3l3 3-3 3M4 11V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 0 1-3 3H4"></path></svg></span></div>
-<div style="font: 600 13px 'Hanken Grotesk', sans-serif; color: var(--ink)">reviewer</div>
-<div style="font: 400 11px 'Hanken Grotesk', sans-serif; color: var(--muted)">reviews</div>
-</div>
-</div>
-<div data-wire style="flex: 1 1 14px; min-width: 12px; height: 2px; background: var(--line2); margin-top: 23px; position: relative"><div style="position: absolute; top: -3px; left: 100%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--accent); opacity: 0; animation: w3 12.0s linear infinite"></div></div><div data-node style="flex: none; width: 70px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center">
-<div data-ball style="position: relative; width: 46px; height: 46px; border-radius: 13px; border: 2px solid var(--ok); color: var(--ok); background: var(--bg); display: grid; place-items: center; animation: n4 12.0s linear infinite"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none"><circle cx="7" cy="6" r="2"></circle><circle cx="7" cy="18" r="2"></circle><circle cx="17" cy="9" r="2"></circle><path d="M7 8v8M17 11c0 3-4 3-8 4"></path></svg></div>
-<div style="font: 600 13px 'Hanken Grotesk', sans-serif; color: var(--ink)">branch</div>
-<div style="font: 400 11px 'Hanken Grotesk', sans-serif; color: var(--muted)">target</div>
-</div>
-</div>
-<div style="border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 6px">
-<div style="display: flex; gap: 12px; align-items: baseline; font: 400 12.5px/1.5 'JetBrains Mono', monospace; animation: say 12.0s linear -10.5s infinite"><span style="color: var(--muted); opacity: .7; flex: none">01:00</span><span style="color: var(--ink); flex: none; width: 64px">planner</span><span style="color: var(--muted); min-width: 0">queued #52 and #53 from the milestone</span></div>
-<div style="display: flex; gap: 12px; align-items: baseline; font: 400 12.5px/1.5 'JetBrains Mono', monospace; animation: say 12.0s linear -8.7s infinite"><span style="color: var(--muted); opacity: .7; flex: none">01:12</span><span style="color: var(--ink); flex: none; width: 64px">builder</span><span style="color: var(--muted); min-width: 0">opened #60, 14 tests</span></div>
-<div style="display: flex; gap: 12px; align-items: baseline; font: 400 12.5px/1.5 'JetBrains Mono', monospace; animation: say 12.0s linear -5.6s infinite"><span style="color: var(--muted); opacity: .7; flex: none">02:05</span><span style="color: var(--ink); flex: none; width: 64px">reviewer</span><span style="color: var(--warn); min-width: 0">one check fails, sent back</span></div>
-<div style="display: flex; gap: 12px; align-items: baseline; font: 400 12.5px/1.5 'JetBrains Mono', monospace; animation: say 12.0s linear -2.2s infinite"><span style="color: var(--muted); opacity: .7; flex: none">02:31</span><span style="color: var(--ink); flex: none; width: 64px">reviewer</span><span style="color: var(--muted); min-width: 0">approved</span></div>
-<div style="display: flex; gap: 12px; align-items: baseline; font: 400 12.5px/1.5 'JetBrains Mono', monospace; animation: say 12.0s linear -1.4s infinite"><span style="color: var(--muted); opacity: .7; flex: none">02:32</span><span style="color: var(--ink); flex: none; width: 64px">reviewer</span><span style="color: var(--ok); min-width: 0">merged #60</span></div>
+<div>
+<svg class="map" viewBox="0 0 396 156" role="img" aria-label="Nightly-dev as a constellation: the planner, the builder and the reviewer in a row, then the agents' own branch. The builder and the reviewer repeat."><path d="M48 104 148 64 248 92 346 58" fill="none" stroke="#5eb0ff" stroke-width="1.5"/><path d="M248 76C228 28 172 6 148 46" fill="none" stroke="#ffb84d" stroke-width="1.5" stroke-dasharray="4 4"/><circle cx="48" cy="104" r="14" fill="#5eb0ff" fill-opacity=".22"/><circle cx="48" cy="104" r="6.5" fill="#f4f6ff"/><g class="lit s0"><circle class="pulse" cx="48" cy="104" r="14" fill="#ffb84d"/><circle cx="48" cy="104" r="18" fill="#ffb84d" fill-opacity=".35"/><circle cx="48" cy="104" r="7.5" fill="#ffb84d"/></g><text x="48" y="139" class="n">Planner</text><text x="48" y="155" class="d">plans</text><circle cx="148" cy="64" r="14" fill="#5eb0ff" fill-opacity=".22"/><circle cx="148" cy="64" r="6.5" fill="#f4f6ff"/><g class="lit s1"><circle class="pulse" cx="148" cy="64" r="14" fill="#ffb84d"/><circle cx="148" cy="64" r="18" fill="#ffb84d" fill-opacity=".35"/><circle cx="148" cy="64" r="7.5" fill="#ffb84d"/></g><text x="148" y="99" class="n">Builder</text><text x="148" y="115" class="d">builds</text><circle cx="248" cy="92" r="14" fill="#5eb0ff" fill-opacity=".22"/><circle cx="248" cy="92" r="6.5" fill="#f4f6ff"/><g class="lit s2"><circle class="pulse" cx="248" cy="92" r="14" fill="#ffb84d"/><circle cx="248" cy="92" r="18" fill="#ffb84d" fill-opacity=".35"/><circle cx="248" cy="92" r="7.5" fill="#ffb84d"/></g><text x="248" y="127" class="n">Reviewer</text><text x="248" y="143" class="d">checks</text><circle cx="346" cy="58" r="14" fill="#5eb0ff" fill-opacity=".22"/><circle cx="346" cy="58" r="6.5" fill="#f4f6ff"/><g class="lit s3"><circle class="pulse" cx="346" cy="58" r="14" fill="#ffb84d"/><circle cx="346" cy="58" r="18" fill="#ffb84d" fill-opacity=".35"/><circle cx="346" cy="58" r="7.5" fill="#ffb84d"/></g><text x="346" y="93" class="n">Their branch</text><text x="346" y="109" class="d">merged</text></svg>
+<ol class="night" aria-label="One night, as an example">
+<li><time>01:00</time><span><b>Planner</b> queues tasks #52 and #53</span></li>
+<li><time>01:12</time><span><b>Builder</b> opens pull request #60</span></li>
+<li><time>02:05</time><span><b>Reviewer</b> sends it back: one check fails</span></li>
+<li><time>02:31</time><span><b>Reviewer</b> approves the repair, and #60 merges</span></li>
+<li class="you"><time>08:00</time><span><b>You</b> look, and merge into main</span></li>
+</ol>
 </div>
 </div>
 </div>
 </header>
 
-<section data-reveal id="constellations" style="padding: 0 32px; max-width: 1120px; margin: 0 auto; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 34px">
-<div style="display: flex; flex-direction: column; gap: 10px">
-<h2 style="margin: 0; font: 650 clamp(26px, 2.8vw, 34px)/1.1 'Hanken Grotesk', sans-serif; letter-spacing: -0.025em; text-wrap: balance; color: var(--ink); max-width: 20ch; max-width: 22ch">Agents that work together are a <span style="color: var(--accent)">constellation</span>.</h2>
-<p style="margin: 0; font-size: 16px; line-height: 1.55; color: var(--muted); max-width: 54ch">A team with an order, a schedule and a branch to merge into. Each one is a five-line file in your repo. Four come ready. Draw your own for a release line, a docs night, anything.</p>
+<nav aria-label="Parts of this page"><div class="in">
+<a href="#constellations">Constellations</a><a href="#restless">Restless</a><a href="#page">Page</a><a href="#safe">Safety</a><a href="#install">Install</a>
+</div></nav>
+
+<main>
+<section class="tint" id="constellations"><div class="in">
+<div class="head"><h2>Agents that work together are a constellation</h2>
+<p>A team with an order and a schedule. Four come with pulsar, and each one is a short file in your repo.</p></div>
+<div class="cards">
+<article class="card"><div class="up"><h3>Nightly-dev</h3><p>Turns milestones into merged changes.</p><svg viewBox="0 0 320 126" role="img" aria-label="Planner, builder and reviewer. The builder and the reviewer repeat."><g fill="#f4f6ff" opacity=".4"><circle cx="14" cy="16" r="1.6"/><circle cx="92" cy="14" r="1"/><circle cx="204" cy="22" r="1"/><circle cx="300" cy="30" r="1.6"/><circle cx="22" cy="112" r="1"/><circle cx="132" cy="116" r="1"/><circle cx="246" cy="104" r="1.6"/><circle cx="308" cy="96" r="1"/></g><path d="M46 74L160 44L274 70" fill="none" stroke="#5eb0ff" stroke-width="1.5"/><path d="M274 56C254 16 180 -10 160 28" fill="none" stroke="#ffb84d" stroke-width="1.5" stroke-dasharray="4 4"/><circle cx="46" cy="74" r="13" fill="#5eb0ff" fill-opacity=".22"/><circle cx="46" cy="74" r="6" fill="#f4f6ff"/><text x="46" y="105" class="n">Planner</text><text x="46" y="121" class="d">plans</text><circle cx="160" cy="44" r="13" fill="#5eb0ff" fill-opacity=".22"/><circle cx="160" cy="44" r="6" fill="#f4f6ff"/><text x="160" y="75" class="n">Builder</text><text x="160" y="91" class="d">builds</text><circle cx="274" cy="70" r="13" fill="#5eb0ff" fill-opacity=".22"/><circle cx="274" cy="70" r="6" fill="#f4f6ff"/><text x="274" y="101" class="n">Reviewer</text><text x="274" y="117" class="d">checks</text></svg></div><p class="low">Every day at 01:00</p></article>
+<article class="card"><div class="up"><h3>Weekly-upkeep</h3><p>Keeps the repo healthy.</p><svg viewBox="0 0 320 126" role="img" aria-label="Gardener, then reviewer."><g fill="#f4f6ff" opacity=".4"><circle cx="14" cy="16" r="1.6"/><circle cx="92" cy="14" r="1"/><circle cx="204" cy="22" r="1"/><circle cx="300" cy="30" r="1.6"/><circle cx="22" cy="112" r="1"/><circle cx="132" cy="116" r="1"/><circle cx="246" cy="104" r="1.6"/><circle cx="308" cy="96" r="1"/></g><path d="M90 70L230 50" fill="none" stroke="#5eb0ff" stroke-width="1.5"/><circle cx="90" cy="70" r="13" fill="#5eb0ff" fill-opacity=".22"/><circle cx="90" cy="70" r="6" fill="#f4f6ff"/><text x="90" y="101" class="n">Gardener</text><text x="90" y="117" class="d">tidies</text><circle cx="230" cy="50" r="13" fill="#5eb0ff" fill-opacity=".22"/><circle cx="230" cy="50" r="6" fill="#f4f6ff"/><text x="230" y="81" class="n">Reviewer</text><text x="230" y="97" class="d">checks</text></svg></div><p class="low">Sunday at 05:00</p></article>
+<article class="card"><div class="up"><h3>Midday-triage</h3><p>Reads your answers, and queues the next tasks.</p><svg viewBox="0 0 320 126" role="img" aria-label="Planner alone."><g fill="#f4f6ff" opacity=".4"><circle cx="14" cy="16" r="1.6"/><circle cx="92" cy="14" r="1"/><circle cx="204" cy="22" r="1"/><circle cx="300" cy="30" r="1.6"/><circle cx="22" cy="112" r="1"/><circle cx="132" cy="116" r="1"/><circle cx="246" cy="104" r="1.6"/><circle cx="308" cy="96" r="1"/></g><circle cx="160" cy="62" r="13" fill="#5eb0ff" fill-opacity=".22"/><circle cx="160" cy="62" r="6" fill="#f4f6ff"/><text x="160" y="93" class="n">Planner</text><text x="160" y="109" class="d">plans</text></svg></div><p class="low">Weekdays at 13:00</p></article>
+<article class="card"><div class="up"><h3>Hotfix</h3><p>Builds and reviews now, without planning.</p><svg viewBox="0 0 320 126" role="img" aria-label="Builder and reviewer. They repeat."><g fill="#f4f6ff" opacity=".4"><circle cx="14" cy="16" r="1.6"/><circle cx="92" cy="14" r="1"/><circle cx="204" cy="22" r="1"/><circle cx="300" cy="30" r="1.6"/><circle cx="22" cy="112" r="1"/><circle cx="132" cy="116" r="1"/><circle cx="246" cy="104" r="1.6"/><circle cx="308" cy="96" r="1"/></g><path d="M90 70L230 50" fill="none" stroke="#5eb0ff" stroke-width="1.5" stroke-dasharray="2 6"/><path d="M230 36C210 -4 110 16 90 54" fill="none" stroke="#ffb84d" stroke-width="1.5" stroke-dasharray="4 4"/><circle cx="90" cy="70" r="13" fill="#5eb0ff" fill-opacity=".22"/><circle cx="90" cy="70" r="6" fill="#f4f6ff"/><text x="90" y="101" class="n">Builder</text><text x="90" y="117" class="d">builds</text><circle cx="230" cy="50" r="13" fill="#5eb0ff" fill-opacity=".22"/><circle cx="230" cy="50" r="6" fill="#f4f6ff"/><text x="230" y="81" class="n">Reviewer</text><text x="230" y="97" class="d">checks</text></svg></div><p class="low">When you start it</p></article>
 </div>
-<div data-cons style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px">
-<div style="flex: 1 1 180px; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px">
-<svg viewBox="0 0 160 100" role="img" aria-label="A constellation of agents" style="width: 100%; max-width: 110px; height: auto; display: block; margin: 0 auto"><line x1="22" y1="74" x2="78" y2="24" pathLength="1" style="stroke: var(--accent); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; animation: draw 7s ease-in-out -7.0s infinite"></line><line x1="78" y1="24" x2="136" y2="62" pathLength="1" style="stroke: var(--accent); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; animation: draw 7s ease-in-out -6.5s infinite"></line><circle cx="22" cy="74" r="9" style="fill: var(--accent); opacity: .14"></circle><circle cx="22" cy="74" r="3.6" style="fill: var(--ink); animation: star 3s ease-in-out 0.0s infinite"></circle><circle cx="78" cy="24" r="9" style="fill: var(--accent); opacity: .14"></circle><circle cx="78" cy="24" r="3.6" style="fill: var(--ink); animation: star 3s ease-in-out -0.7s infinite"></circle><circle cx="136" cy="62" r="9" style="fill: var(--accent); opacity: .14"></circle><circle cx="136" cy="62" r="3.6" style="fill: var(--ink); animation: star 3s ease-in-out -1.4s infinite"></circle></svg>
-<b style="font: 500 14px 'JetBrains Mono', monospace; color: var(--ink)">nightly-dev</b>
-<span style="font-size: 13px; line-height: 1.45; color: var(--muted)">planner, then builder and reviewer in a loop</span>
-<span style="font: 400 12px 'JetBrains Mono', monospace; color: var(--muted)">01:00, every day</span>
-</div>
-<div style="flex: 1 1 180px; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px">
-<svg viewBox="0 0 160 100" role="img" aria-label="A constellation of agents" style="width: 100%; max-width: 110px; height: auto; display: block; margin: 0 auto"><line x1="34" y1="30" x2="124" y2="70" pathLength="1" style="stroke: var(--accent); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; animation: draw 7s ease-in-out -5.8s infinite"></line><circle cx="34" cy="30" r="9" style="fill: var(--accent); opacity: .14"></circle><circle cx="34" cy="30" r="3.6" style="fill: var(--ink); animation: star 3s ease-in-out 0.0s infinite"></circle><circle cx="124" cy="70" r="9" style="fill: var(--accent); opacity: .14"></circle><circle cx="124" cy="70" r="3.6" style="fill: var(--ink); animation: star 3s ease-in-out -0.7s infinite"></circle></svg>
-<b style="font: 500 14px 'JetBrains Mono', monospace; color: var(--ink)">weekly-upkeep</b>
-<span style="font-size: 13px; line-height: 1.45; color: var(--muted)">gardener, then reviewer</span>
-<span style="font: 400 12px 'JetBrains Mono', monospace; color: var(--muted)">Sunday, 05:00</span>
-</div>
-<div style="flex: 1 1 180px; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px">
-<svg viewBox="0 0 160 100" role="img" aria-label="A constellation of agents" style="width: 100%; max-width: 110px; height: auto; display: block; margin: 0 auto"><circle cx="80" cy="50" r="9" style="fill: var(--accent); opacity: .14"></circle><circle cx="80" cy="50" r="3.6" style="fill: var(--ink); animation: star 3s ease-in-out 0.0s infinite"></circle></svg>
-<b style="font: 500 14px 'JetBrains Mono', monospace; color: var(--ink)">morning-report</b>
-<span style="font-size: 13px; line-height: 1.45; color: var(--muted)">reporter</span>
-<span style="font: 400 12px 'JetBrains Mono', monospace; color: var(--muted)">07:00, every day</span>
-</div>
-<div style="flex: 1 1 180px; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px">
-<svg viewBox="0 0 160 100" role="img" aria-label="A constellation of agents" style="width: 100%; max-width: 110px; height: auto; display: block; margin: 0 auto"><line x1="40" y1="68" x2="118" y2="34" pathLength="1" style="stroke: var(--accent); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; animation: draw 7s ease-in-out -4.6s infinite"></line><circle cx="40" cy="68" r="9" style="fill: var(--accent); opacity: .14"></circle><circle cx="40" cy="68" r="3.6" style="fill: var(--ink); animation: star 3s ease-in-out 0.0s infinite"></circle><circle cx="118" cy="34" r="9" style="fill: var(--accent); opacity: .14"></circle><circle cx="118" cy="34" r="3.6" style="fill: var(--ink); animation: star 3s ease-in-out -0.7s infinite"></circle></svg>
-<b style="font: 500 14px 'JetBrains Mono', monospace; color: var(--ink)">hotfix</b>
-<span style="font-size: 13px; line-height: 1.45; color: var(--muted)">builder and reviewer in a loop</span>
-<span style="font: 400 12px 'JetBrains Mono', monospace; color: var(--muted)">when you start it</span>
-</div>
-<div style="flex: 1 1 180px; min-width: 0; background: var(--panel); border: 1px dashed var(--accent); border-radius: 14px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px">
-<svg viewBox="0 0 160 100" role="img" aria-label="A constellation of agents" style="width: 100%; max-width: 110px; height: auto; display: block; margin: 0 auto"><line x1="24" y1="34" x2="70" y2="72" pathLength="1" style="stroke: var(--accent); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 0.07 0.06; animation: march 1.4s linear infinite"></line><line x1="70" y1="72" x2="112" y2="26" pathLength="1" style="stroke: var(--accent); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 0.07 0.06; animation: march 1.4s linear infinite"></line><line x1="112" y1="26" x2="140" y2="76" pathLength="1" style="stroke: var(--accent); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 0.07 0.06; animation: march 1.4s linear infinite"></line><circle cx="24" cy="34" r="9" style="fill: var(--accent); opacity: .14"></circle><circle cx="24" cy="34" r="3.6" style="fill: var(--ink); animation: star 3s ease-in-out 0.0s infinite"></circle><circle cx="70" cy="72" r="9" style="fill: var(--accent); opacity: .14"></circle><circle cx="70" cy="72" r="3.6" style="fill: var(--ink); animation: star 3s ease-in-out -0.7s infinite"></circle><circle cx="112" cy="26" r="9" style="fill: var(--accent); opacity: .14"></circle><circle cx="112" cy="26" r="3.6" style="fill: var(--ink); animation: star 3s ease-in-out -1.4s infinite"></circle><circle cx="140" cy="76" r="9" style="fill: var(--accent); opacity: .14"></circle><circle cx="140" cy="76" r="3.6" style="fill: var(--ink); animation: star 3s ease-in-out -2.1s infinite"></circle><path d="M134 76h12M140 70v12" style="stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; fill: none; transform-box: fill-box; transform-origin: center; animation: spark 2.4s ease-in-out infinite"></path></svg>
-<b style="font: 500 14px 'JetBrains Mono', monospace; color: var(--accent)">your-own.toml</b>
-<span style="font-size: 13px; line-height: 1.45; color: var(--muted)">any agents, any order, any method</span>
-<span style="font: 400 12px 'JetBrains Mono', monospace; color: var(--muted)">any schedule, any branch</span>
-</div>
-</div>
-<div data-reveal style="border-top: 1px solid var(--line); padding-top: 18px; display: flex; flex-wrap: wrap; gap: 14px 32px; align-items: flex-start">
-<h3 style="flex: 1 1 100%; margin: 0; font: 650 20px/1.25 'Hanken Grotesk', sans-serif; letter-spacing: -0.015em; color: var(--ink)">Every agent is a file too. And a method for how it works.</h3>
-<div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
-<p style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--muted)">Set its model, effort and limits, rewrite its instructions, or add your own. Then pick how it works a task:</p>
-<pre data-code style="flex: none; min-width: 0; font: 400 12.5px/1.55 'JetBrains Mono', monospace; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 0; overflow-x: auto; white-space: pre"><span style="color: var(--muted)"># agents/builder.md</span>
-can:         code
-model:       claude-opus-5-5
-effort:      high
+<div class="cards">
+<div class="card pad"><h3>Every agent is a file too</h3><p>Change its model, limits and instructions, or write your own.</p>
+<pre># agents/builder.md
+model: claude-opus-5-5
+effort: high
 max_minutes: 120
-max_tasks:   3</pre>
+max_tasks: 3</pre></div>
+<div class="card pad"><h3>Choose how it works</h3><div class="ways">
+<p><b style="color:var(--ink)">Lion</b>One session does the whole task.</p>
+<p><b style="color:var(--ink)">Elephant-goldfish</b>One session keeps the plan. Fresh ones write and check the code, so they do not inherit its mistakes.</p></div></div>
 </div>
-<div style="flex: 2 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
-<div style="flex: none; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
-<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px"><b style="font: 500 14px 'JetBrains Mono', monospace; color: var(--accent)">lion</b><span style="font-size: 14px; color: var(--muted)">One session does the whole task.</span></div>
-<div style="flex: none; display: flex; align-items: center; gap: 10px"><svg viewBox="0 0 64 64" width="50" height="50" role="img" aria-label="A lion" style="fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none"><circle cx="21" cy="19" r="5"></circle><circle cx="43" cy="19" r="5"></circle>
-<circle cx="32" cy="33" r="21" style="stroke-width: 7; stroke-dasharray: 5 4.4; opacity: .75"></circle>
-<circle cx="32" cy="34" r="14" style="fill: var(--panel)"></circle>
-<path d="M26.5 31h.01M37.5 31h.01" style="stroke-width: 3.4"></path>
-<path d="M29.5 36.5h5l-2.5 3z" style="fill: var(--accent)"></path>
-<path d="M32 39.5c0 3.5-5 3.5-5.5 .5M32 39.5c0 3.5 5 3.5 5.500 .5"></path>
-<path d="M22 37h-5M22.500 40.500l-4.500 2M42 37h5M41.500 40.500l4.500 2" style="stroke-width: 1.4"></path></svg><span style="display: flex; flex-direction: column"><b style="font: 600 14px 'Hanken Grotesk', sans-serif; color: var(--ink)">the builder</b><span style="font-size: 12px; color: var(--muted)">one session, one memory</span></span></div><div style="display: flex; gap: 6px"><div style="flex: 1 1 0; min-width: 0; border: 1px solid var(--line2); border-radius: 9px; padding: 6px 8px; display: flex; flex-direction: column; gap: 1px; opacity: .55; animation: step 8s linear -8.00s infinite"><b style="font: 600 13px 'Hanken Grotesk', sans-serif; color: var(--ink)">reads</b></div><div style="flex: 1 1 0; min-width: 0; border: 1px solid var(--line2); border-radius: 9px; padding: 6px 8px; display: flex; flex-direction: column; gap: 1px; opacity: .55; animation: step 8s linear -6.00s infinite"><b style="font: 600 13px 'Hanken Grotesk', sans-serif; color: var(--ink)">codes</b></div><div style="flex: 1 1 0; min-width: 0; border: 1px solid var(--line2); border-radius: 9px; padding: 6px 8px; display: flex; flex-direction: column; gap: 1px; opacity: .55; animation: step 8s linear -4.00s infinite"><b style="font: 600 13px 'Hanken Grotesk', sans-serif; color: var(--ink)">tests</b></div><div style="flex: 1 1 0; min-width: 0; border: 1px solid var(--line2); border-radius: 9px; padding: 6px 8px; display: flex; flex-direction: column; gap: 1px; opacity: .55; animation: step 8s linear -2.00s infinite"><b style="font: 600 13px 'Hanken Grotesk', sans-serif; color: var(--ink)">opens the PR</b></div></div>
-</div>
-<div style="flex: none; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
-<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px"><b style="font: 500 14px 'JetBrains Mono', monospace; color: var(--accent)">elephant-goldfish</b><span style="font-size: 14px; color: var(--muted)">One session plans. Fresh ones do each job.</span></div>
-<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px"><div style="flex: none; display: flex; align-items: center; gap: 10px"><svg viewBox="0 0 64 64" width="50" height="50" role="img" aria-label="An elephant" style="fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none"><path d="M21 22C12 14 5 20 6 30s8 15 14 10" style="fill: var(--panel)"></path>
-<path d="M43 22c9-8 16-2 15 8s-8 15-14 10" style="fill: var(--panel)"></path>
-<path d="M20 28c0-9 5-15 12-15s12 6 12 15c0 6-3 10-6 12 0 7 1 12-2 15s-8 1-7-4" style="fill: var(--panel)"></path>
-<path d="M26 40c0 6 0 10 2 13"></path>
-<path d="M26.500 27h.01M37.500 27h.01" style="stroke-width: 3.4"></path>
-<path d="M24 41l-2 6M40 41l2 6" style="stroke-width: 2.600"></path>
-<path d="M29 46h6M29.500 50h5" style="stroke-width: 1.300"></path></svg><span style="display: flex; flex-direction: column"><b style="font: 600 14px 'Hanken Grotesk', sans-serif; color: var(--ink)">the elephant</b><span style="font-size: 12px; color: var(--muted)">keeps the task, writes the brief</span></span></div><span style="font: 500 12px 'JetBrains Mono', monospace; color: var(--muted); border: 1px dashed var(--line2); border-radius: 8px; padding: 5px 9px">brief.md →</span></div><div style="display: flex; gap: 6px"><div style="flex: 1 1 0; min-width: 0; border: 1px solid var(--line2); border-radius: 9px; padding: 6px 8px; display: flex; flex-direction: column; gap: 1px; opacity: .55; animation: step 8s linear -8.00s infinite"><svg viewBox="0 0 64 64" width="30" height="30" role="img" aria-label="A goldfish" style="fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none"><path d="M44 32C38 22 20 21 10 32c10 11 28 10 34 0z" style="fill: var(--panel)"></path>
-<path d="M44 32l12-10c-3 7-3 13 0 20z" style="fill: var(--panel)"></path>
-<path d="M24 23c3-6 10-6 13-1M26 41c2 4 6 4 8 1" style="stroke-width: 1.600"></path>
-<path d="M19 30h.01" style="stroke-width: 3.600"></path>
-<path d="M27 28c2 3 2 6 0 9" style="stroke-width: 1.400"></path>
-<circle cx="7" cy="20" r="2" style="stroke-width: 1.300"></circle><circle cx="12" cy="13" r="1.300" style="stroke-width: 1.300"></circle></svg><b style="font: 600 13px 'Hanken Grotesk', sans-serif; color: var(--ink)">writes the code</b><span style="font: 400 11px 'JetBrains Mono', monospace; color: var(--muted)">goldfish · sonnet</span></div><div style="flex: 1 1 0; min-width: 0; border: 1px solid var(--line2); border-radius: 9px; padding: 6px 8px; display: flex; flex-direction: column; gap: 1px; opacity: .55; animation: step 8s linear -5.33s infinite"><svg viewBox="0 0 64 64" width="30" height="30" role="img" aria-label="A goldfish" style="fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none"><path d="M44 32C38 22 20 21 10 32c10 11 28 10 34 0z" style="fill: var(--panel)"></path>
-<path d="M44 32l12-10c-3 7-3 13 0 20z" style="fill: var(--panel)"></path>
-<path d="M24 23c3-6 10-6 13-1M26 41c2 4 6 4 8 1" style="stroke-width: 1.600"></path>
-<path d="M19 30h.01" style="stroke-width: 3.600"></path>
-<path d="M27 28c2 3 2 6 0 9" style="stroke-width: 1.400"></path>
-<circle cx="7" cy="20" r="2" style="stroke-width: 1.300"></circle><circle cx="12" cy="13" r="1.300" style="stroke-width: 1.300"></circle></svg><b style="font: 600 13px 'Hanken Grotesk', sans-serif; color: var(--ink)">renames a module</b><span style="font: 400 11px 'JetBrains Mono', monospace; color: var(--muted)">goldfish · haiku</span></div><div style="flex: 1 1 0; min-width: 0; border: 1px solid var(--line2); border-radius: 9px; padding: 6px 8px; display: flex; flex-direction: column; gap: 1px; opacity: .55; animation: step 8s linear -2.67s infinite"><svg viewBox="0 0 64 64" width="30" height="30" role="img" aria-label="A goldfish" style="fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none"><path d="M44 32C38 22 20 21 10 32c10 11 28 10 34 0z" style="fill: var(--panel)"></path>
-<path d="M44 32l12-10c-3 7-3 13 0 20z" style="fill: var(--panel)"></path>
-<path d="M24 23c3-6 10-6 13-1M26 41c2 4 6 4 8 1" style="stroke-width: 1.600"></path>
-<path d="M19 30h.01" style="stroke-width: 3.600"></path>
-<path d="M27 28c2 3 2 6 0 9" style="stroke-width: 1.400"></path>
-<circle cx="7" cy="20" r="2" style="stroke-width: 1.300"></circle><circle cx="12" cy="13" r="1.300" style="stroke-width: 1.300"></circle></svg><b style="font: 600 13px 'Hanken Grotesk', sans-serif; color: var(--ink)">checks it is ready</b><span style="font: 400 11px 'JetBrains Mono', monospace; color: var(--muted)">goldfish · opus</span></div></div>
-</div>
-</div>
-</div>
-</section>
+</div></section>
 
-<section data-reveal id="restless" style="padding: 0 32px; max-width: 1120px; margin: 0 auto; box-sizing: border-box; width: 100%">
-<div data-panel style="background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 26px 28px; display: flex; flex-direction: column; gap: 22px">
-<div style="display: flex; flex-wrap: wrap; gap: 16px 48px; align-items: center">
-<div style="flex: 999 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
-<div style="font: 500 13px 'JetBrains Mono', monospace; color: var(--accent)">Restless mode</div>
-<h2 style="margin: 0; font: 650 clamp(26px, 2.8vw, 34px)/1.1 'Hanken Grotesk', sans-serif; letter-spacing: -0.025em; color: var(--ink)">Need a sprint? No problem.</h2>
-<p style="margin: 0; font-size: 16px; line-height: 1.55; color: var(--muted); max-width: 50ch">Run any constellation restless. It starts again the moment it ends, for the hours you give it, toward the goal you name.</p>
+<section id="restless"><div class="in">
+<div class="sky night-run">
+<svg class="dust" aria-hidden="true"><circle cx="19.0%" cy="11.0%" r="1.4"/><circle cx="92.7%" cy="58.3%" r="0.8"/><circle cx="66.4%" cy="7.6%" r="0.8"/><circle cx="40.1%" cy="54.9%" r="0.8"/><circle cx="13.8%" cy="4.2%" r="1.4"/><circle cx="87.5%" cy="51.5%" r="0.8"/><circle cx="61.2%" cy="0.8%" r="0.8"/><circle cx="34.9%" cy="48.1%" r="0.8"/><circle cx="8.6%" cy="95.4%" r="1.4"/><circle cx="82.3%" cy="44.7%" r="0.8"/><circle cx="56.0%" cy="92.0%" r="0.8"/><circle cx="29.7%" cy="41.3%" r="0.8"/><circle cx="3.4%" cy="88.6%" r="1.4"/><circle cx="77.1%" cy="37.9%" r="0.8"/><circle cx="50.8%" cy="85.2%" r="0.8"/><circle cx="24.5%" cy="34.5%" r="0.8"/><circle cx="98.2%" cy="81.8%" r="1.4"/><circle cx="71.9%" cy="31.1%" r="0.8"/><circle cx="45.6%" cy="78.4%" r="0.8"/><circle cx="19.3%" cy="27.7%" r="0.8"/><circle cx="93.0%" cy="75.0%" r="1.4"/><circle cx="66.7%" cy="24.3%" r="0.8"/><circle cx="40.4%" cy="71.6%" r="0.8"/><circle cx="14.1%" cy="20.9%" r="0.8"/><circle cx="87.8%" cy="68.2%" r="1.4"/><circle cx="61.5%" cy="17.5%" r="0.8"/><circle cx="35.2%" cy="64.8%" r="0.8"/><circle cx="8.9%" cy="14.1%" r="0.8"/><circle cx="82.6%" cy="61.4%" r="1.4"/><circle cx="56.3%" cy="10.7%" r="0.8"/></svg>
+<div class="head"><h2>In a hurry? Go restless</h2>
+<p>A constellation starts again the moment it ends, for the hours you give it.</p></div>
+<code class="line">/pulsar:restless nightly-dev 8 "prefer the login milestone"</code>
+<ol class="runs" aria-label="A restless run of eight hours, as an example">
+<li><small>22:00</small><b>Run 1</b><small>3 tasks merged</small></li>
+<li><small>23:40</small><b>Run 2</b><small>2 tasks merged</small></li>
+<li><small>01:15</small><b>Run 3</b><small>1 question for you</small></li>
+<li><small>02:50</small><b>Run 4</b><small>3 tasks merged</small></li>
+<li><small>06:00</small><b>It stops</b><small>The time is up</small></li>
+</ol>
 </div>
-<pre data-code style="flex: 1 1 340px; min-width: 0; font: 400 13.5px/1.7 'JetBrains Mono', monospace; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin: 0; overflow-x: auto; white-space: pre">/pulsar:restless nightly-dev
-  for 8 hours, on the importer milestone</pre>
+<div class="three">
+<div><h3>Nothing left to do?</h3><p>It stops early.</p></div>
+<div><h3>Your plan is at its limit?</h3><p>It waits, then goes on where it stopped.</p></div>
+<div><h3>Past your budget?</h3><p>No new session starts. You set the budget, for a day or for a run.</p></div>
 </div>
-<div data-timeline style="display: flex; gap: 6px; align-items: flex-start; overflow-x: auto">
-<div style="flex: 100 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px">
-<div style="height: 6px; border-radius: 3px; background: var(--line2); overflow: hidden"><div style="height: 100%; width: 100%; border-radius: 3px; background: var(--accent); animation: r0 10s linear infinite"></div></div>
-<div style="display: flex; flex-direction: column; gap: 1px"><span style="font: 500 12px 'JetBrains Mono', monospace; color: var(--muted)">22:00</span><b style="font: 600 14px 'Hanken Grotesk', sans-serif; color: var(--ink)">run 1</b><span style="font-size: 13px; color: var(--muted)">3 tasks merged</span></div>
-</div><div style="flex: 95 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px">
-<div style="height: 6px; border-radius: 3px; background: var(--line2); overflow: hidden"><div style="height: 100%; width: 100%; border-radius: 3px; background: var(--accent); animation: r1 10s linear infinite"></div></div>
-<div style="display: flex; flex-direction: column; gap: 1px"><span style="font: 500 12px 'JetBrains Mono', monospace; color: var(--muted)">23:40</span><b style="font: 600 14px 'Hanken Grotesk', sans-serif; color: var(--ink)">run 2</b><span style="font-size: 13px; color: var(--muted)">2 tasks merged</span></div>
-</div><div style="flex: 95 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px">
-<div style="height: 6px; border-radius: 3px; background: var(--line2); overflow: hidden"><div style="height: 100%; width: 100%; border-radius: 3px; background: var(--accent); animation: r2 10s linear infinite"></div></div>
-<div style="display: flex; flex-direction: column; gap: 1px"><span style="font: 500 12px 'JetBrains Mono', monospace; color: var(--muted)">01:15</span><b style="font: 600 14px 'Hanken Grotesk', sans-serif; color: var(--ink)">run 3</b><span style="font-size: 13px; color: var(--muted)">1 question for you</span></div>
-</div><div style="flex: 190 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px">
-<div style="height: 6px; border-radius: 3px; background: var(--line2); overflow: hidden"><div style="height: 100%; width: 100%; border-radius: 3px; background: var(--accent); animation: r3 10s linear infinite"></div></div>
-<div style="display: flex; flex-direction: column; gap: 1px"><span style="font: 500 12px 'JetBrains Mono', monospace; color: var(--muted)">02:50</span><b style="font: 600 14px 'Hanken Grotesk', sans-serif; color: var(--ink)">run 4</b><span style="font-size: 13px; color: var(--muted)">3 tasks merged</span></div>
-</div>
-<div style="flex: none; display: flex; flex-direction: column; gap: 8px; padding-left: 8px; border-left: 2px solid var(--ok)">
-<div style="height: 6px"></div>
-<div style="display: flex; flex-direction: column; gap: 1px"><span style="font: 500 12px 'JetBrains Mono', monospace; color: var(--muted)">06:00</span><b style="font: 600 14px 'Hanken Grotesk', sans-serif; color: var(--ok)">it stops</b><span style="font-size: 13px; color: var(--muted)">time is up</span></div>
-</div>
-</div>
-<p style="margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted)">It also stops early when nothing is left to do, or when a session is blocked by something outside the repo.</p>
-<div style="border-top: 1px solid var(--line); padding-top: 16px; display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center">
-<div style="flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 8px"><b style="font: 650 18px 'Hanken Grotesk', sans-serif; color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px">Out of usage on your plan?</b><span style="font-size: 15px; line-height: 1.6; color: var(--muted)">The run <span style="color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px">waits for the limit to reset</span>, then goes on where it stopped.</span></div>
-<div style="flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 8px"><b style="font: 650 18px 'Hanken Grotesk', sans-serif; color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px">Out of the budget you set?</b><span style="font-size: 15px; line-height: 1.6; color: var(--muted)"><span style="color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px">No new session starts.</span> The run ends as stopped for the budget, and the page says how much it spent.</span></div>
-<pre data-code style="flex: 0 1 220px; min-width: 0; font: 400 12.5px/1.55 'JetBrains Mono', monospace; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 0; overflow-x: auto; white-space: pre"><span style="color: var(--muted)"># config.toml</span>
-[budget]
-daily_usd = 60
-run_usd   = 25</pre>
-</div>
-</div>
-</section>
+</div></section>
 
-<section data-reveal id="local" style="padding: 0 32px; max-width: 1120px; margin: 0 auto; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 34px">
-<div style="display: flex; flex-direction: column; gap: 10px">
-<h2 style="margin: 0; font: 650 clamp(26px, 2.8vw, 34px)/1.1 'Hanken Grotesk', sans-serif; letter-spacing: -0.025em; text-wrap: balance; color: var(--ink); max-width: 20ch">All of it runs on your machine.</h2>
-<p style="margin: 0; font-size: 16px; line-height: 1.55; color: var(--muted); max-width: 54ch">No server of ours, no daemon, no new account. Timers start sessions; sessions work in a sandbox; the state is your repo.</p>
+<section class="tint" id="page"><div class="in">
+<div class="head"><h2>Wake up to one page</h2>
+<p>On your phone or computer. What waits for you is at the top.</p></div>
+<div class="shots">
+<figure><img src="assets/app-now.webp" width="780" height="1560" alt="The control page asks: Put three changes into main? Below it: what changed, and the answers OK and Not now."><figcaption><b>Answer</b><span class="dim">One short question, with the effect of each answer.</span></figcaption></figure>
+<figure><img src="assets/app-stars.webp" loading="lazy" width="780" height="1560" alt="The constellation Nightly-dev as a star map. The builder is at work, and a button stops it after this session."><figcaption><b>Steer</b><span class="dim">Turn a team on or off. Change its time and models.</span></figcaption></figure>
+<figure><img src="assets/app-report.webp" loading="lazy" width="780" height="1560" alt="The report of the last 24 hours, with a picture before and after a change."><figcaption><b>See</b><span class="dim">The results of the last 24 hours, with pictures.</span></figcaption></figure>
+<figure><img src="assets/app-work.webp" loading="lazy" width="780" height="1560" alt="Three milestones, each with a sentence, the number of tasks done and a date."><figcaption><b>Plan</b><span class="dim">Make a milestone in a short interview.</span></figcaption></figure>
 </div>
-<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
-<div style="flex: 999 1 420px; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
-<div style="font: 500 12px 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--ok)">On your machine</div>
-<div style="display: flex; flex-wrap: wrap; gap: 8px"><span style="font: 500 13px 'JetBrains Mono', monospace; color: var(--ink); border: 1px solid var(--line2); background: var(--bg); border-radius: 8px; padding: 8px 12px">systemd timers</span><span style="font: 500 13px 'JetBrains Mono', monospace; color: var(--ink); border: 1px solid var(--line2); background: var(--bg); border-radius: 8px; padding: 8px 12px">the runner, one Python file</span><span style="font: 500 13px 'JetBrains Mono', monospace; color: var(--ink); border: 1px solid var(--line2); background: var(--bg); border-radius: 8px; padding: 8px 12px">a fresh clone for each run</span><span style="font: 500 13px 'JetBrains Mono', monospace; color: var(--ink); border: 1px solid var(--line2); background: var(--bg); border-radius: 8px; padding: 8px 12px">the sandbox</span><span style="font: 500 13px 'JetBrains Mono', monospace; color: var(--ink); border: 1px solid var(--line2); background: var(--bg); border-radius: 8px; padding: 8px 12px">the guard hook</span><span style="font: 500 13px 'JetBrains Mono', monospace; color: var(--ink); border: 1px solid var(--line2); background: var(--bg); border-radius: 8px; padding: 8px 12px">your tokens</span><span style="font: 500 13px 'JetBrains Mono', monospace; color: var(--ink); border: 1px solid var(--line2); background: var(--bg); border-radius: 8px; padding: 8px 12px">run history and costs</span></div>
-<p style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--muted)">Rules, agents and constellations are files committed in your repo. Read them, change them, review them like code.</p>
-</div>
-<div style="flex: 1 1 300px; min-width: 0; border: 1px dashed var(--line2); border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
-<div style="font: 500 12px 'JetBrains Mono', monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted)">The only things outside</div>
-<div style="display: flex; flex-direction: column; gap: 3px; border-left: 2px solid var(--accent); padding-left: 14px"><b style="font: 600 15px 'Hanken Grotesk', sans-serif; color: var(--ink)">Claude</b><span style="font-size: 14px; line-height: 1.5; color: var(--muted)">The model calls of each agent, on your own plan.</span></div>
-<div style="display: flex; flex-direction: column; gap: 3px; border-left: 2px solid var(--accent); padding-left: 14px"><b style="font: 600 15px 'Hanken Grotesk', sans-serif; color: var(--ink)">GitHub</b><span style="font-size: 14px; line-height: 1.5; color: var(--muted)">Your repo's issues and pull requests, where the agents coordinate.</span></div>
-<div style="display: flex; flex-direction: column; gap: 3px; border-left: 2px solid var(--accent); padding-left: 14px"><b style="font: 600 15px 'Hanken Grotesk', sans-serif; color: var(--ink)">The page</b><span style="font-size: 14px; line-height: 1.5; color: var(--muted)">A read-only view on your phone, in the Claude app.</span></div>
-</div>
-</div>
-</section>
+<div class="act"><a class="btn go" href="https://lucazzola-pulsar.github.io/?demo">Try it with an invented project</a><a href="https://github.com/LuCazzola/skills/blob/main/skills/engineering/pulsar/docs/control-page.md">How the page works</a></div>
+</div></section>
 
-<section data-reveal id="page" style="padding: 0 32px; max-width: 1120px; margin: 0 auto; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 34px">
-<div style="display: flex; flex-direction: column; gap: 10px">
-<h2 style="margin: 0; font: 650 clamp(26px, 2.8vw, 34px)/1.1 'Hanken Grotesk', sans-serif; letter-spacing: -0.025em; text-wrap: balance; color: var(--ink); max-width: 26ch">Wake up to one page. <span style="color: var(--accent)">Even on your phone.</span></h2>
-<p style="margin: 0; font-size: 16px; line-height: 1.55; color: var(--muted); max-width: 54ch">It lives in the Claude app, stays current by itself, and says what waits for you first.</p>
+<section id="local"><div class="in">
+<div class="head"><h2>No server in between</h2>
+<p>Your computer speaks with GitHub and Claude. The page speaks with GitHub only. Nobody collects your data.</p></div>
+<div class="three">
+<div class="rule"><h3>Your computer</h3><p>Runs the timers, the sessions and their sandbox. Each run works in a fresh clone.</p></div>
+<div class="rule"><h3>Your GitHub</h3><p>Holds the tasks and the pull requests. What the page shows is in a private repo of your own.</p></div>
+<div class="rule"><h3>Your Claude plan</h3><p>Pays for the agents. By default they run on Opus 5.5 at high effort, which is not cheap. Set a budget first.</p></div>
 </div>
-<div data-shots style="display: flex; flex-wrap: wrap; gap: 24px; justify-content: space-between">
-<figure style="flex: 1 1 280px; max-width: 340px; margin: 0; display: flex; flex-direction: column; gap: 12px">
-<div style="height: 460px; overflow: hidden; border-radius: 16px; border: 1px solid var(--line); background: var(--panel)"><img class="shot-dark" loading="lazy" src="assets/page-today-dark.png" alt="A question or a pull request that needs you, with a link." style="width: 100%; height: auto; display: block"><img class="shot-light" loading="lazy" src="assets/page-today-light.png" alt="A question or a pull request that needs you, with a link." style="width: 100%; height: auto; display: block"></div>
-<figcaption style="display: flex; flex-direction: column; gap: 4px"><b style="font: 600 16px 'Hanken Grotesk', sans-serif; color: var(--ink)">What waits for you</b><span style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--muted)">A question or a pull request that needs you, with a link.</span></figcaption>
-</figure>
-<figure style="flex: 1 1 280px; max-width: 340px; margin: 0; display: flex; flex-direction: column; gap: 12px">
-<div style="height: 460px; overflow: hidden; border-radius: 16px; border: 1px solid var(--line); background: var(--panel)"><img class="shot-dark" loading="lazy" src="assets/page-runs-dark.png" alt="A line for each agent, and what the run cost." style="width: 100%; height: auto; display: block"><img class="shot-light" loading="lazy" src="assets/page-runs-light.png" alt="A line for each agent, and what the run cost." style="width: 100%; height: auto; display: block"></div>
-<figcaption style="display: flex; flex-direction: column; gap: 4px"><b style="font: 600 16px 'Hanken Grotesk', sans-serif; color: var(--ink)">Every run</b><span style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--muted)">A line for each agent, and what the run cost.</span></figcaption>
-</figure>
-<figure style="flex: 1 1 280px; max-width: 340px; margin: 0; display: flex; flex-direction: column; gap: 12px">
-<div style="height: 460px; overflow: hidden; border-radius: 16px; border: 1px solid var(--line); background: var(--panel)"><img class="shot-dark" loading="lazy" src="assets/page-work-dark.png" alt="Milestones, tasks by state, pull requests." style="width: 100%; height: auto; display: block"><img class="shot-light" loading="lazy" src="assets/page-work-light.png" alt="Milestones, tasks by state, pull requests." style="width: 100%; height: auto; display: block"></div>
-<figcaption style="display: flex; flex-direction: column; gap: 4px"><b style="font: 600 16px 'Hanken Grotesk', sans-serif; color: var(--ink)">Where the work stands</b><span style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--muted)">Milestones, tasks by state, pull requests.</span></figcaption>
-</figure>
-</div>
-</section>
+</div></section>
 
-<section data-reveal id="safe" style="padding: 0 32px; max-width: 1120px; margin: 0 auto; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 34px">
-<div style="display: flex; flex-direction: column; gap: 10px">
-<h2 style="margin: 0; font: 650 clamp(26px, 2.8vw, 34px)/1.1 'Hanken Grotesk', sans-serif; letter-spacing: -0.025em; text-wrap: balance; color: var(--ink); max-width: 20ch">Safe to leave alone.</h2>
-<p style="margin: 0; font-size: 16px; line-height: 1.55; color: var(--muted); max-width: 54ch">Each agent has one job. A hook blocks the rest: it is enforced, not asked in a prompt.</p>
+<section class="tint" id="safe"><div class="in">
+<div class="head"><h2>Your branch stays yours</h2>
+<p>Software holds the agents, not a polite prompt.</p></div>
+<div class="cards">
+<div class="card pad"><h3>No session can write code on GitHub</h3><p>The runner checks its work, and pushes it to the agents’ branch. Only you merge into yours.</p></div>
+<div class="card pad"><h3>Your keys are out of sight</h3><p>Each session runs in a sandbox that hides them, and reaches only the hosts you allow.</p></div>
+<div class="card pad"><h3>Each role has its limits</h3><p>A guard refuses what a role may not do, and any edit of a protected file.</p></div>
+<div class="card pad"><h3>Strangers wait</h3><p>Only the text of you, the agents and people you name counts as work or as an answer.</p></div>
 </div>
-<div style="display: flex; flex-wrap: wrap; gap: 12px">
-<div style="flex: 1 1 240px; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
-<b style="font: 500 14px 'JetBrains Mono', monospace; color: var(--accent)">planner</b>
-<div style="display: flex; gap: 10px; align-items: baseline; font-size: 15px; line-height: 1.45; color: var(--ink)"><span style="font: 500 11px 'JetBrains Mono', monospace; letter-spacing: .06em; color: var(--ok); flex: none; width: 52px">MAY</span>write issues and labels</div>
-<div style="display: flex; gap: 10px; align-items: baseline; font-size: 15px; line-height: 1.45; color: var(--muted)"><span style="font: 500 11px 'JetBrains Mono', monospace; letter-spacing: .06em; color: var(--warn); flex: none; width: 52px">CANNOT</span>push code or merge</div>
-</div>
-<div style="flex: 1 1 240px; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
-<b style="font: 500 14px 'JetBrains Mono', monospace; color: var(--accent)">builder</b>
-<div style="display: flex; gap: 10px; align-items: baseline; font-size: 15px; line-height: 1.45; color: var(--ink)"><span style="font: 500 11px 'JetBrains Mono', monospace; letter-spacing: .06em; color: var(--ok); flex: none; width: 52px">MAY</span>push a branch, open a pull request</div>
-<div style="display: flex; gap: 10px; align-items: baseline; font-size: 15px; line-height: 1.45; color: var(--muted)"><span style="font: 500 11px 'JetBrains Mono', monospace; letter-spacing: .06em; color: var(--warn); flex: none; width: 52px">CANNOT</span>merge, or touch main</div>
-</div>
-<div style="flex: 1 1 240px; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
-<b style="font: 500 14px 'JetBrains Mono', monospace; color: var(--accent)">reviewer</b>
-<div style="display: flex; gap: 10px; align-items: baseline; font-size: 15px; line-height: 1.45; color: var(--ink)"><span style="font: 500 11px 'JetBrains Mono', monospace; letter-spacing: .06em; color: var(--ok); flex: none; width: 52px">MAY</span>run the checks again, then merge</div>
-<div style="display: flex; gap: 10px; align-items: baseline; font-size: 15px; line-height: 1.45; color: var(--muted)"><span style="font: 500 11px 'JetBrains Mono', monospace; letter-spacing: .06em; color: var(--warn); flex: none; width: 52px">CANNOT</span>review a change it wrote</div>
-</div>
-</div>
-<div style="display: flex; flex-wrap: wrap; gap: 8px 28px">
-<span style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted)"><span style="width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none"></span>The sandbox is verified before the first timer</span><span style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted)"><span style="width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none"></span>Their work reaches main only when you approve it</span><span style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted)"><span style="width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none"></span>When only you can decide, the agent asks you</span>
-</div>
-</section>
+<div class="not"><p><b>What can still go wrong:</b> an agent can waste your plan, or write a bad change on its own branch. <a href="https://github.com/LuCazzola/skills/blob/main/skills/engineering/pulsar/docs/safety.md">What each lock stops, and what it does not</a></p>
+<p><b>What you must trust:</b> pulsar’s author can change the shared control page. <a href="https://github.com/LuCazzola/skills/blob/main/skills/engineering/pulsar/docs/control-page.md#a-page-of-your-own">Host your own</a> if you do not want that.</p></div>
+</div></section>
+</main>
 
-<section data-reveal id="install" style="padding: 0 32px; max-width: 1120px; margin: 0 auto; box-sizing: border-box; width: 100%">
-<div data-panel style="background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 26px 28px; display: flex; flex-wrap: wrap; gap: 20px 48px; align-items: center">
-<div style="flex: 999 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
-<h2 style="margin: 0; font: 650 clamp(26px, 2.8vw, 34px)/1.1 'Hanken Grotesk', sans-serif; letter-spacing: -0.025em; text-wrap: balance; color: var(--accent); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; max-width: 20ch">Start tonight.</h2>
-<p style="margin: 0; font-size: 15px; line-height: 1.55; color: var(--muted)">Claude Code on a personal plan, Linux with systemd, git and gh. Works alone, or with <a href="https://github.com/LuCazzola/skills/tree/main/skills/engineering/parallax" style="text-decoration: underline; text-underline-offset: 3px">parallax</a> and <a href="https://github.com/LuCazzola/skills/tree/main/skills/engineering/azimuth" style="text-decoration: underline; text-underline-offset: 3px">azimuth</a>.</p>
-</div>
-<pre data-code style="flex: 1 1 360px; min-width: 0; font: 400 13.5px/1.7 'JetBrains Mono', monospace; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin: 0; overflow-x: auto; white-space: pre">/plugin marketplace add LuCazzola/skills
-/plugin install pulsar@lucazzola
-/pulsar:init</pre>
-</div>
+<div class="sky">
+<div class="in">
+<section id="install" class="last">
+<div><h2>Start tonight</h2>
+<div class="box"><code>curl -fsSL https://<wbr>raw.githubusercontent.com/<wbr>LuCazzola/<wbr>skills/<wbr>main/<wbr>skills/<wbr>engineering/<wbr>pulsar/<wbr>install.sh | sh</code></div>
+<p class="dim">You need a GitHub account, Claude Code on a personal plan, and Linux with systemd. The setup says what else is missing.</p>
+<p class="dim">Pulsar is young. Expect faults.</p>
+<div class="act"><a class="btn" href="https://github.com/LuCazzola/skills/blob/main/skills/engineering/pulsar/README.md">Read the manual</a></div></div>
+<ol class="steps">
+<li><span>Say yes to the plan. It shows each change before it is made.</span></li>
+<li><span>Press “Create”, then “Install”, on GitHub. The agents get an identity of their own.</span></li>
+<li><span>Merge the pull request that the setup opens.</span></li>
+<li><span>Say yes to the control page, and sign in there.</span></li>
+</ol>
 </section>
-
-<footer style="padding: 0 32px; max-width: 1120px; margin: 0 auto; box-sizing: border-box; width: 100%; display: flex; flex-wrap: wrap; gap: 10px 26px; font-size: 14px; color: var(--muted)">
-<span style="margin-right: auto; display: flex; align-items: center; gap: 10px"><img loading="lazy" src="assets/logo.svg" alt="Pulsar logo" style="width: 26px; height: 26px; border-radius: 7px; display: block">pulsar · MIT licence · Luca Cazzola</span>
-<a href="https://github.com/LuCazzola/skills">Source</a>
+<footer><span>Pulsar · MIT licence · Luca Cazzola</span>
 <a href="https://github.com/LuCazzola/skills/blob/main/skills/engineering/pulsar/docs/design.md">Design notes</a>
 <a href="https://github.com/LuCazzola/skills/blob/main/skills/engineering/pulsar/CHANGELOG.md">Changelog</a>
-</footer>
+<a href="https://github.com/LuCazzola/skills/tree/main/skills/engineering/parallax">Parallax</a>
+<a href="https://github.com/LuCazzola/skills/tree/main/skills/engineering/azimuth">Azimuth</a></footer>
+</div>
 </div>
 <script>
-// Each part fades in when it comes into view. Without IntersectionObserver everything is shown.
+// Extras only: a copy button for each command, and the tab of the part in view.
 (function () {
-  var parts = document.querySelectorAll("[data-reveal]");
-  if (!("IntersectionObserver" in window)) { parts.forEach(function (p) { p.classList.add("in"); }); return; }
-  var seen = new IntersectionObserver(function (entries) {
-    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); seen.unobserve(e.target); } });
-  }, { threshold: 0.05 });
-  parts.forEach(function (p) { seen.observe(p); });
+  if (navigator.clipboard) document.querySelectorAll(".box").forEach(function (box) {
+    var b = document.createElement("button"), clock;
+    b.type = "button"; b.className = "btn hot"; b.textContent = "Copy"; b.setAttribute("aria-live", "polite");
+    b.onclick = function () {
+      navigator.clipboard.writeText(box.querySelector("code").textContent).then(function () { b.textContent = "Copied"; }, function () { b.textContent = "Not copied"; });
+      clearTimeout(clock); clock = setTimeout(function () { b.textContent = "Copy"; }, 2000);
+    };
+    box.append(b);
+  });
+  var tabs = [].slice.call(document.querySelectorAll("nav a")), wait;
+  function mark() {
+    wait = 0;
+    var now = null, end = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+    document.querySelectorAll("section").forEach(function (s) {
+      if (end || s.getBoundingClientRect().top < 140) now = tabs.filter(function (a) { return a.hash === "#" + s.id; })[0];
+    });
+    tabs.forEach(function (a) { if (a === now) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
+  }
+  addEventListener("scroll", function () { wait = wait || requestAnimationFrame(mark); }, {passive: true});
+  mark();
 })();
 </script>
-<script>document.querySelector("[data-theme-toggle]").addEventListener("click",function(){var d=document.documentElement,light=!d.classList.contains("is-light");d.classList.toggle("is-light",light);d.setAttribute("data-theme",light?"light":"dark");try{localStorage.setItem("theme",light?"light":"dark")}catch(e){}var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=light?"#F5F3EC":"#0A1020"})</script>
 </body>
 </html>
