@@ -2,9 +2,7 @@
 """Tests the computer's side of the control page against tests/fake_github.py: the state that goes out,
 the requests that come in, `pulsar ask`, milestone talks, and `pulsar page`. Run: python3 tests/test_bridge.py"""
 import base64
-import contextlib
 import datetime as dt
-import io
 import json
 import os
 import shutil
@@ -15,6 +13,7 @@ import unittest
 import urllib.request
 import uuid
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_trust import BOT, MALLORY, OWNER, R, ROOT, RUNNER, SHA, Installed, comment, git, issue, pull  # noqa: E402
@@ -124,7 +123,11 @@ class Bridge(Installed):
         return git(self.fake / "state.git", *args).stdout.strip()
 
     def state(self):
-        return json.loads(self.box("show", f"main:{FULL}/state.json"))
+        return json.loads(self.box("show", f"main:{self.place()}/state.json"))
+
+    def place(self, name="demo"):
+        """The folder of this computer in the state repository."""
+        return self.page.place_of(f"https://github.com/acme/{name}.git")
 
     def put(self, path, text, token="ghs-owner", **more):
         """A file, as the page writes it."""
@@ -136,7 +139,7 @@ class Bridge(Installed):
     def request(self, do, token="ghs-owner", name="", put={}, **keys):  # noqa: B006
         name = name or str(uuid.uuid4())
         given = dict({"v": 1, "id": name, "made": dt.datetime.now(dt.timezone.utc).isoformat().replace("+00:00", "Z"), "do": do}, **keys)
-        self.put(f"{FULL}/requests/{name}.json", json.dumps(given), token, **put)
+        self.put(f"{self.place()}/requests/{name}.json", json.dumps(given), token, **put)
         return name
 
     def result(self, name):
@@ -341,9 +344,9 @@ class In(Bridge):
         self.look()
         clone, name = self.run_dir / "clone", str(uuid.uuid4())
         git(self.run_dir, "clone", "-q", "-b", "main", str(self.fake / "state.git"), str(clone))
-        (clone / FULL / "requests").mkdir(parents=True)
-        (clone / FULL / f"requests/{name}.json").write_text(json.dumps({"v": 1, "id": name, "made": dt.datetime.now(dt.timezone.utc).isoformat(), "do": "pause"}))
-        (clone / FULL / "requests/more.json").write_text("{}")
+        (clone / self.place() / "requests").mkdir(parents=True)
+        (clone / self.place() / f"requests/{name}.json").write_text(json.dumps({"v": 1, "id": name, "made": dt.datetime.now(dt.timezone.utc).isoformat(), "do": "pause"}))
+        (clone / self.place() / "requests/more.json").write_text("{}")
         git(clone, "add", "-A")
         git(clone, "commit", "-q", "-m", "two")
         git(clone, "push", "-q", "origin", "HEAD:main")
@@ -474,7 +477,7 @@ class Answers(Bridge):
         self.assertIn("a few minutes", self.done("answer", ask="issue-5", value="yes"))
         sent = json.loads(self.calls(f"POST {R}/issues/5/comments")[0].split(" ", 2)[2])["body"]
         self.assertTrue(sent.startswith("Answer: yes\n"))
-        self.assertFalse(self.pulsar.is_record({"user": OWNER, "body": sent}, {"owner": OWNER, "app": "", "people": []}), "also without an app it is no agent's record")
+        self.assertFalse(self.pulsar.is_record({"user": OWNER, "body": sent}, {"owner": OWNER, "app": "", "people": []}))
         self.assertEqual(self.started, [("run", "demo-planner")])
         self.look()
         self.assertEqual(len(self.started), 1, "one planner for the answer")
@@ -593,31 +596,20 @@ class NoWayIn(Bridge):
         self.assertEqual(asked, [["demo"]] * 3)
         self.assertEqual(self.statebox.agents_reach("demo", "https://github.com/acme/demo.git", STATE_REPO), [])
 
-    def test_a_personal_token_that_reaches_it_is_found(self):
-        config = Path(self.env["PULSAR_CONFIG"])
-        for name in ("demo.app.env", "demo.app.pem"):
-            (config / name).unlink()
-        (config / "demo.env").write_text("GH_TOKEN=ghs-alice\n")
-        (config / "demo.review.env").write_text("GH_TOKEN=ghs-write-1\n")
-        self.addCleanup((config / "demo.env").unlink)
-        self.addCleanup((config / "demo.review.env").unlink)
-        self.assertEqual(self.statebox.agents_reach("demo", "", STATE_REPO), ["every role"])
-        self.assertIn((False, "no agent session reaches the state repository", "the token of every role can read it"),
-                      self.page.doctor_lines("demo", "https://github.com/acme/demo.git"))
-        # Also when the token was made or changed after `pulsar page`: before each run, and when it is saved.
-        why = self.pulsar.state_repo_reach("demo", "https://github.com/acme/demo.git")
-        self.assertIn("an agent could send a request as you", " ".join(why))
-        routine = {"id": "demo-x", "repo": "demo", "url": "https://github.com/acme/demo.git", "agents": []}
+    def test_an_app_that_reaches_it_is_found(self):
+        url, call = "https://github.com/acme/demo.git", self.pulsar.github_call
+        routine = {"id": "demo-x", "repo": "demo", "url": url, "agents": []}
         before = os.environ.pop("PULSAR_PREFLIGHT", None)
         self.addCleanup(lambda: before and os.environ.update(PULSAR_PREFLIGHT=before))
-        self.assertIn(why[0], self.pulsar.preflight(routine))
-        self.patch(sys, "stdin", io.StringIO("ghs-alice\n"))
-        self.patch(self.pulsar, "in_agent_session", lambda: False)
-        with contextlib.redirect_stdout(io.StringIO()) as said:
-            self.assertEqual(self.pulsar.save_token("demo", "agents", "https://github.com/acme/demo.git"), 1)
-        self.assertIn("problem: the token of every role reads acme/pulsar-state", said.getvalue())
-        (config / "demo.env").write_text("GH_TOKEN=ghs-write-1\n")
-        self.assertEqual(self.pulsar.state_repo_reach("demo", "https://github.com/acme/demo.git"), [])
+        with mock.patch.object(self.pulsar, "github_call", lambda path, *a: {} if path == f"/repos/{STATE_REPO}" else call(path, *a)):
+            self.assertIn("plan sessions", self.statebox.agents_reach("demo", url, STATE_REPO))
+            found = [line for line in self.page.doctor_lines("demo", url) if line[1] == "no agent session reaches the state repository"]
+            self.assertEqual([line[0] for line in found], [False])
+            # Also when the app was changed after `pulsar page`: before each run.
+            why = self.pulsar.state_repo_reach("demo", url)
+            self.assertIn("an agent could send a request as you", " ".join(why))
+            self.assertIn(why[0], self.pulsar.preflight(routine))
+        self.assertEqual(self.pulsar.state_repo_reach("demo", url), [])
         self.assertEqual(self.pulsar.preflight(routine), [])
 
     def test_the_sandbox_hides_the_copy_and_the_setup(self):

@@ -1,5 +1,5 @@
 // The example: an invented project, with a computer that answers. It speaks with nobody.
-// `?demo=` can also be: quiet, new, paused, old, silent, failing, two, long, plain (questions from an older runner), lost (the pictures do not load).
+// `?demo=` can also be: several (two computers), quiet, new, paused, old, silent, failing, two, long, lost (the pictures do not load).
 const ago = min => new Date(Date.now() - min * 6e4).toISOString();
 const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const at = 'https://github.com/example/tidepool/';
@@ -34,7 +34,6 @@ function project() {
     constellations: [
       c('nightly-dev', 'Turns milestones into merged changes.', '*-*-* 22:30:00', [agent('planner', {max_minutes: 45, max_tasks: 8}), builder(), agent('reviewer', {model: 'small'})],
         {loop: ['builder', 'reviewer'], rounds: 3, running: {agent: 'builder', since: ago(24), does: 'Draws the tide curve on the map.', url: at + 'issues/27', restless_until: new Date(Date.now() + 40 * 36e5).toISOString(), stopping: false}}),
-      c('morning-report', 'Writes the morning report for you.', '*-*-* 07:00:00', [agent('reporter', {model: 'small', max_minutes: 20, max_tasks: 1})]),
       c('midday-triage', 'Reads your answers and queues the next tasks.', 'Mon..Fri *-*-* 13:00:00', [agent('planner')], {on: false}),
       c('weekly-upkeep', 'Keeps the repository healthy.', 'Sun *-*-* 05:00:00', [agent('gardener', {max_minutes: 90}), agent('reviewer')]),
       c('hotfix', 'Builds and reviews now, without planning.', '', [builder(), agent('reviewer')], {on: false, by_hand: true, loop: ['builder', 'reviewer']})],
@@ -46,7 +45,6 @@ function project() {
     merged: [{number: 30, title: 'The table opens with today', when: ago(70), url: at + 'pull/30'}, {number: 28, title: 'Heights in feet, too', when: ago(130), url: at + 'pull/28'}],
     runs: [{constellation: 'nightly-dev', started: ago(200), ended: null, outcome: 'running', line: 'Two changes merged, one task in progress.', cost_usd: 12.4, sessions: [
       {agent: 'planner', line: 'Queued five tasks. One question for you.', cost_usd: 2.1}, {agent: 'builder', line: 'Opened two pull requests.', cost_usd: 7.9}, {agent: 'reviewer', line: 'Approved both.', cost_usd: 2.4}]},
-      {constellation: 'morning-report', started: ago(840), ended: ago(832), outcome: 'ok', line: 'The report is in your inbox.', cost_usd: .4, sessions: []},
       {constellation: 'nightly-dev', started: ago(1500), ended: ago(1490), outcome: 'blocked', line: 'The login had ended.', cost_usd: 0, sessions: []}],
     report: [
       {constellation: 'nightly-dev', line: 'Three changes merged. One task waits for you.', items: [
@@ -54,8 +52,7 @@ function project() {
         item('r2', 'The harbour view moves with the water', 'Boats and pier follow the height of the day.', 'in-review', 27, {kind: 'video', alt: 'The harbour view during one day: the water rises and falls', file: 'c'.repeat(64) + '.mp4'}),
         item('r3', 'The gauge and the forecast differ', 'West wind lifts the water. The forecast does not know it.', 'waits', 18, {kind: 'chart', alt: 'Largest difference between gauge and forecast on five days', chart: {type: 'bar', unit: 'cm', x: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], series: [{name: '', main: true, values: [4, 3, 5, 12, 40]}]}},
           [{who: 'person', text: 'Is Friday a fault of the gauge?', when: ago(300)}, {who: 'agent', text: 'No. Two gauges nearby show the same.', when: ago(200)}]),
-        item('r4', 'Heights in feet, too', 'You choose the unit in the settings.', 'merged', 28)]},
-      {constellation: 'morning-report', line: 'The report is written.', items: []}],
+        item('r4', 'Heights in feet, too', 'You choose the unit in the settings.', 'merged', 28)]}],
     talks: [], results: [],
   };
 }
@@ -108,29 +105,31 @@ export async function connect(kind) {
     const c = s.constellations[0]; c.running.does = LONG; c.agents.push(...['documentation-writer', 'tester'].map(id => ({...c.agents[0], id, model: 'a-model-with-a-very-long-name'})));
     Object.assign(s.milestones[0], {short: LONG, plain: LONG, done_when: [LONG, LONG]}); s.tasks[0].title = s.merged[0].title = s.runs[0].line = LONG;
   }
-  if (kind === 'plain') s.asks.forEach(a => { a.why = a.context[0]; delete a.context; delete a.media; a.options = a.kind === 'choice' ? a.options.map(o => o.text) : []; });
-  const others = kind === 'two' ? ['example/lighthouse'] : [];
+  const main = 'example/tidepool', second = `example.${'2'.repeat(32)}/tidepool`, b2 = project();
+  Object.assign(b2, {written: ago(1), computers: [{id: '2', name: 'Rigel', serves: true}], asks: [], paused: true, troubles: [], report: [], runs: [], constellations: b2.constellations.slice(1, 3)});
+  if (kind === 'several') { s.computers = [{id: '1', name: 'Vega', serves: true}]; s.tasks[0].by = 'Vega'; s.tasks.push({number: 32, title: 'A quiet sound at high tide', state: 'in-progress', url: at + 'issues/32', by: 'maren, Deneb'}); }
+  const all = {[main]: s, ...(kind === 'several' && {[second]: b2}), ...(kind === 'two' && {'example/lighthouse': {...project(), repo: 'example/lighthouse', asks: []}})};
   let count = 0;
   return {
     me: 'example',
-    projects: async () => [...others, 'example/tidepool'],
-    async read(repo, etag) {
+    projects: async () => kind === 'two' ? {'example/lighthouse': ['example/lighthouse'], [main]: [main]} : {[main]: Object.keys(all)},
+    async read(place, etag) {
       s.talks.forEach(t => { if (t.status === 'thinking' && Date.now() - (t.since ??= Date.now()) > 2500) { delete t.since; think(t); count++; } });
       if (kind !== 'old' && Date.now() - Date.parse(s.written) > 6e5) { s.written = ago(0); count++; }
-      if (etag === `${repo}${count}`) return null;
-      return {etag: `${repo}${count}`, raw: structuredClone(repo === 'example/tidepool' ? s : {...project(), repo, asks: []})};
+      if (etag === `${place}${count}`) return null;
+      return {etag: `${place}${count}`, raw: structuredClone(all[place])};
     },
-    async media(repo, name) {
+    async media(place, name) {
       if (kind === 'lost') throw new Error('lost');
       const {FILES} = await import('./demo-media.js');
       return new Blob([Uint8Array.from(atob(FILES[name]), c => c.charCodeAt(0))]);
     },
     // The person merges on GitHub. Here, that takes four seconds.
     opened(n) { setTimeout(() => { s.asks = s.asks.filter(a => a.id !== `merge-${n}`); s.merged.unshift({number: n, title: 'Three changes', when: ago(0), url: `${at}pull/${n}`}); count++; }, 4000); },
-    async send(repo, b) {
+    async send(place, b) {
       if (kind === 'silent') return;
       setTimeout(() => {
-        s.results.push(kind === 'failing' ? {id: b.id, ok: false, text: 'The branch has moved. Look again.'} : {id: b.id, ok: true, text: apply(s, b)}); count++;
+        all[place].results.push(kind === 'failing' ? {id: b.id, ok: false, text: 'The branch has moved. Look again.'} : {id: b.id, ok: true, text: apply(all[place], b)}); count++;
       }, 900);
     },
   };

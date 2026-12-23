@@ -65,6 +65,18 @@ class App(T.Fake):
     def nothing_kept(self):
         self.assertEqual([p.name for p in self.files_ if p.exists()], [])
 
+    def test_a_second_computer_gets_a_key_and_no_second_app(self):
+        asked, config = [], ['[identity]\ngithub_app = "pulsar-acme-demo"\n']
+        for thing, name, stand_in in ((self.new, "make", lambda *a: asked.append(a)), (self.pulsar, "base_clone", lambda *a: self.run_dir), (self.pulsar, "read_at_default", lambda *a: config[0])):
+            self.addCleanup(setattr, thing, name, getattr(thing, name))
+            setattr(thing, name, stand_in)
+        with self.assertRaisesRegex(self.pulsar.AppError, "https://github.com/settings/apps/pulsar-acme-demo.*pulsar app --key"):
+            self.pulsar.make_app("demo", URL)
+        self.assertEqual(asked, [])
+        config[0] = ""
+        self.pulsar.make_app("demo", URL)
+        self.assertEqual(len(asked), 1)
+
     def test_the_form_asks_for_what_the_roles_need_and_no_webhook(self):
         for org, where in ((False, "https://github.com/settings/apps/new"), (True, "https://github.com/organizations/acme/settings/apps/new")):
             flow = self.flow(org)
@@ -73,6 +85,8 @@ class App(T.Fake):
             sent = json.loads(html.unescape(re.search(r'name="manifest" value="([^"]*)"', page).group(1)))
             self.assertEqual((sent["default_permissions"], sent["public"], sent["hook_attributes"]["active"]), (self.pulsar.APP_PERMISSIONS, False, False))
             self.assertEqual(sent["redirect_url"], flow.here + "made")
+        self.assertFalse({"workflows", "administration"} & set(self.pulsar.APP_PERMISSIONS))
+        self.assertLessEqual(len(self.pulsar.app_name("a-long-owner-name", "a-very-long-repository-name")), 34, "GitHub's limit")
 
     def test_the_key_comes_to_this_computer_alone(self):
         flow = self.flow()
@@ -225,11 +239,10 @@ class Terminal(S.SetupTest):
         self.assertIn("gh auth refresh -h github.com -s workflow", said)
         self.assertIn("goes on by itself after it", said)
         self.assertIn("All gates pass", said)
-        self.assertIn("timers: 3. By hand only: 2", said)
+        self.assertIn("timers: 3. By hand only: 1", said)
         self.assertIn("`pulsar page` sets up the page for it", said)
         self.assertIn("/pulsar:milestone", said)
         self.assertTrue((self.home / "units/pulsar-demo-nightly-dev.timer").is_file())
-        self.assertFalse((self.home / "units/pulsar-demo-morning-report.timer").exists(), "the page's report needs no paid session")
 
     def bare_repository(self):
         """acme/demo as GitHub makes it: no branch. The folder here has one file and no commit."""
@@ -261,12 +274,6 @@ class Terminal(S.SetupTest):
         self.assertEqual(self.git("ls-tree", "-r", "main", cwd=self.bare), "")
         self.assertIn("changes that are not committed", said)
         self.assertTrue((self.repo / "secret.txt").is_file())
-
-    def test_no_first_commit_without_push_in_the_list(self):
-        self.bare_repository()
-        self.env["CLAUDECODE"] = "1"
-        self.assertIn("make the first commit yourself", self.yes(allow="labels").stderr)
-        self.assertEqual(self.git("for-each-ref", cwd=self.bare), "")
 
     def test_commits_that_are_not_pushed_are_the_persons_to_push(self):
         self.bare_repository()
@@ -312,8 +319,8 @@ class Terminal(S.SetupTest):
         runner = self.home / "state/bin/pulsar"
         self.assertIn(f"run: {runner} setup", done.stderr)
         (self.fake / "claude").unlink()
-        facts = subprocess.run([str(runner), "setup", "facts"], cwd=self.repo, env=self.env, capture_output=True, text=True)
-        self.assertEqual(facts.returncode, 0, facts.stderr)
+        plan = subprocess.run([str(runner), "setup", "plan"], cwd=self.repo, env=self.env, capture_output=True, text=True)
+        self.assertEqual(plan.returncode, 0, plan.stderr)
         for part in ("templates.lock.json", "web/index.html", "scripts/setup.py"):
             self.assertTrue((runner.resolve().parents[1] / part).is_file(), part)
 
@@ -323,9 +330,9 @@ class Terminal(S.SetupTest):
         self.assertLessEqual(len([line for line in short.splitlines() if line.strip()]), 8, short)
         self.assertIn("make test", short, "the plan is there")
         self.assertIn("required_status_checks", details, "and all of it, for who asks")
-        for word in ("--allow", "--plan", "required_status_checks"):
+        for word in ("--plan", "required_status_checks"):
             self.assertNotIn(word, short)
-        self.assertNotIn("--allow", details)
+        self.assertNotIn("--plan", details)
         self.assertIn("nothing changed", details)
         self.assertFalse(self.github["writes"], "nothing without a yes")
 

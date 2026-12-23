@@ -99,8 +99,10 @@ class GitHub:
             return say(200, {})
         if (method, path) == ("GET", f"{home}/git/trees/main?recursive=1"):
             return say(409) if self.empty else say(200, {"tree": [{"path": f"{r}/state.json"} for r in self.states] + [{"path": "../../state.json"}, {"path": "README.md"}]})
-        if method == "GET" and (m := re.fullmatch(home + r"/contents/(\w+/\w+)/state\.json\?ref=main", path)):
+        if method == "GET" and (m := re.fullmatch(home + r"/contents/([\w.]+/\w+)/state\.json\?ref=main", path)):
             self.reads += 1
+            if m[1] not in self.states:
+                return say(404)
             etag = f'"{m[1]}{self.edition}"'
             if heads.get("if-none-match") == etag:
                 self.unchanged += 1
@@ -109,7 +111,7 @@ class GitHub:
         if method == "GET" and (m := re.fullmatch(home + r"/contents/me/app/media/([0-9a-f]{64}\.\w+)\?ref=main", path)):
             self.fetched.append(m[1])
             return (200, {**open_to_all, "Content-Type": "text/html"}, self.files[m[1]]) if m[1] in self.files else say(404)
-        if method == "PUT" and (m := re.fullmatch(home + r"/contents/(\w+/\w+)/requests/([0-9a-f-]{36})\.json", path)):
+        if method == "PUT" and (m := re.fullmatch(home + r"/contents/([\w.]+/\w+)/requests/([0-9a-f-]{36})\.json", path)):
             if self.read_only:
                 return say(403)
             if self.conflicts:
@@ -126,7 +128,7 @@ class GitHub:
             if self.obey:
                 self.obey(body)
             return say(201)
-        if method == "GET" and (m := re.fullmatch(home + r"/contents/\w+/\w+/requests/([0-9a-f-]{36})\.json\?ref=main", path)):
+        if method == "GET" and (m := re.fullmatch(home + r"/contents/[\w.]+/\w+/requests/([0-9a-f-]{36})\.json\?ref=main", path)):
             return say(200 if m[1] in [x["id"] for x in self.requests] else 404)
         self.wrong.append((method, path))
         return say(404)
@@ -236,7 +238,7 @@ class Logic(Case):
         self.assertEqual(got, ["<a>x</a>", "<a>x</a>", '<a href="#work/7">x</a>', "<b>&lt;i&gt;x&lt;/i&gt;</b>"])
 
     def test_a_request_is_silent_after_three_minutes_and_over_after_a_day(self):
-        code = "const s = l.read({v: 1, results: []}), n = Date.now(), p = at => ({body: {id: 'x', do: 'pause'}, phase: 'sent', at: n - at}); return [179e3, 181e3, 864e5 + 1e3].map(a => l.settle(s, [p(a)], n).left.map(x => x.phase))"
+        code = "const s = l.read({v: 1, results: []}), n = Date.now(), p = ago => ({body: {id: 'x', do: 'pause'}, phase: 'sent', since: n - ago}); return [179e3, 181e3, 864e5 + 1e3].map(a => l.settle(s, [p(a)], n).left.map(x => x.phase))"
         self.assertEqual(self.run_js(code), [["sent"], ["silent"], []])
 
 
@@ -579,6 +581,7 @@ class Signing(Case):
         page.js(f"document.querySelector('iframe').src = '/index.html#{self.sealed()}'; new Promise(done => setTimeout(done, 20000))")
         self.assertIn("Open this page alone", page.js("document.querySelector('iframe').contentDocument.body.innerText"))
         self.assertEqual(page.js("document.querySelector('iframe').contentWindow.location.hash"), "")
+        self.assertFalse(page.js("!!document.querySelector('iframe').contentDocument.querySelector('input')"))
         self.assertEqual((page.asked, page.js(KEPT)), ([], ""))
 
 
@@ -661,11 +664,6 @@ class Troubles(Case):
         page, _ = self.signed(GitHub(me__app=state(written=stamp(181), computers=[{"id": "x", "name": "desk", "serves": True, "seen": stamp(181)}])))
         page.says("The computer desk may be off.")
 
-    def test_a_page_in_a_frame_shows_nothing(self):
-        page = self.open("/frame")
-        page.wait("document.querySelector('iframe').contentDocument.body.innerText.includes('Open this page alone')")
-        self.assertFalse(page.js("!!document.querySelector('iframe').contentDocument.querySelector('input')"))
-
 
 class Reading(Case):
     def test_what_did_not_change_is_not_sent_again(self):
@@ -732,6 +730,89 @@ class Reading(Case):
         self.assertEqual(github.to, ["me/other", "me/app"])
 
 
+class Computers(Case):
+    """One person with two computers on one project: the project once, and the agents of each."""
+
+    A, B = (f"me.{x * 32}/app" for x in "ab")
+
+    def two(self, a={}, b={}):  # noqa: B006
+        named = lambda name: {"computers": [{"id": name, "name": name, "serves": True}]}  # noqa: E731
+        return GitHub(**{self.A: state(**named("Vega"), **a), self.B: state(written=stamp(2), **named("Rigel"), **b)})
+
+    def shown(self, page, what="h2, h3"):
+        return page.js(f"[...document.querySelectorAll('main {what}')].map(e => e.textContent)")
+
+    def test_the_project_once_and_a_group_for_each_computer(self):
+        page, github = self.signed(self.two(b={"asks": [], "paused": True, "troubles": [{"text": "It stopped.", "since": ""}]}), "/#stars")
+        page.wait("document.querySelectorAll('.map').length === 2")
+        self.assertEqual(self.shown(page, ".pc h2"), ["Vega", "Rigel"])
+        self.assertEqual(page.js("document.querySelectorAll('.top select').length"), 0, "one project, not two")
+        page.says("Paused. Nothing starts here.")
+        page.says("Rigel: It stopped.")
+        page.says("One thing needs you")
+        page.js("document.querySelectorAll('.map .sw')[1].click()")
+        page.wait("!!document.querySelector('#toast button')")
+        self.assertEqual(page.js("[...document.querySelectorAll('.map .sw')].map(e => e.getAttribute('aria-busy'))"), ["false", "true"], "only that one")
+        self.sent(page, github, 1)
+        self.assertEqual((github.to, github.requests[0]["do"], github.requests[0]["value"]), ([self.B], "set", False))
+        self.assertEqual(github.wrong, [])
+
+
+    def test_pause_one_and_pause_all(self):
+        page, github = self.signed(self.two(), "/#stars")
+        page.press("Pause Rigel")
+        self.sent(page, github, 1)
+        self.assertEqual(github.to, [self.B])
+        page.js("document.querySelector('.top button').click()")
+        page.press("Undo")
+        page.js("document.querySelector('.top button').click()")
+        self.sent(page, github, 3)
+        self.assertEqual((sorted(github.to[1:]), {r["do"] for r in github.requests}), ([self.A, self.B], {"pause"}))
+
+    def test_an_answer_goes_to_one_and_the_other_does_not_ask_again(self):
+        page, github = self.signed(self.two(), "/#now")
+        page.press("Yes")
+        page.press("Confirm")
+        self.sent(page, github, 1)
+        self.assertEqual(github.to, [self.A], "the newest state")
+        done = {"id": github.requests[0]["id"], "ok": True, "text": "Done."}
+        github.states[self.A].update(asks=[], results=[done], written=stamp(5))
+        github.states[self.B].update(written=stamp())
+        github.edition += 1
+        page.wait("document.querySelector('#toast').textContent === 'Done.'")  # the request is over: nothing of it hides the question now
+        self.assertIn("You are done.", page.js("document.querySelector('main').innerText"))
+
+    def test_not_now_goes_to_each(self):
+        ask = {**state()["asks"][0], "id": "merge-31", "kind": "merge", "head": HEAD}
+        page, github = self.signed(self.two({"asks": [ask]}, {"asks": [ask]}), "/#now")
+        page.press("Not now")
+        self.sent(page, github, 2)
+        self.assertEqual(sorted(github.to), [self.A, self.B])
+
+    def test_a_computer_that_is_off_or_gone(self):
+        page, github = self.signed(self.two(b={}), "/#stars")
+        page.wait("document.querySelectorAll('.map').length === 2")
+        github.states[self.B].update(written=stamp(200))
+        github.edition += 1
+        page.says("Last seen 3 hours ago. It may be off.")
+        del github.states[self.B]
+        page.wait("document.querySelectorAll('.map').length === 1")
+        self.assertEqual(self.shown(page, ".pc h2"), [])
+        old = self.two()
+        old.states[self.B].update(written=stamp(31 * 1440))
+        page, _ = self.signed(old, "/#stars")
+        self.assertEqual(page.js("document.querySelectorAll('.map').length"), 1, "after 30 days it is no part of the project")
+
+    def test_a_computer_with_the_version_before_beside_it(self):
+        github = self.two()
+        github.states = {"me/app": state(written=stamp(1)), self.A: github.states[self.A]}
+        page, github = self.signed(github, "/#stars")
+        page.wait("document.querySelectorAll('.map').length === 2")
+        page.press("Pause A computer")
+        self.sent(page, github, 1)
+        self.assertEqual(github.to, ["me/app"])
+
+
 class Asking(Case):
     def confirm(self, page, choice):
         page.press(choice)
@@ -777,16 +858,6 @@ class Asking(Case):
         for words in ("We tried it.", "It waits for you.", "It goes on.", "It stops.", "Recommended"):
             self.assertIn(words, page.text())
         self.assertEqual(page.js("[...document.links].find(a => a.textContent === 'Read all of it').href"), "https://github.com/me/app/issues/12")
-
-    def test_a_question_of_an_older_runner_still_shows(self):
-        old = {"id": "issue-1", "kind": "choice", "title": "Which?", "why": "It matters.", "options": ["Blue", "Green"], "best": 1, "url": "", "asked": "", "head": ""}
-        page, github = self.signed(GitHub(me__app=state(asks=[old])))
-        page.says("It matters.")
-        self.confirm(page, "Blue")
-        self.assertEqual(self.sent(page, github)["value"], "Blue")
-        page, github = self.signed(GitHub(me__app=state(asks=[{**old, "kind": "yes-no", "options": []}])))
-        self.confirm(page, "No")
-        self.assertEqual(self.sent(page, github)["value"], "no")
 
     def test_a_button_never_says_the_opposite_of_what_it_sends(self):
         page, github = self.signed(self.ask(options=[{"text": "Yes, both pages", "effect": "a"}, {"text": "Of course", "effect": "b"}]))
@@ -975,12 +1046,6 @@ class Reporting(Case):
         for words in ("Last 24 hours", "One change merged.", "Title r1", "It works.", "Merged, #5", "Waits for you"):
             page.says(words)
         self.assertEqual(page.js("document.querySelectorAll('.res :is(img, video, svg)').length"), 0)
-
-    def test_a_runner_without_reports(self):
-        page, _ = self.signed(GitHub(me__app={k: v for k, v in state().items() if k != "report"}))
-        self.tab(page, "report")
-        page.says("No report yet.")
-        self.assertNotIn("did not run", page.text())
 
     def test_a_day_without_runs(self):
         page, _ = self.signed()
@@ -1207,14 +1272,14 @@ class Talking(Case):
         self.assertEqual({k: first[k] for k in ("do", "about", "wish")}, {"do": "talk-start", "about": "new", "wish": "Search"})
         talk = {"id": first["talk"]}
         which = {"talk": first["talk"]}
-        github.change(talks=[self.talk(**talk, ask={"kind": "choice", "title": "For whom?", "why": "It matters.", "options": ["Me", "All"], "best": 0})])
+        github.change(talks=[self.talk(**talk, ask={"kind": "choice", "title": "For whom?", "why": "It matters.", "options": [{"text": "Me", "effect": ""}, {"text": "All", "effect": ""}], "best": 0})])
         page.says("For whom?")
         page.press("Me")
         self.assertEqual(len(github.requests), 1)
         page.press("Confirm")
         page.says("The planner thinks.")
         self.assertEqual(self.sent(page, github, 2), {"do": "talk-answer", **which, "count": 1, "value": "Me"})
-        github.change(talks=[self.talk(**talk, count=2, ask={"kind": "text", "title": "How do you see it?", "why": "", "options": ["A list shows"], "best": 0})])
+        github.change(talks=[self.talk(**talk, count=2, ask={"kind": "text", "title": "How do you see it?", "why": "", "options": [{"text": "A list shows", "effect": ""}], "best": 0})])
         page.says("How do you see it?")
         self.assertEqual(page.js("document.querySelector('textarea').value"), "A list shows")
         page.press("Send")
@@ -1285,7 +1350,7 @@ class Safety(Case):
         full["asks"] = [{**full["asks"][0], "kind": k, "options": [{"text": "a", "effect": "a"}], "media": numbers, "head": "a"} for k in ("yes-no", "choice", "text", "merge")]
         full["tasks"] = full["merged"] = [{"number": 1, "title": "a", "state": "a", "when": "a", "url": "a"}]
         full["runs"] = [{"constellation": "a", "started": "a", "ended": "a", "outcome": "a", "line": "a", "cost_usd": 1, "sessions": [{"agent": "a", "line": "a", "cost_usd": 1}]}]
-        full["talks"] = [{"id": "a", "about": "a", "wish": "a", "status": s, "count": 1, "why": "a", "ask": {"kind": "choice", "title": "a", "options": ["a"], "best": 0}, "draft": {"short": "a", "plain": "a", "done_when": ["a"], "due": "a", "tasks": 1}} for s in ("asking", "draft", "failed", "thinking")]
+        full["talks"] = [{"id": "a", "about": "a", "wish": "a", "status": s, "count": 1, "why": "a", "ask": {"kind": "choice", "title": "a", "options": [{"text": "a", "effect": "a"}], "best": 0}, "draft": {"short": "a", "plain": "a", "done_when": ["a"], "due": "a", "tasks": 1}} for s in ("asking", "draft", "failed", "thinking")]
         full["results"] = [{"id": "a", "ok": True, "text": "a"}]
         for text in EVIL:
             page, github = self.signed(GitHub(me__app={**self.poison(full, text), "v": 1}))
@@ -1348,15 +1413,16 @@ NAMELESS = """[...document.querySelectorAll('button, a, input, select, textarea,
 
 
 class Looks(Case):
-    """Each screen at three widths, by day and by night: no sideways scroll, names, contrast."""
+    """Each screen at three widths: no sideways scroll, names, contrast."""
 
     SCREENS = {
         "sign": ("/", None, ""), "now": ("/?demo#now", None, ""), "stars": ("/?demo#stars", None, ""), "work": ("/?demo#work", None, "document.querySelectorAll('details').forEach(d => d.open = true)"),
         "agent": ("/?demo#stars", None, "document.querySelectorAll('.map g[role]')[1].dispatchEvent(new MouseEvent('click', {bubbles: true}))"),
         "restless": ("/?demo=quiet#stars", "Restless", ""), "time": ("/?demo#stars", "Set time", ""), "milestone": ("/?demo#work/2", None, ""), "wish": ("/?demo#work/new", None, ""),
-        "yes": ("/?demo#now", "Question 2 of 4", ""), "choice": ("/?demo#now", "Question 3 of 4", ""), "text": ("/?demo#now", "Question 4 of 4", ""), "chosen": ("/?demo#now", "Question 2 of 4", "setTimeout(() => [...document.querySelectorAll('.pick button')][0].click())"), "merging": ("/?demo#now", "OK", ""), "held": ("/?demo#now", "Pause", ""), "plain": ("/?demo=plain#now", None, ""),
+        "yes": ("/?demo#now", "Question 2 of 4", ""), "choice": ("/?demo#now", "Question 3 of 4", ""), "text": ("/?demo#now", "Question 4 of 4", ""), "chosen": ("/?demo#now", "Question 2 of 4", "setTimeout(() => [...document.querySelectorAll('.pick button')][0].click())"), "merging": ("/?demo#now", "OK", ""), "held": ("/?demo#now", "Pause", ""),
         "report": ("/?demo#report", None, ""), "report-lost": ("/?demo=lost#report", None, ""), "report-ask": ("/?demo#report", "Ask about it: The harbour view moves with the water", ""), "empty-report": ("/?demo=new#report", None, ""), "long-report": ("/?demo=long#report", None, ""),
         "quiet": ("/?demo=quiet#now", None, ""), "empty-stars": ("/?demo=new#stars", None, ""), "empty-work": ("/?demo=new#work", None, "document.querySelectorAll('details').forEach(d => d.open = true)"),
+        "several": ("/?demo=several#stars", None, ""), "several-work": ("/?demo=several#work", None, "document.querySelectorAll('details').forEach(d => d.open = true)"),
         "paused": ("/?demo=paused#now", None, ""), "old": ("/?demo=old#now", None, ""), "two": ("/?demo=two#work", None, ""),
         "long-now": ("/?demo=long#now", "Question 3 of 4", ""), "long-stars": ("/?demo=long#stars", None, ""), "long-work": ("/?demo=long#work", None, "document.querySelectorAll('details').forEach(d => d.open = true)"), "long-milestone": ("/?demo=long#work/2", None, ""),
     }
@@ -1371,24 +1437,23 @@ class Looks(Case):
         self.assertEqual(page.js("document.querySelectorAll('h1').length"), 1, name)
 
     def test_each_screen(self):
-        for width in (360, 400, 800):
-            for dark in (False, True):
-                for name, (path, button, code) in self.SCREENS.items():
-                    # On a high screen, all pictures of a report are in view.
-                    page = browser.Page(self.chrome, self.address + path, None, width=width, dark=dark, speed=1, height=4000 if "report" in name else 900)
-                    page.wait("!!document.querySelector(location.search ? 'nav' : 'form')")
-                    if button:
-                        page.press(button)
-                    if code:
-                        page.js(code)
-                    page.js("document.fonts.ready.then(() => new Promise(done => setTimeout(done, 60)))")
-                    if "report" in name:
-                        page.wait("document.querySelectorAll('[data-file]').length === document.querySelectorAll('.med[data-state]').length")
-                    self.inspect(page, name, width)
-                    if SHOTS:
-                        page.shot(SHOTS / f"{name}-{width}-{'night' if dark else 'day'}.png", whole=True)
-                    self.assertEqual(page.errors, [], name)
-                    page.close()
+        for width, dark in ((360, False), (400, True), (800, False)):  # the page has one look, by day and by night
+            for name, (path, button, code) in self.SCREENS.items():
+                # On a high screen, all pictures of a report are in view.
+                page = browser.Page(self.chrome, self.address + path, None, width=width, dark=dark, speed=1, height=4000 if "report" in name else 900)
+                page.wait("!!document.querySelector(location.search ? 'nav' : 'form')")
+                if button:
+                    page.press(button)
+                if code:
+                    page.js(code)
+                page.js("document.fonts.ready.then(() => new Promise(done => setTimeout(done, 60)))")
+                if "report" in name:
+                    page.wait("document.querySelectorAll('[data-file]').length === document.querySelectorAll('.med[data-state]').length")
+                self.inspect(page, name, width)
+                if SHOTS:
+                    page.shot(SHOTS / f"{name}-{width}-{'night' if dark else 'day'}.png", whole=True)
+                self.assertEqual(page.errors, [], name)
+                page.close()
 
     def test_the_interview_and_the_troubles(self):
         for width in (360, 800):
@@ -1433,7 +1498,7 @@ class Looks(Case):
         page = self.open("/?demo#now", speed=1)
         page.wait("!!document.querySelector('.one')")
         seen = []
-        for _ in range(17):
+        for _ in range(16):
             page.key("Tab", 9)
             seen.append(page.js("(document.activeElement.getAttribute('aria-label') || (document.activeElement.querySelector('strong') ?? document.activeElement).textContent).trim()"))
             self.assertTrue(page.js("(s => s.outlineStyle !== 'none' || !!document.activeElement.closest('g'))(getComputedStyle(document.activeElement))"), seen[-1])
