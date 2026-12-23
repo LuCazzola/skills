@@ -101,7 +101,10 @@ in `.github/workflows/`, and the stub in `CLAUDE.md`.
 6. **Ideas.** With azimuth, keep the nav entry `Ideas: ideas.md`, after the User Guide:
    `tools/ideas.py` writes that page from azimuth's table before each build (`serve.py` runs it),
    and git ignores it. Without azimuth, delete the nav entry: `tools/ideas.py` then does nothing.
-7. Fill the guides from the code, following the page comments in the templates and the writing
+7. **An explorer**, only when the user asks for one: `python3 docs/parallax/tools/explorer.py --setup`.
+   Never install the tool: show the command that it prints. Then write no `agent-guide/map.md`: delete the
+   template's page, its nav entry, and its row and mention in `agent-guide/index.md`. Delete no map that a person wrote.
+8. Fill the guides from the code, following the page comments in the templates and the writing
    rules in `parallax:sync`. Create pages only for things that exist, and delete template pages with
    nothing to say, with their nav entries. Group by meaning, and give each section an index saying
    why it exists. Remove the `<!-- parallax: -->` comments you fill. Check each statement you write
