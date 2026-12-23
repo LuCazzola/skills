@@ -7,7 +7,8 @@ commits or the same working-tree change), and nothing in a session nobody watche
 answer to the hook would replace the session's own last message, which is its report.
 
 With an `[explorer]` table in parallax.toml, a change of the code also starts a refresh of the
-explorer's index, in any session. It runs apart from the hook: nobody waits for it."""
+explorer's index. It runs apart from the hook: nobody waits for it. In a session of a scheduled
+agent the hook does nothing at all."""
 import fnmatch
 import hashlib
 import json
@@ -76,9 +77,8 @@ def is_docs(path):
 
 
 def unattended():
-    """A headless session (`claude -p`, the SDK) or a scheduled agent: nobody reads a reminder
-    there, and the agent's own instructions make it update the docs and report that."""
-    return bool(os.environ.get("PULSAR_CAN")) or os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk")
+    """A headless session (`claude -p`, the SDK): nobody reads a reminder there."""
+    return os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk")
 
 
 def current_head(root):
@@ -201,6 +201,10 @@ def session_start(data, root, cfg, state_file):
 
 
 def main():
+    # A scheduled agent can be steered, and this runs outside its sandbox. Git here would start any
+    # program that a repository made by the session names. The hook has nothing to tell it either.
+    if os.environ.get("PULSAR_CAN"):
+        return
     data = json.load(sys.stdin)
     root = toplevel(data["cwd"])
     if not root:

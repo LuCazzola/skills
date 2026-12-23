@@ -246,7 +246,7 @@ class Explorer(unittest.TestCase):
         self.hook("stop")
         self.assertFalse(self.refreshed(0.7), "nothing changed")
         self.write("src/a.py", "a = 2\n")
-        self.env["PULSAR_CAN"] = "x"  # a session nobody watches: no reminder, and the index moves all the same
+        self.env["CLAUDE_CODE_ENTRYPOINT"] = "sdk-cli"  # nobody watches: no reminder, and the index moves all the same
         self.hook("stop")
         self.assertTrue(self.refreshed())
 

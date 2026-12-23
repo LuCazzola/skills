@@ -2,6 +2,16 @@
 
 What changed in each release, newest first. `/parallax:init` reads this file when it updates a repository that already has the docs.
 
+## 0.1.11 (2026-12-23)
+
+**Security**
+
+- In a session of a scheduled agent, the sync hook does nothing. Before, it ran git outside the agent's sandbox, in the folder that the session named. A steered agent could make a repository there whose settings name a program, and git started it as you.
+
+**Fixed**
+
+- `publish.py` finds a phrase of `forbidden` that wraps over two lines.
+
 ## 0.1.10 (2026-12-23)
 
 **Fixed**
