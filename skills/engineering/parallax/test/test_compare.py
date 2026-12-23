@@ -162,6 +162,25 @@ class Lock(unittest.TestCase):
 
 
 
+class PublishWorkflow(unittest.TestCase):
+    def test_it_is_optional_and_an_update_keeps_what_init_filled(self):
+        """The real templates: the source root must not be read from the line of the docs folder."""
+        name = ".github/workflows/docs-publish.yml"
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "docs/parallax").mkdir(parents=True)
+            shutil.copy(ROOT / "templates/docs/parallax/parallax.toml", repo / "docs/parallax/parallax.toml")
+
+            def compare(*args):
+                return subprocess.run([sys.executable, str(ROOT / "scripts/compare.py"), tmp, *args], capture_output=True, text=True).stdout
+            self.assertIn(f"absent   {name}", compare())
+            text = (ROOT / "templates" / name).read_text().replace("{{default_branch}}", "trunk").replace("{{source_root}}", "lib")
+            (repo / name).parent.mkdir(parents=True)
+            (repo / name).write_text(text + "# mine\n")
+            compare("--apply", name)
+            self.assertEqual((repo / name).read_text(), text)
+
+
 class Lines(unittest.TestCase):
     def test_a_line_the_template_has_twice_is_found_twice(self):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
