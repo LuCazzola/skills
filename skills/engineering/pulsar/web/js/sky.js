@@ -14,8 +14,19 @@ export const mark = () => h('svg', {viewBox: '0 0 120 120', 'aria-hidden': 'true
   h('g', {transform: 'rotate(34 60 60)', fill: 'none', stroke: WHITE, 'stroke-width': 4}, h('path', {d: 'M96 60A36 13 0 0 1 24 60'})),
   h('circle', {cx: 60, cy: 60, r: 10, fill: WHITE}));
 
+// The pulsar itself, for the pages before the project: its two beams turn over the whole sky.
+export const space = () => h('div', {class: 'space', key: 'space', 'aria-hidden': 'true'}, h('div', {class: 'beam'}),
+  h('svg', null, Array.from({length: 54}, (_, i) => h('circle', {cx: `${(i * 75.49 + 19) % 100}%`, cy: `${(i * 56.98 + 11) % 100}%`, r: i % 4 ? .9 : 1.6}))));
+export const star = () => h('svg', {class: 'core', viewBox: '0 0 120 120', 'aria-hidden': 'true'},
+  h('circle', {class: 'pulse', cx: 60, cy: 60, r: 18, fill: AMBER}), h('circle', {cx: 60, cy: 60, r: 26, fill: WHITE, 'fill-opacity': .14}),
+  h('g', {transform: 'rotate(34 60 60)', fill: 'none', stroke: WHITE, 'stroke-width': 3}, h('path', {d: 'M106 60A46 16 0 0 1 14 60'})), h('circle', {cx: 60, cy: 60, r: 13, fill: WHITE}));
+
 export const thinking = () => h('svg', {class: 'think', viewBox: '0 0 120 80', 'aria-hidden': 'true'},
   h('circle', {class: 'pulse', cx: 60, cy: 40, r: 14, fill: AMBER}), h('circle', {cx: 60, cy: 40, r: 8, fill: AMBER}));
+
+// Restless: a way with no end.
+export const endless = () => h('svg', {class: 'endless', viewBox: '0 0 28 16', 'aria-hidden': 'true'},
+  h('path', {pathLength: 24, d: 'M14 8C11.5 4 9.5 2 7 2a6 6 0 0 0 0 12c2.5 0 4.5-2 7-6s4.5-6 7-6a6 6 0 0 1 0 12c-2.5 0-4.5-2-7-6z'}));
 
 // Five constellations have the places of the design. More of them go in rows of three below.
 const PLACES = [[.5, 84, 1.25], [.17, 44, .9], [.83, 44, .9], [.19, 152, .9], [.81, 152, .9]];

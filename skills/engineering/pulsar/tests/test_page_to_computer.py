@@ -75,8 +75,8 @@ class PageToComputer(T.Talks):
         page.press("Save")
         return page
 
-    def answered(self, page, sent, ok=True):
-        """The page's request reaches GitHub, the computer looks, and the page shows the outcome."""
+    def answered(self, page, said, ok=True):
+        """The page's request reaches GitHub, and the computer does it and says so."""
         for _ in range(200):
             page.js("1")
             if "/requests/" in self.box("ls-tree", "-r", "--name-only", "main"):
@@ -86,7 +86,7 @@ class PageToComputer(T.Talks):
             self.fail("the page sent nothing: " + page.text())
         self.look()
         self.assertEqual(self.state()["results"][-1]["ok"], ok, self.state()["results"][-1])
-        page.says(sent)
+        self.assertIn(said, self.state()["results"][-1]["text"])
         self.assertEqual(page.errors, [])
 
     def test_an_answer_a_setting_and_a_merge(self):
@@ -108,13 +108,12 @@ class PageToComputer(T.Talks):
         self.assertEqual(page.js("[...document.links].find(a => a.textContent.startsWith('OK')).href"), "https://github.com/acme/demo/pull/20")
         page.js("document.addEventListener('click', e => e.target.closest('a[target]') && e.preventDefault())")
         page.press("OK")
-        page.says("Waiting for your merge")
+        page.says("waits for your merge")
         merged = dict(work, state="closed", merged_at="2099-01-02T00:00:00Z", base={"ref": "done"})  # the person did it on GitHub. The fake lists open and closed ones together: the base keeps it out of the open ones
         self.world([T.comment(T.OWNER, "yes", "02:00")], **{f"{T.R}/pulls": [merged], f"{T.R}/pulls/20": merged})
         self.look(force=True)
-        page.wait("document.querySelector('main h2').textContent === 'Merged'")
+        page.wait("!document.body.innerText.includes('waits for your merge')")
         self.assertEqual(self.calls("PUT /repos/acme/demo/pulls/20/merge"), [])
-        page.press("Close")
         page.js("location.hash = 'stars'")
         page.says("Builds at night.")
         page.press("Nightly timer")
@@ -180,7 +179,8 @@ class PageToComputer(T.Talks):
         page.says("What do you want?")
         page.type("#answer", "Save the list")
         page.press("Start")
-        self.answered(page, "The planner thinks.")
+        self.answered(page, "The planner reads the project.")
+        page.says("The planner thinks.")
         self.settle()
         page.says("Who uses the export first?")
         page.press("A script")
