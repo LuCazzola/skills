@@ -2,6 +2,36 @@
 
 What changed in each release, newest first. `/parallax:init` reads this file when it updates a repository that already has the docs.
 
+## 0.1.9 (2026-12-23)
+
+**Changed**
+
+- `publish.py --setup` does more: after one yes it adds the deploy key to the public repository through `gh`, takes out the key of an earlier setup, and switches GitHub Pages on. It needs a login that is an admin of that repository. It first looks whether the organisation blocks deploy keys, and names the setting; then it makes no key. `--setup --local` switches Pages on only.
+- The command that installs CodeGraph needs no Node: it is the tool's own installer at the pinned version, for Linux and macOS.
+- `publish.py` and `explorer.py` are shorter. Their settings and commands are the same.
+
+**Fixed**
+
+- The leak check took a name of the repository's own code (`package.module.Class.local`) for an internal host, and a decorator after an escaped new line in `search.json` for an e-mail address.
+
+## 0.1.8 (2026-12-23)
+
+**New**
+
+- Agents can find code with an established code graph. Optional, and off until `parallax.toml` has an `[explorer]` table: `python3 docs/parallax/tools/explorer.py --setup` writes it, and a pointer for agents in `CLAUDE.md`. CodeGraph is the first tool; one file in `tools/explorers/` is one tool.
+- Parallax does not install the tool: it shows the one command. `explorer.py` holds the rules: one pinned version, telemetry that the tool reports as off, an index that git ignores, and a refresh before each question. The Stop and SessionStart hook also refreshes an index that exists.
+- `check_docs.py` checks the `[explorer]` table, the pointer, and that no server in `.mcp.json` sends the tool's telemetry. It needs no tool installed.
+- With an explorer, `parallax:sync`, `parallax:dive` and `parallax:init` ask for no map of the code. The check asked for none before either. Nothing is removed from a repository that has one.
+
+## 0.1.7 (2026-12-23)
+
+**New**
+
+- The built site can go to another repository, one that is public and holds the site only, while the pages stay in a private one. Off until `parallax.toml` has a `[publish]` table; the template shows it as a comment, which `compare.py` does not list.
+- `tools/publish.py` builds, checks the built site for leaks, copies, commits and pushes. It needs only Python and git. `--check` pushes nothing; `--setup` makes a deploy key for that one repository, stores the private half as the project's Actions secret, and prints the steps that are left; `--setup --local` prints the steps for a push with your own login.
+- The leak check stops the copy for: known key formats, private keys, passwords in URLs, e-mail addresses, home paths, internal hosts, private IP addresses, source maps, files that are no site files, and the project's own forbidden words. An exception needs a reason. Links into the project's own repository give a warning.
+- `.github/workflows/docs-publish.yml` does the same in GitHub Actions. It is optional: one job, only for a change to the site.
+
 ## 0.1.6 (2026-12-22)
 
 **Changed, and needs a step on update**
