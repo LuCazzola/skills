@@ -449,10 +449,16 @@ class Decide(Desk):
         one = one or pull(9, BOT, sha=self.head)
         sha = one["head"]["sha"]
         self.serve(dict({f"{R}/pulls/9": one, f"{R}/issues/5": self.TASK, f"PATCH {R}/issues/5": {}, f"POST {R}/statuses/{sha}": {},
-                         f"{R}/commits/{sha}/statuses": [{"context": "pulsar/review", "state": state, "creator": creator}] if state else [],
+                         f"{R}/commits/{sha}/statuses": [{"context": "pulsar/review", "state": state, "creator": creator, "description": self.pulsar.approval(9, one["base"]["ref"])}] if state else [],
                          f"{R}/commits/{sha}/status": {"statuses": []}, f"{R}/commits/{sha}/pulls": [one], f"{R}/commits/{sha}/check-runs": {"check_runs": list(runs)}}, **more))
+        self.checked_out(one["head"]["sha"])
         (self.fake / "log").write_text("")
         (self.work / "say.md").write_text("I ran the checks: 41 tests pass.")
+
+    def checked_out(self, sha):
+        """What the session guard keeps when the reviewer checks the pull request out."""
+        note = self.run_dir / "guard.json"
+        note.write_text(json.dumps(dict(json.loads(note.read_text()) if note.exists() else {}, reading={"9": sha})))
 
     def changed(self):
         return self.calls("PUT") + self.calls(f"POST {R}") + self.calls("PATCH") + self.calls(f"DELETE {R}")
@@ -530,7 +536,7 @@ class Decide(Desk):
     def test_only_the_commit_that_was_read(self):
         self.github(one=pull(9, BOT, sha=OTHER))
         for how in ("--approve", "--send-back"):
-            self.no("Check out its head", "verdict", "9", how, "--text", "say.md")
+            self.no(f"git checkout --detach {OTHER}", "verdict", "9", how, "--text", "say.md")
         self.assertEqual(self.changed(), [])
 
     def test_a_check_that_did_not_pass_holds_the_approval(self):
@@ -611,7 +617,7 @@ class Decide(Desk):
         self.assertEqual(len(self.calls(f"POST {R}/issues/9/comments")), 2)
 
     def test_the_log_of_a_run_of_this_repository_only(self):
-        run = {"id": 1, "conclusion": "failure", "repository": {"id": 10}, "head_repository": {"id": 10}}
+        run = {"id": 1, "conclusion": "failure", "event": "push", "repository": {"id": 10}, "head_repository": {"id": 10}}
         jobs = {f"{R}/actions/runs/{n}/jobs": {"jobs": [{"id": 7, "name": "gate", "conclusion": "failure"}, {"id": 8, "name": "docs", "conclusion": "success"}]} for n in (1, 2)}
         self.serve({f"{R}/actions/runs/1": run, f"{R}/actions/runs/2": dict(run, id=2, head_repository={"id": 77}), f"{R}/actions/runs/3": dict(run, id=3, head_repository=None),
                     f"{R}/actions/jobs/7/logs": "2026-12-23T01:00:00.1Z one\n2026-12-23T01:00:01.1Z E   assert 1 == 2", **jobs})
@@ -630,7 +636,7 @@ class Decide(Desk):
             self.assertFalse(self.raw(**given)[0])
 
 
-class Watch(Desk):
+class Closed(Desk):
     def test_a_closed_milestone_that_comes_back_is_told(self):
         """A session opens a finished milestone of the owner again, with orders of its own."""
         old = {"number": 3, "id": 33, "title": "Done", "description": "old", "state": "closed", "due_on": None, "creator": OWNER}
