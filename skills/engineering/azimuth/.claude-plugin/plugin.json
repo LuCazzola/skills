@@ -1,7 +1,7 @@
 {
   "name": "azimuth",
   "description": "Your repo's rulebook, enforced by checks instead of memory, plus tickets that say what's next and store your ideas.",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "author": {
     "name": "Luca Cazzola"
   },
