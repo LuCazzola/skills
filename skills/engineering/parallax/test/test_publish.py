@@ -213,6 +213,12 @@ class Publish(unittest.TestCase):
         self.site("a.js", "x\n//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9u\n")
         self.assert_stopped(self.run_it(), "a.js:2: a source map")
 
+    def test_a_forbidden_phrase_is_found_when_it_wraps(self):
+        self.config('forbidden = ["Project Moon"]\n')
+        self.site("index.html", "<p>about project\n  <b>moon</b></p>\n")
+        out = self.run_it()
+        self.assert_stopped(out, "index.html:1: forbidden word 1")
+
     def test_a_forbidden_word_is_found_in_text_and_names_and_never_printed(self):
         self.config('forbidden = ["Project Moon", "orca"]\n')
         self.site("orca-plan/index.html", "<p>the OrcaClient</p>\n<p>project <b>moon</b></p>\n")

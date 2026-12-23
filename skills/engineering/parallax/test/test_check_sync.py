@@ -180,6 +180,16 @@ class Hook(unittest.TestCase):
         self.commit("change")
         self.assertIsNone(self.run_hook("stop", PULSAR_CAN="code"))
 
+    def test_in_an_agent_session_no_program_of_a_nested_repository_runs(self):
+        """The session made the repository and its configuration, and the hook is outside its sandbox."""
+        ran = self.repo / "ran"
+        self.write(".gitattributes", "* filter=x\n")
+        self.git("config", "filter.x.clean", f"touch {ran}; cat")
+        self.write("src/a.py", "a = 2\n")
+        for event in ("session-start", "stop"):
+            self.assertIsNone(self.run_hook(event, PULSAR_CAN="code"))
+        self.assertFalse(ran.exists())
+
     def test_a_headless_session_is_never_interrupted(self):
         self.run_hook("session-start", CLAUDE_CODE_ENTRYPOINT="sdk-cli")
         self.write("src/a.py", "a = 2\n")
