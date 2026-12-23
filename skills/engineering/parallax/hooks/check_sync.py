@@ -4,7 +4,10 @@ calls, so edits made through Bash count. Any error exits 0: a hook must never tr
 
 It says nothing when the docs moved with the code (docs/ or CLAUDE.md changed in the same
 commits or the same working-tree change), and nothing in a session nobody watches: there the
-answer to the hook would replace the session's own last message, which is its report."""
+answer to the hook would replace the session's own last message, which is its report.
+
+With an `[explorer]` table in parallax.toml, a change of the code also starts a refresh of the
+explorer's index, in any session. It runs apart from the hook: nobody waits for it."""
 import fnmatch
 import hashlib
 import json
@@ -17,6 +20,8 @@ from pathlib import Path
 
 MAX_NAMED = 20
 STALE_S = 24 * 3600
+# The plugin's own copy: a hook runs no script of the repository it is in.
+EXPLORER = Path(__file__).resolve().parents[1] / "templates/docs/parallax/tools/explorer.py"
 DELETED = "deleted"
 MARKER = "docs/parallax/parallax.toml"
 NOT_CODE = {"CLAUDE.md", "AGENTS.md", "README.md", "mkdocs.yml"}
@@ -136,6 +141,12 @@ def reason(paths):
             "If nothing needs updating, say so and stop.")
 
 
+def refresh_explorer(root, cfg):
+    if "explorer" in cfg:
+        subprocess.Popen([sys.executable, str(EXPLORER), "--refresh", "--repo", str(root)], start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def last_move(root):
     return git(root, "reflog", "-1", "--format=%gs", check=False).strip()
 
@@ -155,6 +166,8 @@ def stop(data, root, cfg, state_file):
     seen = state["worktree"]
     seen_docs = state.get("docs", {})
     old = state["head"]
+    if head != old or worktree != seen:  # also after a pull: the docs are not ours then, the index is
+        refresh_explorer(root, cfg)
     changed = {p for p, h in worktree.items() if seen.get(p) != h}
     docs_moved = any(seen_docs.get(p) != h for p, h in docs.items())
     moved = bool(head) and head != old
@@ -184,6 +197,7 @@ def session_start(data, root, cfg, state_file):
         return
     save_state(state_file, current_head(root), {p: file_hash(root, p) for p in dirty_paths(root, cfg)},
                {p: file_hash(root, p) for p in dirty_paths(root, cfg, docs=True)})
+    refresh_explorer(root, cfg)
 
 
 def main():

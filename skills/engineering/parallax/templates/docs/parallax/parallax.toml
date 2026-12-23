@@ -19,3 +19,8 @@ style_pending = []
 # [[publish.allow]]                  # a leak the check found that is meant to be public
 # match = "support@company.com"      # its exact text
 # reason = "the public support address"
+# Let agents find code with an established tool that you install yourself (CodeGraph today).
+# `python3 docs/parallax/tools/explorer.py --setup` writes this table and the pointer in CLAUDE.md.
+# [explorer]
+# tool = "codegraph"
+# version = "1.6.7"

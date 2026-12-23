@@ -129,6 +129,32 @@ A page about a sequence is told as a story. The figure stays in view while you s
 step that you read lights up. A docs check validates each block and each path that a page names.
 The check is a script: it needs no AI.
 
+## Let agents explore with a code graph
+
+Parallax is mostly the documentation that people read. To find code, an agent can use an
+established tool. This is optional and off by default. Today it can be
+[CodeGraph](https://github.com/colbymchenry/codegraph) (MIT, runs on your computer).
+
+```bash
+python3 docs/parallax/tools/explorer.py --setup    # turns it on; shows the command to install the tool
+python3 docs/parallax/tools/explorer.py --status   # what is there and what is missing
+python3 docs/parallax/tools/explorer.py --off
+```
+
+- **Parallax never installs the tool.** It shows you the one command. Without the tool, an agent
+  searches the code as before.
+- **Agents ask through parallax:** `explorer.py "<question>"`. `CLAUDE.md` gets a short pointer that
+  says so. Do not run the tool's own installer: it writes to the settings of all your agents.
+- **Telemetry is off, by software.** Parallax switches it off for each command, and refuses when the
+  tool does not report it as off. When you start the tool yourself, its own setting applies.
+- **The version is pinned** in `parallax.toml`. A different version is refused.
+- **The index is up to date.** Each question refreshes it first, and the docs hook refreshes it when
+  the code changed. Git ignores it.
+- **The Agent Guide gets shorter.** It keeps what code does not say: decisions, measured facts,
+  recipes, how to test. You need no map of the code. An existing map stays until you delete it.
+
+Another tool is one more file in `docs/parallax/tools/explorers/`.
+
 ## The skills
 
 <table>
@@ -174,7 +200,8 @@ to run `sync`. It does this once for each change.
 
 ```text
 docs/parallax/      the pages, the site config, the tools and parallax.toml
-CLAUDE.md           a short block between parallax markers, for agents without the plugin
+CLAUDE.md           a short block between parallax markers, for agents without the plugin;
+                    a second one when you turn an explorer on
 .github/workflows/docs.yml    only if you host with GitHub Actions
 .github/workflows/docs-publish.yml    only if Actions publishes the site to another repository
 ```
@@ -235,7 +262,7 @@ Parallax is one of three plugins. Each works alone, and they use each other when
 
 ## Status
 
-Version 0.1.7. Unit-tested. [CHANGELOG.md](CHANGELOG.md) lists what each
+Version 0.1.8. Unit-tested. [CHANGELOG.md](CHANGELOG.md) lists what each
 release changed. Expect faults.
 
 ## Requirements

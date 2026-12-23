@@ -43,7 +43,7 @@ picture is a statement too.
 **Whole-repo:** every page in `docs/parallax/pages/`, split into one
 diver per section of the docs so each stays focused. Also ask it to check the structure:
 sections grouped by meaning, each index saying why the section exists, the map covering the
-top-level code, API stubs, `parallax.toml`, and the stub in `CLAUDE.md`.
+top-level code (not with an `[explorer]` table in `parallax.toml`: then a missing map is right), API stubs, `parallax.toml`, and the stub in `CLAUDE.md`.
 
 **Style findings** are not verdicts on a claim: the sentence may be true. Targeted: return those
 on the touched pages to sync, which splits each sentence and keeps every fact. Whole-repo: they
