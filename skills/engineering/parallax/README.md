@@ -231,14 +231,16 @@ forbidden = ["codename"]            # words that must never be on the site
 Then:
 
 ```bash
-python3 docs/parallax/tools/publish.py --setup --local   # once: prints the steps on GitHub
+python3 docs/parallax/tools/publish.py --setup --local   # once: switches GitHub Pages on
 python3 docs/parallax/tools/publish.py --check           # builds and looks for leaks, pushes nothing
 python3 docs/parallax/tools/publish.py                   # builds, looks for leaks, pushes
 ```
 
 - **One command is enough.** It uses your own Git login. A GitHub Actions workflow can do the same,
   but a private repo has a limited number of Actions minutes.
+- **Setup asks for one yes**, then does through `gh` what your login may do. It prints what is left.
 - **For Actions**, run `--setup` without `--local`. It makes a deploy key for that one repository.
+  An organisation can block deploy keys: setup looks first, and names the setting.
   The private key goes straight into your project's Actions secret, and it is kept nowhere else.
 - **A leak stops the copy.** The check reads the built site. It looks for keys, passwords in URLs,
   e-mail addresses, home paths, internal hosts, private IP addresses, source maps, files that do not
@@ -262,7 +264,7 @@ Parallax is one of three plugins. Each works alone, and they use each other when
 
 ## Status
 
-Version 0.1.8. Unit-tested. [CHANGELOG.md](CHANGELOG.md) lists what each
+Version 0.1.9. Unit-tested. [CHANGELOG.md](CHANGELOG.md) lists what each
 release changed. Expect faults.
 
 ## Requirements

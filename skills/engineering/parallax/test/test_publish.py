@@ -25,6 +25,8 @@ class Publish(unittest.TestCase):
         self.root = Path(tmp.name)
         self.repo, self.bare, self.bin = self.root / "code", self.root / "o/site.git", self.root / "bin"
         self.bin.mkdir()
+        self.fake("ssh", "exit 1\n")  # a test that forgets a fake must not reach GitHub
+        self.fake("gh", "exit 4\n")
         home = self.root / "home"
         home.mkdir()
         # A person's own Git settings that must not reach the public commit.
@@ -172,34 +174,20 @@ class Publish(unittest.TestCase):
 
     # ---- the leak check
 
-    def test_known_keys_and_tokens(self):
-        for key in (AWS, GITHUB, "sk-ant-" + "api03-" + "Ab1-" * 8, "xoxb-" + "123456789012-abc", "glpat-" + "a1" * 10,
-                    "AIza" + "b" * 35, "hf_" + "Q" * 34, "eyJ" + "a" * 12 + ".eyJ" + "b" * 12 + "." + "c" * 12):
-            self.assert_leak(key, "a key or token")
-
-    def test_a_private_key_block(self):
-        self.assert_leak("-----BEGIN " + "OPENSSH PRIVATE KEY-----", "a private key")
-
-    def test_a_password_in_a_url(self):
-        self.assert_leak("postgres://app:hunter2@db.site.org/x", "a password in a URL", hidden="hunter2")
-
-    def test_an_e_mail_address(self):
-        self.assert_leak("mail jane.doe@company.org now", "an e-mail address", hidden="jane.doe@company.org")
-
-    def test_a_home_path(self):
-        for path in ("/home/jdoe/work", "/Users/jdoe/x", "C:\\Users\\jdoe\\x"):
-            self.assert_leak(path, "a home path")
-
-    def test_the_path_of_this_repository(self):
-        self.assert_leak(f"see {self.repo}/src", "a path of this computer", hidden=str(self.repo))
-
-    def test_private_addresses(self):
-        for ip in ("10.0.3.17", "192.168.1.20", "172.20.0.4", "100.101.5.6", "fd12:3456:789a::1"):
-            self.assert_leak(f"at {ip}.", "a private IP address", hidden=ip)
-
-    def test_an_internal_host(self):
-        for host in ("build7.corp", "git.team.internal", "nas.local", "db.lan"):
-            self.assert_leak(f"on {host}, port 22", "an internal host name", hidden=host)
+    def test_each_kind_of_leak(self):
+        for what, texts in {
+            "a key or token": (AWS, GITHUB, "sk-ant-" + "api03-" + "Ab1-" * 8, "xoxb-" + "123456789012-abc", "glpat-" + "a1" * 10,
+                               "AIza" + "b" * 35, "hf_" + "Q" * 34, "eyJ" + "a" * 12 + ".eyJ" + "b" * 12 + "." + "c" * 12),
+            "a private key": ("-----BEGIN " + "OPENSSH PRIVATE KEY-----",),
+            "a password in a URL": ("postgres://app:hunter2@db.site.org/x",),
+            "an e-mail address": ("jane.doe@company.org",),
+            "a home path": ("/home/jdoe/work", "/Users/jdoe/x", "C:\\Users\\jdoe\\x"),
+            "a path of this computer": (f"{self.repo}/src",),
+            "a private IP address": ("10.0.3.17", "192.168.1.20", "172.20.0.4", "100.101.5.6", "fd12:3456:789a::1"),
+            "an internal host name": ("build7.corp", "git.team.internal", "nas.local", "db.lan"),
+        }.items():
+            for text in texts:
+                self.assert_leak(f"at {text}, now", what, hidden=text)
 
     def test_what_a_tag_or_an_escape_splits_is_still_found(self):
         self.assert_leak("jane<b>.doe</b>@company.org", "an e-mail address")
@@ -245,6 +233,18 @@ class Publish(unittest.TestCase):
             self.assert_no_leak(text)
         self.assert_no_leak("let x = e.local, y = t.internal;", rel="a.js")
 
+    def test_a_name_of_this_repositorys_code_is_no_host(self):
+        self.write("src/shop/cart.py", "")
+        for name in ("shop.cart.local", "shop.cart.Basket.local", "shop.Basket.internal"):
+            self.assert_no_leak(f'<h3 id="{name}">{name}</h3>')
+        for host in ("shop.internal", "shop.office.local", "nas.Office.local", "Janes-Laptop.local", "cart.Basket.local"):
+            self.assert_leak(f"on {host}", "an internal host name", hidden=host)
+
+    def test_a_decorator_after_an_escaped_new_line_is_no_address(self):
+        self.assert_no_leak('{"text": "import x\\n@MODELS.register\\nclass A"}', rel="search.json")
+        self.site("search.json", '{"text": "write to\\njane@company.org\\n"}')
+        self.assert_stopped(self.run_it(), "search.json:1: an e-mail address: jan")
+
     # ---- the allow list
 
     def test_an_allowed_leak_passes_only_with_its_reason(self):
@@ -272,11 +272,35 @@ class Publish(unittest.TestCase):
         self.assert_published(out)
         self.assertIn("warning: 1 pages link to this project's own repository", out.stdout)
 
-    # ---- GitHub: the key and the address
+    # ---- GitHub: the key, the address and the setup
 
     def fake(self, name, body):
         self.write(name, "#!/bin/sh\n" + body, self.bin)
         (self.bin / name).chmod(0o755)
+
+    def github(self, **says):
+        """A `gh` that logs each call, keeps the secret it gets, and answers what the test says; and an
+        `ssh` and a Git address that both reach the local bare repository."""
+        self.config(repository="o/site")
+        answers = {"org": "echo true", "admin": "echo true", "add": "echo 77", "pages": ":", "secret": ":", **says}
+        self.fake("gh", f"""echo "$*" >> "$LOG"
+case "$*" in
+  "api orgs/"*) {answers['org']};;
+  "secret set"*) cat > "$LOG.key"; {answers['secret']};;
+  *DELETE*) ;;
+  *read_only=false*) {answers['add']};;
+  *repos/o/site/keys*) echo 11;;
+  *repos/o/site/pages*) {answers['pages']};;
+  *permissions.admin) {answers['admin']};;
+esac
+""")
+        self.git("config", "--global", f"url.{self.bare}.insteadOf", "https://github.com/o/site.git")
+
+    def setup_it(self, *args, answer="y\n", **env):
+        out = subprocess.run([sys.executable, "docs/parallax/tools/publish.py", "--setup", *args], cwd=self.repo,
+                             env={**self.env, **env}, input=answer, capture_output=True, text=True)
+        log = self.root / "log"
+        return out, log.read_text() if log.exists() else ""
 
     def test_the_key_goes_to_ssh_only_for_the_push_and_is_then_gone(self):
         self.config(repository="o/site")
@@ -286,54 +310,90 @@ class Publish(unittest.TestCase):
         out = self.run_it(PARALLAX_PUBLISH_KEY="THE-KEY")
         self.assert_published(out)
         log = (self.root / "log").read_text()
-        self.assertIn("git@github.com", log)
-        self.assertIn("StrictHostKeyChecking=yes", log)
-        self.assertIn("\n600\nTHE-KEY\n", log)
+        for needle in ("git@github.com", "StrictHostKeyChecking=yes", "\n600\nTHE-KEY\n"):
+            self.assertIn(needle, log)
         self.assertNotIn("THE-KEY", out.stdout + out.stderr)
-        key = log.split(" -i ")[1].split()[0]
-        self.assertFalse(Path(key).exists())
+        self.assertFalse(Path(log.split(" -i ")[1].split()[0]).exists())
         self.assertIn("https://o.github.io/site/", out.stdout)
 
     def test_in_actions_an_empty_secret_is_named(self):
         self.config(repository="o/site")
         self.assert_stopped(self.run_it(GITHUB_ACTIONS="true"), "PARALLAX_PUBLISH_KEY is empty")
 
-    @unittest.skipUnless(shutil.which("ssh-keygen"), "needs ssh-keygen")
-    def test_setup_gives_the_private_key_to_gh_alone(self):
-        self.config(repository="o/site")
-        self.fake("gh", 'echo "$*" > "$LOG"\ncat > "$LOG.key"\n')
+    def test_setup_does_everything_after_one_yes(self):
+        self.github()
         temp = self.root / "temp"
         temp.mkdir()
-        out = self.run_it("--setup", TMPDIR=str(temp))
+        out, log = self.setup_it(TMPDIR=str(temp))
         self.assert_published(out)
+        self.assertEqual(self.published(), [".nojekyll"], "Pages needs a branch")
+        self.assertRegex(log, r"keys -f title=parallax-docs -f key=ssh-ed25519 \S+ parallax-docs -F read_only=false")  # no user@computer
+        self.assertIn("pages -f source[branch]=main -f source[path]=/", log)
+        self.assertIn("secret set PARALLAX_PUBLISH_KEY --repo o/code\n", log)
+        self.assertTrue(log.endswith("api -X DELETE repos/o/site/keys/11\n"), "the key of an earlier setup goes last")
+        for done in ("settings/keys/new", "settings/pages", "github.com/new"):
+            self.assertNotIn(done, out.stdout)
         private = (self.root / "log.key").read_text()
-        self.assertEqual((self.root / "log").read_text(), "secret set PARALLAX_PUBLISH_KEY --repo o/code\n")
         self.assertIn("PRIVATE KEY", private)
-        self.assertNotIn("PRIVATE KEY", out.stdout + out.stderr)
-        self.assertNotIn(private.splitlines()[1], out.stdout + out.stderr)
+        for text in (out.stdout + out.stderr, log, *(p.read_text(errors="replace") for p in self.repo.rglob("*") if p.is_file())):
+            self.assertNotIn(private.splitlines()[1], text)
         self.assertEqual([], list(temp.rglob("*")))
-        self.assertNotIn("PRIVATE KEY", "".join(p.read_text(errors="replace") for p in self.repo.rglob("*")
-                                                if p.is_file() and p.name != "publish.py"))
-        self.assertRegex(out.stdout, r"Key:   ssh-ed25519 \S+ parallax-docs\n")  # no user@computer after it
-        for step in ("github.com/new?owner=o&name=site", "o/site/settings/keys/new", "Allow write access", "o/site/settings/pages"):
-            self.assertIn(step, out.stdout)
 
-    @unittest.skipUnless(shutil.which("ssh-keygen"), "needs ssh-keygen")
-    def test_setup_that_fails_says_so_and_keeps_no_key(self):
-        self.config(repository="o/site")
-        self.fake("gh", "echo no access >&2\nexit 1\n")
-        out = self.run_it("--setup")
-        self.assert_stopped(out, "no access")
-        self.assertNotIn("ssh-ed25519", out.stdout)
+    def test_without_a_yes_nothing_is_changed(self):
+        self.github()
+        for answer in ("", "n\n"):
+            out, log = self.setup_it(answer=answer)
+            self.assert_stopped(out, "nothing is changed")
+            self.assertNotRegex(log, "secret|title=|source")
 
-    def test_setup_local_makes_no_key(self):
-        self.config(repository="o/site")
-        self.fake("gh", 'touch "$LOG"\n')
-        self.fake("ssh-keygen", 'touch "$LOG"\n')
-        out = self.run_it("--setup", "--local")
+    def test_an_organisation_that_blocks_deploy_keys_is_named_before_a_key_is_made(self):
+        self.github(org="echo false")
+        self.fake("ssh-keygen", 'echo KEYGEN >> "$LOG"\n')
+        out, log = self.setup_it()
+        self.assert_stopped(out, "Settings, Member privileges, Deploy keys", "organizations/o/settings/member_privileges")
+        self.assertNotIn("KEYGEN", log)
+
+    def test_a_block_that_only_the_answer_shows_stores_no_key(self):
+        """GitHub shows the setting to an owner only; for others the refusal comes with the key."""
+        self.github(org="echo null", add='echo "Deploy keys are disabled for this repository (HTTP 422)" >&2; exit 1')
+        out, log = self.setup_it()
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("Member privileges, Deploy keys", out.stderr)
+        self.assertNotIn("secret set", log)
+
+    def test_a_secret_that_fails_takes_the_new_key_back_and_keeps_the_old(self):
+        self.github(secret="echo no access >&2; exit 1")
+        out, log = self.setup_it()
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("no access", out.stderr)
+        self.assertIn("DELETE repos/o/site/keys/77", log)
+        self.assertNotIn("keys/11", log)
+
+    def test_a_repository_that_is_not_there_is_the_first_step(self):
+        self.github(admin='echo "Not Found (HTTP 404)" >&2; exit 1')
+        out, log = self.setup_it()
+        self.assert_stopped(out, "github.com/new?owner=o&name=site", "it does the rest")
+        self.assertNotIn("secret", log)
+
+    def test_a_login_that_is_no_admin_makes_no_key(self):
+        self.github(admin="echo false")
+        out, log = self.setup_it()
+        self.assert_stopped(out, "an admin of o/site", "No key is made")
+        self.assertNotRegex(log, "title=|secret")
+
+    def test_pages_that_cannot_go_on_stay_a_step(self):
+        self.github(pages='echo "HTTP 422" >&2; exit 1')
+        self.assertIn("o/site/settings/pages", self.setup_it("--local")[0].stdout)
+
+    def test_setup_local_makes_no_key_and_works_without_gh(self):
+        self.github()
+        out, log = self.setup_it("--local")
         self.assert_published(out)
-        self.assertFalse((self.root / "log").exists())
-        self.assertNotIn("deploy key", out.stdout)
+        self.assertNotRegex(log, "keys|secret|orgs")
+        self.fake("gh", "exit 4\n")
+        out, _ = self.setup_it("--local")
+        for step in ("github.com/new?owner=o", "o/site/settings/pages"):
+            self.assertIn(step, out.stdout)
 
 
 class Workflow(unittest.TestCase):

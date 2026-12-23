@@ -131,7 +131,7 @@ class Explorer(unittest.TestCase):
     def test_without_the_tool_it_shows_the_one_command_and_installs_nothing(self):
         self.run_it("--setup")
         for args in (["a"], ["--status"]):
-            self.assert_refused(self.run_it(*args), "npm install -g @colbymchenry/codegraph@1.6.7")
+            self.assert_refused(self.run_it(*args), "codegraph/v1.6.7/install.sh | CODEGRAPH_VERSION=v1.6.7 sh")
         self.assertEqual(list(self.bin.iterdir()), [])
 
     def test_another_version_than_the_pin_is_refused(self):
