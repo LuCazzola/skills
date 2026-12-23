@@ -2,6 +2,18 @@
 
 What changed in each release, newest first. `/parallax:init` reads this file when it updates a repository that already has the docs.
 
+## 0.1.9 (2026-12-23)
+
+**Changed**
+
+- `publish.py --setup` does more: after one yes it adds the deploy key to the public repository through `gh`, takes out the key of an earlier setup, and switches GitHub Pages on. It needs a login that is an admin of that repository. It first looks whether the organisation blocks deploy keys, and names the setting; then it makes no key. `--setup --local` switches Pages on only.
+- The command that installs CodeGraph needs no Node: it is the tool's own installer at the pinned version, for Linux and macOS.
+- `publish.py` and `explorer.py` are shorter. Their settings and commands are the same.
+
+**Fixed**
+
+- The leak check took a name of the repository's own code (`package.module.Class.local`) for an internal host, and a decorator after an escaped new line in `search.json` for an e-mail address.
+
 ## 0.1.8 (2026-12-23)
 
 **New**
