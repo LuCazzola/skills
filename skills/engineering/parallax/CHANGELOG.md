@@ -2,6 +2,12 @@
 
 What changed in each release, newest first. `/parallax:init` reads this file when it updates a repository that already has the docs.
 
+## 0.1.10 (2026-12-23)
+
+**Fixed**
+
+- The explorer finds CodeGraph in its own folder, `~/.codegraph/current/bin`, when `PATH` does not have it. So a sandbox needs to open only `~/.codegraph`, for reading.
+
 ## 0.1.9 (2026-12-23)
 
 **Changed**

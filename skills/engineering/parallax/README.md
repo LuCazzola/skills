@@ -264,7 +264,7 @@ Parallax is one of three plugins. Each works alone, and they use each other when
 
 ## Status
 
-Version 0.1.9. Unit-tested. [CHANGELOG.md](CHANGELOG.md) lists what each
+Version 0.1.10. Unit-tested. [CHANGELOG.md](CHANGELOG.md) lists what each
 release changed. Expect faults.
 
 ## Requirements

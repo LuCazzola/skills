@@ -41,7 +41,7 @@ class Explorer(unittest.TestCase):
         self.write("src/a.py", "a = 1\n")
         self.write("CLAUDE.md", "# Project\n\nMine.\n")
         self.env = {k: v for k, v in os.environ.items() if k not in ("CODEGRAPH_TELEMETRY", "DO_NOT_TRACK", "PULSAR_CAN", "CLAUDE_CODE_ENTRYPOINT")}
-        self.env.update(PATH=f"{self.bin}:/usr/bin:/bin", LOG=str(self.log), CLAUDE_PLUGIN_DATA=str(self.root / "data"))
+        self.env.update(PATH=f"{self.bin}:/usr/bin:/bin", LOG=str(self.log), HOME=str(self.root / "home"), CLAUDE_PLUGIN_DATA=str(self.root / "data"))
         self.git("init", "-q", "-b", "main")
         self.git("add", "-A")
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x")
@@ -57,6 +57,15 @@ class Explorer(unittest.TestCase):
     def install(self):
         (self.bin / "codegraph").write_text(FAKE)
         (self.bin / "codegraph").chmod(0o755)
+
+    def test_it_is_found_in_its_own_folder(self):
+        """A sandbox can hide ~/.local/bin and open ~/.codegraph."""
+        self.on()
+        own = self.root / "home/.codegraph/current/bin"
+        own.mkdir(parents=True)
+        (self.bin / "codegraph").rename(own / "codegraph")
+        out = self.run_it("where")
+        self.assertIn("answer to: where", out.stdout, out.stderr)
 
     def run_it(self, *args, script="explorer.py", **env):
         return subprocess.run([sys.executable, f"docs/parallax/tools/{script}", *args], cwd=self.repo,
@@ -197,7 +206,7 @@ class Explorer(unittest.TestCase):
 
     def test_another_tool_is_one_file_more(self):
         self.write("docs/parallax/tools/explorers/other.py",
-                   'COMMAND, VERSION, INSTALL, INDEX, ENV = "other", "2.0", "get other {version}", ".other", {}\n'
+                   'COMMAND, VERSION, INSTALL, BIN, INDEX, ENV = "other", "2.0", "get other {version}", "~/none", ".other", {}\n'
                    'VERSION_ARGS, TELEMETRY_ARGS, BUILD_ARGS, REFRESH_ARGS = ["v"], ["t"], ["b"], ["r"]\n'
                    'ask_args = lambda question: ["ask", question]\ntelemetry_is_off = lambda output: True\nproblems = lambda repo: []\n')
         (self.bin / "other").write_text('#!/bin/sh\ncase "$1" in v) echo 2.0;; b) mkdir .other;; ask) echo "other: $2";; esac\n')
