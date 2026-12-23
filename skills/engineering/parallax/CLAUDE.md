@@ -21,7 +21,8 @@ repository (`docs/parallax/`) and keeps it in step with the code through skills 
   person's picture differs). `agents/diver.md` reads code for `dive`.
 - `hooks/check_sync.py` is the Stop hook: it asks for a sync when code changed without docs.
 - `templates/docs/parallax/` is what lands in a repository. Its `tools/` hold the checks
-  (`check_docs.py`, `blocks.py`), the preview and build (`serve.py`, which runs Zensical) and `ideas.py`, which writes the Ideas page before each build.
+  (`check_docs.py`, `blocks.py`), the preview and build (`serve.py`, which runs Zensical), `ideas.py`, which writes the Ideas page before each build, and `publish.py`,
+  which checks the built site for leaks and pushes it to another repository.
 - The look lives in the templates, not in pages: `overrides/partials/footer.html` (the next-page
   band), `stylesheets/palette.css` (colours from the logo; init fills it), `stylesheets/extra.css`
   and `javascripts/parallax.js` (the blocks, stories and the Ideas filter).

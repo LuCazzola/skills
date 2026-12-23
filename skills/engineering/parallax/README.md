@@ -176,6 +176,7 @@ to run `sync`. It does this once for each change.
 docs/parallax/      the pages, the site config, the tools and parallax.toml
 CLAUDE.md           a short block between parallax markers, for agents without the plugin
 .github/workflows/docs.yml    only if you host with GitHub Actions
+.github/workflows/docs-publish.yml    only if Actions publishes the site to another repository
 ```
 
 The rest of the repo stays as it was. When the agent infers the reason for a design decision, the
@@ -189,6 +190,39 @@ your own host also work.
 On a private repo, GitHub Pages needs a paid plan, and the site is public unless you are on
 GitHub Enterprise. `init` warns you about this first.
 
+### Private code, public site
+
+The site can go to a second repository, one that is public and holds the built site only. The pages
+stay beside your code. Name that repository at the end of `docs/parallax/parallax.toml`:
+
+```toml
+[publish]
+repository = "my-docs/my-project"   # served at https://my-docs.github.io/my-project/
+forbidden = ["codename"]            # words that must never be on the site
+```
+
+Then:
+
+```bash
+python3 docs/parallax/tools/publish.py --setup --local   # once: prints the steps on GitHub
+python3 docs/parallax/tools/publish.py --check           # builds and looks for leaks, pushes nothing
+python3 docs/parallax/tools/publish.py                   # builds, looks for leaks, pushes
+```
+
+- **One command is enough.** It uses your own Git login. A GitHub Actions workflow can do the same,
+  but a private repo has a limited number of Actions minutes.
+- **For Actions**, run `--setup` without `--local`. It makes a deploy key for that one repository.
+  The private key goes straight into your project's Actions secret, and it is kept nowhere else.
+- **A leak stops the copy.** The check reads the built site. It looks for keys, passwords in URLs,
+  e-mail addresses, home paths, internal hosts, private IP addresses, source maps, files that do not
+  belong on a site, and your forbidden words. It names the file and the line, never the whole secret.
+- **An exception needs a reason.** Add it under `[[publish.allow]]`, with `match` and `reason`.
+- **The public commits say nothing about you:** a fixed author, a fixed message, no hash.
+
+The check cannot tell that a sentence is confidential: read the pages before you publish them. The
+`Code:` lines name files of your repo, and an API page shows signatures. What was public once stays
+in the history of the public repository.
+
 ## The set
 
 Parallax is one of three plugins. Each works alone, and they use each other when a repo has them.
@@ -201,7 +235,7 @@ Parallax is one of three plugins. Each works alone, and they use each other when
 
 ## Status
 
-Version 0.1.4. Unit-tested. [CHANGELOG.md](CHANGELOG.md) lists what each
+Version 0.1.7. Unit-tested. [CHANGELOG.md](CHANGELOG.md) lists what each
 release changed. Expect faults.
 
 ## Requirements

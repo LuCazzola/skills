@@ -10,3 +10,12 @@ style_pending = []
 # (untracked) file only under a source root, so a working note at the top of the working copy
 # asks for no sync. With it: only these paths, as globs or folders from the repository root.
 # code = ["src", "scripts/*.py"]
+# Publish the built site to another repository, one that is public and holds the site only; the
+# pages stay here. `python3 docs/parallax/tools/publish.py` checks the built site for leaks, then
+# pushes it. Without this table nothing is published there. Keep it at the end of this file.
+# [publish]
+# repository = "docs-organisation/project"
+# forbidden = ["codename"]           # words that must not be on the site; a log never shows them
+# [[publish.allow]]                  # a leak the check found that is meant to be public
+# match = "support@company.com"      # its exact text
+# reason = "the public support address"

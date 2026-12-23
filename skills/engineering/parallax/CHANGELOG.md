@@ -2,6 +2,15 @@
 
 What changed in each release, newest first. `/parallax:init` reads this file when it updates a repository that already has the docs.
 
+## 0.1.7 (2026-12-23)
+
+**New**
+
+- The built site can go to another repository, one that is public and holds the site only, while the pages stay in a private one. Off until `parallax.toml` has a `[publish]` table; the template shows it as a comment, which `compare.py` does not list.
+- `tools/publish.py` builds, checks the built site for leaks, copies, commits and pushes. It needs only Python and git. `--check` pushes nothing; `--setup` makes a deploy key for that one repository, stores the private half as the project's Actions secret, and prints the steps that are left; `--setup --local` prints the steps for a push with your own login.
+- The leak check stops the copy for: known key formats, private keys, passwords in URLs, e-mail addresses, home paths, internal hosts, private IP addresses, source maps, files that are no site files, and the project's own forbidden words. An exception needs a reason. Links into the project's own repository give a warning.
+- `.github/workflows/docs-publish.yml` does the same in GitHub Actions. It is optional: one job, only for a change to the site.
+
 ## 0.1.6 (2026-12-22)
 
 **Changed, and needs a step on update**

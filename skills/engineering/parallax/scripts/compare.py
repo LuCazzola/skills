@@ -43,8 +43,9 @@ MARKER = "docs/parallax/parallax.toml"          # holds `version = "<plugin vers
 TREES = {"docs/parallax": "docs/parallax"}      # template folder -> installed folder
 SKIP = ("docs/parallax/pages/",)                # under a tree, the repository's own content...
 KEEP = ("docs/parallax/pages/javascripts/", "docs/parallax/pages/stylesheets/")  # ...but for these
-SINGLE = {".github/workflows/docs.yml": ".github/workflows/docs.yml"}
-OPTIONAL = {".github/workflows/docs.yml", "docs/parallax/docker-compose.yml"}
+WORKFLOWS = (".github/workflows/docs.yml", ".github/workflows/docs-publish.yml")  # a repository uses one, or none
+SINGLE = {name: name for name in WORKFLOWS}
+OPTIONAL = {*WORKFLOWS, "docs/parallax/docker-compose.yml"}
 BLOCKS = {"CLAUDE-stub.md": ("CLAUDE.md", "<!-- parallax:start -->", "<!-- parallax:end -->")}
 LINES = {"docs/parallax/mkdocs.yml": "nav:"}    # compared line by line, up to the line that starts so
 KEYS = {"docs/parallax/parallax.toml"}          # TOML compared key by key
@@ -62,7 +63,7 @@ def plugin_version():
 
 def template_files():
     """Template path (from templates/) -> installed path (from the repository root)."""
-    files = dict(SINGLE)
+    files = {name: target for name, target in SINGLE.items() if (TEMPLATES / name).is_file()}
     for tree, target in TREES.items():
         for path in sorted((TEMPLATES / tree).rglob("*")):
             rel = path.relative_to(TEMPLATES).as_posix()
