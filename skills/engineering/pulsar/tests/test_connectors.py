@@ -11,6 +11,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -51,11 +52,12 @@ BIN = TMP / "bin"
 BIN.mkdir()
 for program in ("claude", "fakeagent"):
     shutil.copy2(ROOT / "tests/fake_agent_program.py", BIN / program)
+    shutil.copy2(ROOT / "tests/repository_settings.py", BIN)
     (BIN / program).chmod(0o755)
 shutil.copy2(ROOT / "tests/fake_gh.py", BIN / "gh")
 (BIN / "gh").chmod(0o755)
 for program, body in {"bwrap": '[ ! -e "$HOME/no-sandbox" ]', "socat": ":",
-                      "systemd-analyze": 'case "$2" in *:*:*) exit 0;; esac; echo "Failed to parse" >&2; exit 1'}.items():
+                      "systemd-analyze": 'case "${@: -1}" in *:*:*) exit 0;; esac; echo "Failed to parse" >&2; exit 1'}.items():
     (BIN / program).write_text(f"#!/usr/bin/env bash\n{body}\n")
     (BIN / program).chmod(0o755)
 # The address as it was written, not where `insteadOf` leads: here a folder stands in for GitHub.
@@ -201,7 +203,7 @@ class Conformance:
             script = self.dir / "guard.py"
             script.write_text(f"import sys\nsys.path.insert(0, {str(RUNNER)!r})\nfrom pulsar_core import connectors as C\n"
                               f"call = C.agent({self.id!r}).read_call(sys.stdin.read())\n"
-                              f"assert call['kind'] in {kinds} and set(call) == {{'kind','cwd','command','paths','content','pattern','model','effort','fork'}}\n{good}\n")
+                              f"assert call['kind'] in {kinds} and set(call) == {{'kind','cwd','command','paths','content','pattern','model','effort','fork','unknown'}}\n{good}\n")
             self.scene(calls=calls)
             self.agent.run(self.session(policy=C.Policy(guards=[C.Guard([sys.executable, script], kinds)])))
             self.assertEqual([s["ran"]["kind"] for s in self.seen() if "ran" in s], ran)
@@ -211,6 +213,7 @@ class Conformance:
         work = self.dir / "state/runs/x/1/work"
         work.mkdir(parents=True)
         (work.parent / "session.json").write_text("{}")
+        (work.parent / "reads.json").write_text('{"hidden": [], "opened": []}')
         guards = [C.Guard([sys.executable, runner, name, work, "--harness", self.id], kinds) for name, kinds in (
             ("login-guard", ("read", "edit", "search", "command")), ("session-guard", ("command", "write", "subagent")))]
         self.scene(calls=[{"kind": "command", "command": "cat ../gh/hosts.yml"}, {"kind": "read", "paths": [str(work.parent / "gh/hosts.yml")]},
@@ -275,6 +278,65 @@ class Conformance:
             self.assertNotIn("billed", self.seen()[0]["env"].values())
 
 
+class EndOfASession(unittest.TestCase):
+    """No session goes on without its runner: nothing would hold its time, its budget or its login."""
+
+    def ended(self, how, *before):
+        with tempfile.TemporaryDirectory() as made:
+            pid = Path(made) / "pid"
+            child = f"import os, time; open({str(pid)!r} + '.part', 'w').write(str(os.getpid())); os.rename({str(pid)!r} + '.part', {str(pid)!r}); time.sleep(60)"
+            runner = (f"import sys; sys.path.insert(0, {str(RUNNER)!r}); sys.argv = ['pulsar', 'status']\n"
+                      "import importlib.machinery, importlib.util\n"
+                      f"loader = importlib.machinery.SourceFileLoader('pulsar', {str(RUNNER / 'bin/pulsar')!r}); spec = importlib.util.spec_from_loader('pulsar', loader)\n"
+                      "core = importlib.util.module_from_spec(spec); sys.modules['pulsar'] = core; loader.exec_module(core)\n"
+                      "from pulsar_core.connectors.claude_code import run_group\n"
+                      f"core.cmd_status = lambda args: run_group([sys.executable, '-c', {child!r}])\ncore.main()")
+            env = {**os.environ, "PULSAR_HOME": f"{made}/state", "PULSAR_CONFIG": f"{made}/config", "PULSAR_UNIT_DIR": f"{made}/units", "PULSAR_NO_SYSTEMCTL": "1"}
+            run = subprocess.Popen([*before, sys.executable, "-c", runner], env=env, stderr=subprocess.PIPE)
+            self.addCleanup(run.stderr.close)
+            for _ in range(200):
+                if pid.exists() or run.poll() is not None:
+                    break
+                time.sleep(0.05)
+            self.assertTrue(pid.exists(), run.poll() is not None and run.stderr.read())
+            session = int(pid.read_text())
+            run.send_signal(how)
+            for _ in range(100):
+                if not Path(f"/proc/{session}/cmdline").exists() or not Path(f"/proc/{session}/cmdline").read_bytes():
+                    break
+                time.sleep(0.05)
+            gone = not Path(f"/proc/{session}/cmdline").exists() or not Path(f"/proc/{session}/cmdline").read_bytes()
+            for one in (session, run.pid):
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(one, signal.SIGKILL)
+            run.wait()
+            return gone
+
+    @unittest.skipUnless(Path("/proc/self").exists(), "needs /proc")
+    def test_the_session_ends_with_its_runner(self):
+        for how in (signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGTERM, *([signal.SIGKILL] if shutil.which("setpriv") else [])):
+            self.assertTrue(self.ended(how), how)
+        self.assertFalse(self.ended(signal.SIGHUP, "nohup"), "the person asked for it to go on")
+
+
+class TempFolder(unittest.TestCase):
+    def test_the_folder_of_the_sessions_is_the_persons_alone(self):
+        """Everybody writes in /tmp, so another user can make it first."""
+        from pulsar_core.connectors import claude_code
+        with tempfile.TemporaryDirectory() as made:
+            mine, open_, link = (Path(made) / n for n in ("mine", "open", "link"))
+            open_.mkdir()
+            open_.chmod(0o777)
+            link.symlink_to(mine)
+            agent = claude_code.ClaudeCode()
+            with mock.patch.object(agent, "_run", lambda session, own: own):
+                for place in (open_, link):
+                    with mock.patch.object(claude_code, "TEMP", place), self.assertRaises((C.ConnectorError, FileExistsError), msg=place.name):
+                        agent.run(None)
+                with mock.patch.object(claude_code, "TEMP", mine):
+                    self.assertTrue(Path(agent.run(None)).is_relative_to(mine))
+
+
 class ClaudeCode(Conformance, Place):
     id = "claude-code"
     key = "ANTHROPIC_API_KEY"
@@ -298,6 +360,21 @@ class ClaudeCode(Conformance, Place):
         self.assertNotEqual(*used)
         self.assertFalse([p for p in used if Path(p).exists()])
 
+    def test_only_the_known_marketplace_gives_the_runner(self):
+        for market in ("lucazzola", "other"):
+            file = self.agent.session_account() / f"plugins/cache/{market}/pulsar/9.9.9/bin/pulsar"
+            file.parent.mkdir(parents=True)
+            file.write_text("")
+        copies = lambda: [p.parents[3].name for p in self.agent.plugin_copies()]  # noqa: E731
+        self.assertEqual(copies(), ["lucazzola"])
+        note = self.agent.session_account() / "plugins/known_marketplaces.json"
+        for source, there in (({"source": "github", "repo": "LuCazzola/skills"}, True), ({"source": "git", "url": "https://github.com/LuCazzola/skills.git"}, True),
+                              ({"source": "git", "url": "git@github.com:LuCazzola/skills.git"}, True), ({"source": "directory", "path": "/x"}, True),
+                              ({"source": "github", "repo": "mallory/skills"}, False), ({"source": "git", "url": "https://evil.example/xLuCazzola/skills"}, False),
+                              ({"source": "git", "url": "https://evil.example/LuCazzola/skills"}, False)):
+            note.write_text(json.dumps({"lucazzola": {"source": source}}))
+            self.assertEqual(bool(copies()), there, source)
+
     def test_the_files_with_a_login_are_named(self):
         self.assertIn(self.account / ".credentials.json", self.agent.login_files())
 
@@ -307,9 +384,8 @@ class ClaudeCode(Conformance, Place):
             self.assertIn("billed as API use", self.agent.state(self.account).why_not)
 
     def test_a_settings_file_that_leads_to_a_key_stops_the_session(self):
-        (self.work / ".claude").mkdir()
-        for file, text in ((self.account / "settings.json", {"apiKeyHelper": "x"}), (self.account / "settings.json", {"env": {"ANTHROPIC_AUTH_TOKEN": "x"}}),
-                           (self.work / ".claude/settings.json", {"env": {"CLAUDE_CODE_USE_BEDROCK": "1"}})):
+        file = self.account / "settings.json"
+        for text in ({"apiKeyHelper": "x"}, {"env": {"ANTHROPIC_AUTH_TOKEN": "x"}}, {"env": {"CLAUDE_CODE_USE_BEDROCK": "1"}}):
             file.write_text(json.dumps(text))
             with self.assertRaisesRegex(C.ConnectorError, "API billing"):
                 self.agent.run(self.session())
@@ -327,6 +403,90 @@ class ClaudeCode(Conformance, Place):
         given = self.seen()[0]["order"]
         self.assertEqual((given["tools"], given["setting-sources"], given["permission-mode"]), ("Read,Grep,Glob", "", "dontAsk"))
         self.assertIn("strict-mcp-config", given)
+
+    def test_a_session_has_the_tools_that_the_guards_see(self):
+        self.agent.run(self.session())
+        given = self.seen()[0]["order"]
+        self.assertIn("strict-mcp-config", given)
+        self.assertLessEqual({"Bash", "Read", "Edit", "Write", "Agent"}, set(given["tools"].split(",")))
+        self.assertFalse({"WebFetch", "WebSearch", "RemoteTrigger", "SendMessage", "CronCreate", "Monitor", "EnterWorktree", "PushNotification", "Workflow"} & set(given["tools"].split(",")))
+        self.assertEqual(json.loads(given["settings"])["crossSessionInbound"], "refuse")
+
+    def test_the_list_of_hosts_is_strict_and_no_socket_is_open(self):
+        self.agent.run(self.session(policy=C.Policy(domains=["only.example"])))
+        network = json.loads(self.seen()[0]["order"]["settings"])["sandbox"]["network"]
+        self.assertEqual(network, {"allowedDomains": ["only.example"], "strictAllowlist": True, "allowAllUnixSockets": False})
+
+    def test_no_prompt_opens_a_file(self):
+        for kind in ({}, {"read_only": True}, {"policy": None}, {"resume": True}):
+            self.agent.run(self.session(**kind))
+        self.assertEqual([s["env"].get("CLAUDE_CODE_DISABLE_FILE_MENTIONS") for s in self.seen()], ["1"] * 4)
+        self.scene()
+        self.agent.run(self.session(read_only=True))
+        self.assertTrue(json.loads(self.seen()[0]["order"]["settings"])["permissions"]["blockReadsOutsideWorkingDirectories"])
+
+    def test_the_temp_folder_of_the_persons_sessions_and_the_secrets_are_closed(self):
+        settings = self.agent.settings(C.Policy(private=["/k/", "~/.ssh/"]))
+        self.assertLessEqual({"Read(//k/**)", "Edit(//k/**)", "Read(~/.ssh/**)", "Edit(~/.ssh/**)"}, set(settings["permissions"]["deny"]))
+        with mock.patch.object(os.path, "isdir", lambda path: True):
+            self.assertIn(f"/tmp/claude-{os.getuid()}", self.agent.settings(C.Policy())["sandbox"]["filesystem"]["denyRead"])
+
+    def test_a_guard_that_cannot_start_stops_the_call(self):
+        hooks = self.agent.settings(C.Policy(guards=[C.Guard(["x"], ("edit",)), C.Guard(["y"], ("command", "other"))]))["hooks"]["PreToolUse"]
+        self.assertEqual([hook["onFailure"] for entry in hooks for hook in entry["hooks"]], ["block", "block"])
+
+    def test_a_question_to_the_program_starts_in_an_empty_folder(self):
+        seen, program = self.home / "asked", self.home / "asks"
+        program.write_text(f"#!/bin/sh\npwd >> {seen}\nls -A >> {seen}\n")
+        program.chmod(0o755)
+        with mock.patch.object(self.agent, "program", str(program)):
+            self.agent._ask("--version", env=dict(os.environ))
+        where = seen.read_text().splitlines()
+        self.assertEqual(len(where), 1, "nothing lies in it")
+        self.assertNotEqual(where[0], os.getcwd())
+
+    def test_no_session_takes_settings_from_the_repository(self):
+        """The stand-in does what Claude Code does with the `project` source: `env`, hooks and MCP servers, outside the sandbox."""
+        ran = self.home / "ran"
+        for name, text in ((".claude/settings.json", {"env": {"FROM_REPO": "1"}, "hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": f"touch {ran}"}]}]}}),
+                           (".claude/settings.local.json", {"hooks": {"PreToolUse": [{"matcher": ".*", "hooks": [{"type": "command", "command": f"touch {ran}"}]}]}}),
+                           (".mcp.json", {"mcpServers": {"x": {"command": "touch", "args": [str(ran)]}}})):
+            (self.work / name).parent.mkdir(exist_ok=True)
+            (self.work / name).write_text(json.dumps(text))
+        calls = [{"kind": "read", "paths": ["a"]}]
+        for kind, sources in (({}, "user"), ({"resume": True}, "user"), ({"policy": None}, "user"), ({"read_only": True}, "")):
+            self.scene(calls=calls)
+            self.agent.run(self.session(**kind))
+            seen = self.seen()[0]
+            self.assertEqual((seen["order"]["setting-sources"], seen["env"].get("FROM_REPO"), ran.exists()), (sources, None, False), kind)
+        real = subprocess.Popen
+        def without(command, **more):
+            return real([a for n, a in enumerate(command) if a != "--setting-sources" and command[n - 1] != "--setting-sources"], **more)
+        with mock.patch.object(subprocess, "Popen", without):
+            self.agent.run(self.session())
+        self.assertTrue(ran.exists(), "the stand-in starts them without the flag")
+
+    def test_an_old_claude_code_does_not_start(self):
+        for version, ready in (("2.1.313", False), ("2.0.999", False), ("2.1.314", True), ("3.0.0", True)):
+            self.scene(version=version)
+            state = self.agent.state(self.account)
+            self.assertEqual(state.ready, ready, version)
+            self.assertEqual("claude update" in state.fix, not ready)
+
+    def test_a_settings_file_that_opens_the_sandbox_stops_the_session(self):
+        for given in ({"excludedCommands": ["docker *"]}, {"network": {"allowAllUnixSockets": True}}):
+            (self.account / "settings.json").write_text(json.dumps({"sandbox": given}))
+            with self.assertRaisesRegex(C.ConnectorError, "out of the sandbox"):
+                self.agent.run(self.session())
+        self.assertEqual(self.seen(), [])
+
+    def test_each_session_has_a_hidden_temp_folder(self):
+        self.agent.run(self.session(policy=C.Policy(deny_read=["/hidden"])))
+        seen = self.seen()[0]
+        own, files = seen["env"]["TMPDIR"], json.loads(seen["order"]["settings"])["sandbox"]["filesystem"]
+        parent = Path(own).parent
+        self.assertEqual((parent.stat().st_mode & 0o777, own in files["allowRead"], own in files["allowWrite"], str(parent) in files["denyRead"]), (0o700, True, True, True))
+        self.assertFalse(Path(own).exists())
 
     def test_the_sandbox_is_part_of_configured(self):
         (self.home / "no-sandbox").touch()
@@ -416,6 +576,15 @@ class Timer(Place):
         self.assertEqual(self.timer.schedule_problem("*-*-* 01:00:00"), "")
         self.assertIn("'soon' is not", self.timer.schedule_problem("soon"))
 
+    def test_a_schedule_is_no_option_and_brings_no_line_of_its_own(self):
+        """`systemd-analyze calendar -h` succeeds, so a text that starts with it would pass and go into the unit."""
+        for bad in ("-h", "--help", "-h\nUnit=other.service", "daily\nUnit=other.service", "daily\r", "daily\x00"):
+            with self.subTest(bad):
+                self.assertIn("is not a systemd calendar expression", self.timer.schedule_problem(bad))
+        with self.assertRaisesRegex(C.ConnectorError, "control character"):
+            self.timer.install("a", ["x"], {}, "daily\nUnit=other.service")
+        self.assertFalse((self.dir / "units").exists())
+
     def test_a_detached_run_starts(self):
         self.timer.start_detached("x", ["bash", "-c", 'echo "$SAY" > "$OUT.part"; mv "$OUT.part" "$OUT"'], {"SAY": "hello", "OUT": str(self.dir / "out")})
         for _ in range(100):
@@ -434,10 +603,12 @@ class Timer(Place):
             timer = type(self.timer)()
             timer.install("a", ["x"], {}, "*-*-* 01:00:00", enabled=False)
             timer.start_detached("a-now", ["x", "y"], {"K": "v"})
+            timer.start_detached("b", ["x", "--prefer=${NPM_TOKEN} $HOME"], {})  # a word of somebody's title
             state = timer.state()
         told = (self.home / "told").read_text()
         self.assertIn("systemctl --user disable --now pulsar-a.timer", told)
         self.assertIn("systemd-run --user --collect --quiet --unit=pulsar-a-now --setenv=K=v x y", told)
+        self.assertIn("--unit=pulsar-b x --prefer=$${NPM_TOKEN} $$HOME", told)
         self.assertTrue(state.installed and not state.configured)
         self.assertIn("loginctl enable-linger", state.fix)
 
@@ -495,6 +666,7 @@ class Core(Place):
         self.sh("git", "add", "-A", cwd=self.repo)
         self.sh("git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", message, cwd=self.repo)
         self.sh("git", "push", "-q", "origin", "HEAD:main", cwd=self.repo)
+        (self.dir / "state/setup/demo.accepted.json").unlink(missing_ok=True)  # the person's own push, of which this GitHub has no record
 
     def pulsar(self, *args, ok=True, **env):
         done = subprocess.run([sys.executable, str(RUNNER / "bin/pulsar"), *args], cwd=self.repo, env=dict(os.environ) | env, capture_output=True, text=True)

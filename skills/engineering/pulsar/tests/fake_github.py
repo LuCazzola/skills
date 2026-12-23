@@ -191,7 +191,7 @@ class Handler(BaseHTTPRequestHandler):
             if not file.exists() or file.read_text() != code.group(1):
                 return self.answer(404, {"message": "Not Found"})
             file.unlink()
-            return self.answer(201, {"id": 6001, "slug": SLUG, "client_id": (FOLDER / "client").read_text().strip(), "client_secret": "not-kept",
+            return self.answer(201, {"id": 6001, "slug": SLUG, "owner": {"login": file.with_name("code-owner").read_text() if file.with_name("code-owner").exists() else "Acme"}, "client_id": (FOLDER / "client").read_text().strip(), "client_secret": "not-kept",
                                      "webhook_secret": None, "pem": (FOLDER / "app.pem").read_text()})
         found = self.org(plain, data) or self.state_repo(plain, data, auth)
         if found:
@@ -221,6 +221,12 @@ class Handler(BaseHTTPRequestHandler):
                                  else (409, {"message": "Head branch was modified. Review and try the merge again."})))
         if known and self.command == "DELETE" and "/git/refs/heads/" in plain:
             return self.answer(200, {})
+        if path == "/graphql" and "RENAMED_TITLE_EVENT" in str(data):  # {issue: {"text": user, "title": user}}, for each that was changed
+            def one(i):
+                hands = known.get("writers", {}).get(i, {})
+                return {"id": i, "lastEditedAt": "x" if "text" in hands else None, "editor": hands.get("text"), "userContentEdits": hands.get("edits"),
+                        "timelineItems": {"nodes": [{"actor": hands["title"]}] if "title" in hands else []}}
+            return self.answer(200, {"data": {"nodes": [one(i) for i in data["variables"]["ids"]]}})
         if path == "/graphql" and "editors" in known:  # {comment: login}, for each comment that was changed
             return self.answer(200, {"data": {"nodes": [{"id": i, "lastEditedAt": "x", "editor": {"login": known["editors"][i]}} for i in data["variables"]["ids"] if i in known["editors"]]}})
         if known and self.command == "POST" and re.search(r"/issues/\d+/comments$", plain):
@@ -244,6 +250,11 @@ class Handler(BaseHTTPRequestHandler):
             if auth.startswith("ghs-write") or known.get("loose"):
                 return self.answer(422, {"message": "No commit found for SHA"})
             return self.answer(403, {"message": "Resource not accessible by integration"})
+        if known and auth and self.command == "GET" and re.search(r"/(pulls|statuses|activity)$", plain):  # none that a test named
+            return self.answer(200, [])
+        lists = re.search(r"/commits/[^/]+/(status|check-runs)$", plain)
+        if known and auth and self.command == "GET" and lists:
+            return self.answer(200, {"statuses": []} if lists[1] == "status" else {"check_runs": []})
         if path.startswith("/repos/") and auth.startswith("ghs-"):
             return self.answer(200, {"full_name": path.removeprefix("/repos/")})
         return self.answer(404, {"message": "Not Found"})

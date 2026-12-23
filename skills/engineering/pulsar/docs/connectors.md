@@ -13,8 +13,8 @@ Shipped today: `claude_code.py` (Claude Code) and `systemd.py` (Linux).
 | Guarantee | It holds when |
 |---|---|
 | `sandbox` | Commands run in a sandbox that hides and write-protects the paths of the `Policy`. No sandbox means no session. |
-| `network` | Commands reach the listed hosts only. |
-| `guards` | Each guard of the `Policy` runs before the tool call, and its refusal stops the call. A guard that breaks, or that is gone, stops it too. |
+| `network` | Commands reach the listed hosts only, and no socket of the computer. No tool of the session goes around the list. |
+| `guards` | Each guard of the `Policy` runs before the tool call, and its refusal stops the call. A tool that the connector does not know has the kind `other`, and no session runs it. A guard that breaks, or that is gone, stops it too. |
 | `subscription` | The session runs on the person's plan. No key for API billing reaches it. |
 
 An agent whose connector lacks one of these does not start. The runner names the missing one. There is no weaker mode.
@@ -26,12 +26,15 @@ What to know:
 - **`run` waits for the end** and turns the program's answer into a `Result`. A session that was cut, or that reached the usage limit, is told as such.
 - **A session with `read_only`** has tools that read and search files, and no other. No settings file, plugin or MCP server adds one. The milestone talk of the control page needs it.
 - **A guard gets the call in your agent's own format.** `read_call` turns it into pulsar's words, and `refuse` answers as your agent expects it.
+- **A session takes no settings from the repository**: no hook, variable or MCP server that lies there. The guards come from the `Policy` alone.
+- **`instruction_files` and `skill_files`** say where a project keeps its words for your agent. The runner names those files in the prompt.
+- **`shared_temp` and `own_files`** say which temp folders to hide, and what the session still reads.
 - **`tells_cost = False`** is allowed. A repository with a `[budget]` then refuses this agent.
 - **No secret** in a result, a message or an account's name.
 
 ## A timer
 
-Make a subclass of `Timer`. Schedules stay in the form that the files use today, such as `*-*-* 01:00:00 Europe/Rome`: the connector translates. Then name the system in `timer()` in `__init__.py`.
+Make a subclass of `Timer`. Schedules stay in the form that the files use today, such as `*-*-* 01:00:00 Europe/Rome`: the connector translates. `hours` is the longest that one start may take. Then name the system in `timer()` in `__init__.py`.
 
 ## Test it
 

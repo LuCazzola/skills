@@ -5,8 +5,8 @@ import tomllib
 from pathlib import Path
 
 from . import about, core, folder, iso, load, report, save, show, trouble
-from .. import locks
-from .ask import waiting_ask
+from .. import locks, pause
+from .ask import sum_of, waiting_ask
 from .plain import LINE_CHARS, cut, line_of, words_of
 
 MERGED_SHOWN, RUNS_SHOWN, TASKS_SHOWN = 20, 20, 100
@@ -49,7 +49,7 @@ def look_yourself(base, main, sha):
     """What a reviewer that is a model can let pass, from git and not from what an agent said: tests that
     go, and a changed CI. A sentence, or ""."""
     def files(*args):
-        return [f for f in core.git_try(base, "diff", "--name-only", "--no-ext-diff", "-z", *args[:-1], f"origin/{main}...{sha}", "--", args[-1]).stdout.split("\0") if f]
+        return [f for f in core.git_try(base, "diff", "--name-only", "--no-ext-diff", "-z", *args[:-1], f"refs/remotes/origin/{main}...{sha}", "--", args[-1]).stdout.split("\0") if f]
     said = []
     for what, found in (("deletes {n} test file{s}", [f for f in files("-M", "--diff-filter=D", ".") if TEST_FILE.search(f)]),
                         ("changes the CI", files("--no-renames", ".github/workflows/"))):
@@ -66,7 +66,7 @@ def merge_ask(base, listed, declined, policy):
     sha, main = pull["head"]["sha"], pull["base"]["ref"]
     if pull.get("mergeable") is False or declined.get(str(pull["number"])) == sha:
         return None
-    review, checks = core.review_of(base, sha)
+    review, checks = core.review_of(base, sha, policy)
     if checks in ("failure", "pending") or checks == "none" and config_at(base).get("ci", {}).get("runs_checks"):
         return None  # with `runs_checks`, a commit without a check is one that GitHub did not come to yet
     inside = {commit["sha"] for commit in core.gh_all(base, f"{path}/commits")}
@@ -83,9 +83,11 @@ def merge_ask(base, listed, declined, policy):
         context.append("New: " + ". ".join(shown or [cut(names.pop(0), 300)]) + "." + (f" And {len(names)} more." if names else ""))
     context.append("All checks of this commit passed on GitHub." if checks == "success" else "No check ran on this commit on GitHub.")
     context += filter(None, [look_yourself(base, main, sha)])
-    why = core.vouch(base, pull) if review != "success" and gate_on(base, main) else ""
+    # Always looked at: everybody who can push can post the status that GitHub asks for.
+    why = core.vouch(base, pull)
     context.append("You merge it on GitHub: pulsar never does that itself." + (
-        f" GitHub asks for your approval first, because {why}. Read it, then run `pulsar approve {pull['number']}` in a terminal." if why else ""))
+        f" GitHub asks for your approval first, because {why}. Read it, then run `pulsar approve {pull['number']} {sha[:10]}` in a terminal." if why and review != "success" and gate_on(base, main)
+        else f" Read it first: pulsar does not vouch for it, because {why}." if why else ""))
     context.append("Until you answer, the changes wait there and the agents go on.")
     return {"id": f"merge-{pull['number']}", "kind": "merge", "title": f"Merge the agents' work into {main}?", "context": context,
             "options": [{"text": "Yes, merge", "effect": f"You press Merge on GitHub. {main} gets {'this change' if count == 1 else f'all {count} changes' if count else 'the work'}. The next tasks start from it."},
@@ -93,12 +95,22 @@ def merge_ask(base, listed, declined, policy):
             "best": 0, "url": pull.get("html_url") or "", "asked": iso(pull.get("created_at")) or "", "head": sha, "media": None}
 
 
+def shown_issue(issue, policy, changed=False):
+    """The issue as the page may show it: without the words of somebody who is not trusted."""
+    if core.may(issue.get("user"), policy, "queue") and not changed:
+        return issue
+    return dict(issue, title=f"({'changed' if changed else 'opened'} by somebody who is not trusted)", body="")
+
+
 def read_github(repo, url):
     """The part of the state that GitHub knows. It costs calls, so it is kept and read again when
     something changed (`core_state`)."""
     base = core.base_clone(repo, url)
-    policy, labels, path = core.policy_of(base, config_at(base)), labels_at(base), "repos/{owner}/{repo}"
+    policy, labels, path = core.policy_of(base), labels_at(base), "repos/{owner}/{repo}"
     issues = [i for i in core.gh_all(base, f"{path}/issues?state=open") if "pull_request" not in i]
+    known = [i for i in issues if core.may(i.get("user"), policy, "queue")]
+    hands = core.writers_of(lambda *a: core.gh(base, *a), known) if known else {}
+    changed = {i["number"]: core.changed_by(None, i, policy, hands.get(i["number"], []))[0] for i in known}
     names = {label: state for state, label in labels.items()}
     held = locks.workers(repo, url)
     asks, tasks, moved = [], [], []
@@ -106,17 +118,18 @@ def read_github(repo, url):
         state = next((names[label["name"]] for label in issue.get("labels", []) if label["name"] in names), None)
         if not state:
             continue
-        trusted = core.may(issue.get("user"), policy, "queue")
-        title = issue["title"] if trusted else "(opened by somebody who is not trusted)"
+        trusted = core.may(issue.get("user"), policy, "queue") and not changed.get(issue["number"])
+        issue = shown_issue(issue, policy, changed.get(issue["number"]))
+        title = issue["title"]
         by = ""
         tasks.append({"number": issue["number"], "title": cut(title, LINE_CHARS), "state": state, "url": issue.get("html_url") or "",
                       "by": held.get(f"issue-{issue['number']}", "")})
         if state == "ready-for-human":
             comments = core.comments_of(base, issue["number"]) if issue.get("comments", 1) else []
-            ask = waiting_ask(dict(issue, title=title, body=issue.get("body") if trusted else ""), comments, policy)
+            ask = waiting_ask(issue, comments, policy)
             by = report.by_whom(comments, policy)
             if ask:
-                asks.append(dict(ask, id=f"issue-{issue['number']}", asked=iso(ask["asked"]) or "", head="", media=ask.get("media")))
+                asks.append(dict(ask, id=f"issue-{issue['number']}", asked=iso(ask["asked"]) or "", head=sum_of(ask), media=ask.get("media")))
             else:
                 state = None  # answered: it waits for the planner, not for the person
         if trusted:
@@ -136,7 +149,7 @@ def read_github(repo, url):
     closed = core.gh(base, f"{path}/pulls?state=closed&sort=updated&direction=desc&per_page=100") or []
     merged = sorted([{"number": p["number"], "title": cut(p["title"], LINE_CHARS), "when": iso(p["merged_at"]), "url": p.get("html_url") or ""}
                      for p in closed if p.get("merged_at")], key=lambda p: p["when"], reverse=True)[:MERGED_SHOWN]
-    methods = [Path(m).stem for m in core.sh("git", "ls-tree", "--name-only", f"origin/{core.default_branch(base)}", ".skills/pulsar/methods/",
+    methods = [Path(m).stem for m in core.sh("git", "ls-tree", "--name-only", f"refs/remotes/origin/{core.default_branch(base)}", ".skills/pulsar/methods/",
                                              cwd=base).splitlines() if m.endswith(".md")]
     asks.sort(key=lambda a: a["asked"])
     asked = about.notes(repo)
@@ -248,7 +261,7 @@ def build(repo, full, github, talks, bare=False):
     equal states compare equal. `bare`: without the constellations, when their files do not fit together."""
     here = locks.this_computer()
     routines, media = [] if bare else core.all_routines(repo), show.index(repo)
-    return {"v": 1, "written": "", "repo": full, "runner": core.VERSION, "paused": core.pause_flag(repo).exists(),
+    return {"v": 1, "written": "", "repo": full, "runner": core.VERSION, "paused": pause.on(repo),
             "computers": [{"id": here["id"], "name": here["name"], "serves": True}], "troubles": trouble.shown(repo, routines),
             "available": available(repo), "asks": [dict(a, media=show.medium(media, a["media"])) for a in github["asks"]],
             "constellations": constellations_of(repo, routines, dict(github, tasks=[t for t in github["tasks"] if t.get("by", "") in ("", here["name"])])), "crew": crew(routines), "removed": [] if bare else core.constellations_removed(repo),

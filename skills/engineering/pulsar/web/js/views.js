@@ -4,7 +4,7 @@ import {chart} from './chart.js';
 import {there} from './vault.js';
 import {endless, icon, map, mark, moon, star, thinking, trace} from './sky.js';
 import {SOURCE, STATE_REPO, TOKENS} from './github.js';
-import {ago, ahead, arranged, cap, cut, date, DAYS, daysLeft, dayname, goodDate, headline, isOld, local, moment, morning, moved, named, place, pull, proper, ranks, schedule, second, short, SOON, timer} from './logic.js';
+import {ago, ahead, arranged, cap, cut, date, DAYS, daysLeft, dayname, goodDate, headline, isOld, local, moment, morning, moved, named, place, pull, proper, ranks, same, schedule, second, short, SOON, timer, word} from './logic.js';
 
 const WEEK = 7 * 864e5;
 const out = {target: '_blank', rel: 'noopener noreferrer'};
@@ -28,28 +28,31 @@ const field = (app, id, label, rows, more) => h('textarea', {id: 'answer', rows,
   oninput: e => { app.ui.text[id] = e.target.value; app.act.redo(); }, ...more});
 const written = (text, send) => { if (text?.trim()) send(text.trim()); else document.getElementById('answer')?.focus(); };
 
+// Whether a computer is paused, or will be: a request that is on its way counts, and the words say that it is not there yet.
+const stop = c => c.asked ? c.asked === 'pause' : c.paused, stops = view => view.computers.every(stop);
+
 // --- The sky on top.
 export function sky(app, view, act) {
   const top = [mark(), app.repos.length > 1
     ? h('span', {class: 'which'}, select(app.repos.map(r => [r, app.repos.filter(x => short(x) === short(r)).length > 1 ? r : short(r)]), app.repo, act.repo, {'aria-label': 'Project'}))
-    : h('b', null, short(app.repo)), press(view.paused ? 'Resume' : 'Pause', () => act.pause(!view.paused))];
+    : h('b', null, short(app.repo)), press(stops(view) ? 'Resume' : 'Pause', () => act.pause(!stops(view)))];
   const n = needs(view).length;
-  const title = view.paused ? 'Paused' : !n && wrong(app, view) ? 'Something went wrong' : headline(n);
+  const title = view.paused ? 'Paused' : stops(view) ? 'Pausing' : !n && wrong(app, view) ? 'Something went wrong' : headline(n);
   const old = isOld(view.written);
   return h('header', {class: 'sky'}, h('div', {class: 'in'},
     h('div', {class: 'top'}, top),
     h('h1', null, title.split(/(\d+)/).map((t, i) => i % 2 ? h('b', null, t) : t), title === headline(0) && moon()),
-    view.paused && dim('Nothing starts until you resume.'),
-    app.trouble && h('p', {class: 'old'}, `${app.trouble === 'missing' ? 'The token cannot see this project now' : TITLES[app.trouble] ?? TITLES.github}. You see what was known ${ago(view.written)}.`),
+    view.paused ? dim(stops(view) ? 'Nothing starts until you resume.' : 'The agents go on when your computer has your request.') : stops(view) && dim('Your computer pauses when it has your request.'),
+    app.trouble && h('p', {class: 'old'}, `${app.trouble === 'missing' ? 'The token cannot see this project now' : word(TITLES, app.trouble) ?? TITLES.github}. You see what was known ${ago(view.written)}.`),
     old && !app.trouble && h('p', {class: 'old'}, `Last seen ${ago(view.written)}. ${view.computer ? `The computer ${view.computer}` : 'Your computer'} may be off.`),
     app.route.tab === 'now' && view.constellations.length > 0 && trace(view.constellations, app.width, act.star)));
 }
 // Before there is a project to show: what pulsar is, and the pulsar.
 export const welcome = app => h('header', {class: 'hello', key: 'hello'}, h('div', {class: 'in'}, h('div', {class: 'sun'}, h('div', {class: 'beam', 'aria-hidden': 'true'}), star()), h('p', {class: 'name'}, 'Pulsar'),
-  h('h1', null, TITLES[stage(app)] ?? TITLES.github), ['sign', 'lock'].includes(app.phase) && dim('Coding agents that plan, build and review. Nothing reaches main without you.')));
+  h('h1', null, word(TITLES, stage(app)) ?? TITLES.github), ['sign', 'lock'].includes(app.phase) && dim('Coding agents that plan, build and review. Nothing reaches main without you.')));
 const stage = app => app.phase === 'trouble' ? app.trouble : app.phase;
 const PITCH = ['Your ', h('b', null, 'agents work 24/7'), ',', h('br'), h('b', null, h('u', null, 'You')), ' stay in ', h('b', null, 'control')];
-const TITLES = {sign: PITCH, lock: PITCH, code: 'Almost there', password: 'One last step', load: 'One moment', empty: 'No project yet', offline: 'No connection', missing: `No ${STATE_REPO} yet`, limit: 'GitHub asks us to wait',
+const TITLES = {sign: PITCH, lock: PITCH, code: 'Almost there', password: 'One last step', load: 'One moment', empty: 'No project yet', strangers: 'A new computer', offline: 'No connection', missing: `No ${STATE_REPO} yet`, limit: 'GitHub asks us to wait',
   version: 'This page is out of step', github: 'GitHub does not answer', framed: 'Open this page alone'};
 
 export const tabs = tab => h('nav', {'aria-label': 'Views'}, h('div', {class: 'in'},
@@ -63,6 +66,10 @@ export const notes = (app, act) => lost(app).map(p =>
     h('p', null, h('b', null, cut(p.label, 80)), h('br'), p.phase === 'silent' ? 'The computer did not answer. It may be off. Your request waits there for 24 hours.'
       : p.phase === 'unsent' ? NOT_SENT[p.text] ?? NOT_SENT.github : p.text || 'This did not work.'),
     acts(p.phase !== 'failed' && press('Send again', () => act.again(p)), press(p.phase === 'unsent' ? 'Drop it' : 'Close', () => act.drop(p)))));
+// A computer that this device did not hear of yet. Until the person says yes, nothing of it is shown and nothing is sent to it.
+export const newcomers = (app, act) => app.newcomers.map(m => h('div', {class: 'note', key: `new ${m.at}`, role: 'alert'},
+  h('p', null, h('b', null, m.name ? `A new computer, “${m.name}”, writes here.` : 'A new computer writes here.'), h('br'), 'Did you set this page up on it? If you did not, somebody else has your sign-in: say no, and delete ', h('a', {href: TOKENS, ...out}, 'your tokens'), '.'),
+  acts(press('Yes, it is mine', () => act.mine(m.at, true)), press('No', () => act.mine(m.at, false)))));
 // What stopped, and why. It stays until it works again: there is nothing to close.
 export const stopped = view => view.troubles.length > 0 && h('div', {class: 'note', key: 'stopped', role: 'alert'},
   h('p', null, h('b', null, view.troubles.length === 1 ? 'Something needs a look' : `There are ${view.troubles.length} things to look at`)),
@@ -137,8 +144,9 @@ function question(app, view, act) {
     h('button', {type: 'button', 'aria-label': `Question ${k + 1} of ${list.length}`, 'aria-current': k === ui.cur && 'true', onclick: () => { ui.cur = k; ui.write = ui.pick = null; act.redo(); }})));
   if (a.kind === 'talk') return h('article', {class: 'one', key: a.id}, head(a.title), dim(a.why),
     acts(press(a.talk.status === 'draft' ? 'Look at it' : 'Answer', () => act.go(`work/talk/${a.talk.id}`), 'go')), dots);
-  if (a.kind === 'merge' || a.id.startsWith('merge')) return merge(app, a, act, dots);
-  return card(app, a, a.id, (value, label) => act.answer(a, value, label), dots);
+  const more = [list.some(x => x !== a && x.id === a.id) && dim(`${a.computer || 'A computer'} asks it this way. Another one of your computers does not: read it on GitHub.`), dots];
+  if (a.kind === 'merge' || a.id.startsWith('merge')) return merge(app, a, act, more);
+  return card(app, a, a.id, (value, label) => act.answer(a, value, label), more);
 }
 
 // --- Constellations.
@@ -187,7 +195,7 @@ function making(app, view, act, able) {
   const taken = !old && (view.constellations.some(c => c.at === m.at && c.id === id) || of(id)), gone = !old && removed.includes(id), k = picked.findIndex((a, i) => a.can === 'code' && picked[i + 1]?.can === 'review');
   return [h('article', {class: 'map make', key: 'make'},
     h('header', null, back('stars/edit', 'Edit constellations'), h('div', null, head(id ? proper(id) : 'A new constellation'), h('small', null, 'Tap the agents in the order in which they work.'))),
-    picked.length > 0 && map({id: id || 'new', agents: picked, loop: k < 0 ? [] : [picked[k].id, picked[k + 1].id], on: true, by_hand: false, running: null}, 0, app.width, a => CAN[a.can] ?? '', null, tap),
+    picked.length > 0 && map({id: id || 'new', agents: picked, loop: k < 0 ? [] : [picked[k].id, picked[k + 1].id], on: true, by_hand: false, running: null}, 0, app.width, a => word(CAN, a.can) ?? '', null, tap),
     h('div', {class: 'low'},
       h('div', {class: 'pick'}, crew.map(a => { const n = m.agents.indexOf(a.id) + 1; return h('button', {type: 'button', key: a.id, 'aria-pressed': String(n > 0), onclick: () => tap(a.id)}, h('span', null, h('strong', null, cap(a.id)), h('i', null, n ? `Number ${n}` : CAN[a.can])), a.does && h('em', null, a.does)); })),
       picked.some(a => a.can === 'code') && !picked.some(a => a.can === 'review') && dim('Nobody reviews here. Its changes wait until a constellation with a reviewer runs.'),
@@ -204,8 +212,8 @@ function making(app, view, act, able) {
 
 // With several computers, each has its own agents and its own switches.
 const computer = (view, act, m) => h('header', {class: 'pc', key: `pc ${m.at}`}, h('div', null, h('h2', null, m.name),
-  h('small', null, isOld(m.written) ? `Last seen ${ago(m.written)}. It may be off.` : m.paused ? 'Paused. Nothing starts here.' : 'Its own agents')),
-press(m.paused ? 'Resume' : 'Pause', () => act.pause(!m.paused, m), null, {'aria-label': `${m.paused ? 'Resume' : 'Pause'} ${m.name}`}));
+  h('small', null, isOld(m.written) ? `Last seen ${ago(m.written)}. It may be off.` : stop(m) !== m.paused ? (stop(m) ? 'Pauses when it has your request.' : 'Resumes when it has your request.') : m.paused ? 'Paused. Nothing starts here.' : 'Its own agents')),
+press(stop(m) ? 'Resume' : 'Pause', () => act.pause(!stop(m), m), null, {'aria-label': `${stop(m) ? 'Resume' : 'Pause'} ${m.name}`}));
 
 function constellation(app, view, act, c, ci) {
   const {agents, paused} = view.computers.find(m => m.at === c.at);
@@ -272,7 +280,7 @@ const SHOWS = {image: 'picture', compare: 'picture', video: 'video', chart: 'cha
 function result(app, act, i) {
   const {ui} = app, id = `about ${i.id}`, open = ui.about?.id === i.id && ui.about;
   return h('details', {class: 'res', key: i.id},
-    h('summary', null, h('b', null, i.title), h('small', {class: i.state === 'waits' && 'live'}, [ENDS[i.state] ?? cap(i.state), SHOWS[i.media?.kind] && `with a ${SHOWS[i.media.kind]}`, i.say.at(-1)?.who === 'agent' && 'your question has an answer'].filter(Boolean).join(', '))),
+    h('summary', null, h('b', null, i.title), h('small', {class: i.state === 'waits' && 'live'}, [word(ENDS, i.state) ?? cap(i.state), word(SHOWS, i.media?.kind) && `with a ${SHOWS[i.media.kind]}`, i.say.at(-1)?.who === 'agent' && 'your question has an answer'].filter(Boolean).join(', '))),
     h('article', null, h('p', null, i.text, i.number > 0 && [' ', number(i)]),
     media(i.media),
     i.say.length > 0 && h('div', {class: 'say'}, i.say.map(s => h('p', {class: s.who === 'person' ? 'me' : 'it'}, s.text)), i.say.at(-1).who === 'person' && h('small', null, 'The agent answers at its next session.')),
@@ -298,7 +306,7 @@ export function work(app, view, act) {
   return [
     h('div', {class: 'hd', key: 'hd'}, order && back(act.stay, 'Milestones'), head(order ? 'Change the order' : 'Milestones'), !order && many && press('Change order', () => act.move(numbers)), !order && press('New', () => act.go('work/new'), 'hot')),
     view.talks.filter(t => t.status !== 'done').map(t => h('button', {type: 'button', class: 'mrow', key: t.id, onclick: () => act.go(`work/talk/${t.id}`)}, h('b', null, cut(t.wish || 'Interview', 90)),
-      live({asking: 'The planner has a question', draft: 'The draft waits for your yes', failed: 'The interview stopped', saving: 'The planner writes it'}[t.status] ?? 'The planner thinks'))),
+      live(word({asking: 'The planner has a question', draft: 'The draft waits for your yes', failed: 'The interview stopped', saving: 'The planner writes it'}, t.status) ?? 'The planner thinks'))),
     many && h('p', {class: 'dim', key: 'how'}, 'The agents work on number 1 first. Two with the same number are equally important.'),
     groups.map((group, n, all) => group.map(x => h('div', {class: 'mrow rank', key: `m${x.number}`},
       h('b', {class: 'nr', 'aria-label': `Rank ${n + 1}`}, n + 1),
@@ -309,7 +317,7 @@ export function work(app, view, act) {
     order && h('div', {class: 'save', key: 'save'}, sure ? [h('b', null, 'Use this order from now on?'), acts(press('Yes, use it', () => act.rank(numbers), 'hot'), press('Not yet', () => act.sure(false)))]
       : acts(press('Save the order', () => act.sure(true), 'go', {disabled: same}), press('Cancel', act.stay))),
     !view.milestones.length && h('p', {class: 'dim', key: 'no'}, 'No milestones yet. Make one with the planner.'),
-    lists(view)];
+    lists(app, view)];
 }
 
 function milestone(view, act, m) {
@@ -326,11 +334,21 @@ const WORDS = {'ready-for-agent': 'Waits for an agent', 'in-progress': 'An agent
 const line = (title, small, side, cls) => h('div', {class: 'row'}, h('div', null, h('b', null, title), small && h('small', null, small)), h('span', {class: cls}, side));
 const fold = (name, items, none) => h('details', {key: name}, h('summary', null, name), items.length ? items : dim(none));
 
-function lists(view) {
+// What the computers did with the last requests. Who has the page's token can send one too, and GitHub names the owner then: so the others are marked.
+const DID = {pause: 'Pause', resume: 'Resume', answer: 'An answer', set: 'A setting', 'run-once': 'One run', restless: 'A restless run', stop: 'Stop after this session',
+  'constellation-add': 'A new constellation', 'constellation-agents': 'The agents of a constellation', 'constellation-remove': 'A constellation removed', 'constellation-back': 'A constellation back',
+  rank: 'The order of the milestones', 'milestone-close': 'A milestone closed', 'milestone-due': 'The due date of a milestone', 'talk-start': 'A new interview', 'talk-answer': 'An answer in an interview',
+  'talk-create': 'A milestone from an interview', 'talk-cancel': 'An interview stopped', 'ask-about': 'A question about a result'};
+const mine = (app, r) => app.sent.some(x => x.id === r.id && same(r, x.sum));
+const last = (app, view) => view.results.filter(r => r.when).sort((a, b) => a.when < b.when ? 1 : -1).slice(0, 30).map(r => line(Object.hasOwn(DID, r.what) ? DID[r.what] : 'A request that was not read',
+  [moment(r.when) + on(view, r), !r.ok && 'Refused', r.text].filter(Boolean).join('. '), mine(app, r) ? 'This device' : `Not this device${r.by && r.by !== app.client.me ? `: ${r.by}` : ''}`, mine(app, r) ? 'tag' : 'tag w'));
+
+function lists(app, view) {
   const cost = r => r.cost ? `$${r.cost.toFixed(2)}` : '';
   return h('div', {class: 'rest', key: 'rest'},
-    fold('Tasks in progress', view.tasks.map(t => line(t.title, (WORDS[t.state] ?? cap(t.state).replaceAll('-', ' ')) + (t.by && t.by !== view.computers[0].name || view.computers.length > 1 && t.by ? `: ${t.by}` : ''), number(t), 'tag')), 'No task is in progress.'),
+    fold('Tasks in progress', view.tasks.map(t => line(t.title, (word(WORDS, t.state) ?? cap(t.state).replaceAll('-', ' ')) + (t.by && t.by !== view.computers[0].name || view.computers.length > 1 && t.by ? `: ${t.by}` : ''), number(t), 'tag')), 'No task is in progress.'),
     fold('Merged', view.merged.map(t => line(t.title, moment(t.when), number(t), 'tag')), 'Nothing merged yet.'),
+    fold('Last requests', [...last(app, view), view.results.some(r => r.when && !mine(app, r)) && dim('Your other devices are “not this device” too. You sent none of these? Delete the token on GitHub.')].filter(Boolean), 'No request yet.'),
     fold('Runs', [...view.runs.map(r => [
       line(proper(r.constellation) + on(view, r), [moment(r.started), r.line].filter(Boolean).join('. '), r.outcome === 'running' ? 'At work' : r.outcome === 'ok' ? cost(r) || 'OK' : cap(r.outcome), r.outcome === 'ok' ? 'tag' : 'tag w'),
       r.sessions.length > 0 && h('details', null, h('summary', null, 'What each agent did'), r.sessions.map(s => line(cap(s.agent), s.line, cost(s), 'tag')))]),
@@ -354,7 +372,9 @@ function talk(app, act, t) {
     if (t.status === 'draft' && t.draft) {
       const d = t.draft;
       return one(head(edit ? 'Save this change?' : 'Create this milestone?'),
-        h('div', {class: 'draft'}, h('b', null, d.short), h('p', null, d.plain), d.done_when.length > 0 && [h('p', null, 'Done when:'), h('ul', null, d.done_when.map(x => h('li', null, x)))],
+        h('div', {class: 'draft'}, h('b', null, d.short), h('p', null, d.plain), d.title && h('p', null, 'Title: ', d.title), d.outcome && h('p', null, d.outcome), d.done_when.length > 0 && [h('p', null, 'Done when:'), h('ul', null, d.done_when.map(x => h('li', null, x)))],
+          d.parts.map(p => h('details', {key: p.name}, h('summary', null, `${p.name}: ${p.lines.length}`), h('ul', null, p.lines.map(x => h('li', null, x))))),
+          !d.told && h('p', null, 'Pulsar on your computer is older than this page, so its scope and decisions are not shown.'),
           h('small', null, [date(d.due) ? `Due ${date(d.due)}` : 'No date', d.tasks && `${d.tasks} task${d.tasks === 1 ? '' : 's'}`].filter(Boolean).join(', '))),
         acts(press(edit ? 'Save' : 'Create', () => act.create(t), 'go'), press('Change it', () => { ui.write = id; act.redo('#answer'); })));
     }
@@ -378,10 +398,10 @@ const reasons = () => h('details', {key: 'safe'}, h('summary', null, 'Safety and
   'It sets no cookies, shows no ads and tracks nobody. So no banner asks you.',
   'This browser keeps three things: your encrypted sign-in, the count of wrong passwords, and your encrypted answers and drafts. “Forget this device” deletes all of them.',
   'GitHub delivers this page, so GitHub sees your internet address, as on each of its sites.',
-  'Your sign-in opens one small repository, not your code. It ends after 90 days.',
+  'Your sign-in opens one small repository, not the one with your code. It ends after 90 days.',
   'The encryption is AES-256. Only your password opens it, and nobody else has that password.',
   'Ten wrong tries delete the sign-in from this device.',
-  'You lost the phone? Delete the token on GitHub. The sign-in is then dead everywhere.',
+  'You lost the phone? Delete the token on GitHub. The sign-in is then dead everywhere. Until then, a thief can give the agents work, and read parts of your project in an interview.',
   'What you must trust: pulsar\'s author can change this page. You can host your own copy instead.',
 ].map(x => h('li', null, x))));
 
@@ -407,9 +427,9 @@ const keep = (app, act) => there() && h('p', null, 'It takes the place of the si
 
 // `navigator.standalone` is false only in a browser on an iPhone or iPad. There, the app on the home screen has a storage of its own.
 export const code = (app, act) => h('div', {class: 'sign', key: 'code'},
-  h('div', {class: 'card'}, bad(app), h('section', null, head('Type the 8 characters'), h('p', null, 'They are under the code on your computer.'), keep(app, act),
-    form(e => act.code(e.code.value), h('input', {name: 'code', maxlength: 20, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'The 8 characters', placeholder: 'XXXX-XXXX'}), h('button', {class: 'go', disabled: app.busy}, 'Go on'))),
-  navigator.standalone === false && h('section', null, h('h2', null, 'Want it as an app?'), h('p', null, 'Tap Share, then “Add to Home Screen”. Copy the sign-in here, open the app, and paste it there. It asks for the 8 characters.'),
+  h('div', {class: 'card'}, bad(app), h('section', null, head('Type the 12 characters'), h('p', null, 'They are under the code on your computer.'), keep(app, act),
+    form(e => act.code(e.code.value), h('input', {name: 'code', maxlength: 20, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'The 12 characters', placeholder: 'XXXX-XXXX-XXXX'}), h('button', {class: 'go', disabled: app.busy}, 'Go on'))),
+  navigator.standalone === false && h('section', null, h('h2', null, 'Want it as an app?'), h('p', null, 'Tap Share, then “Add to Home Screen”. Copy the sign-in here, open the app, and paste it there. It asks for the 12 characters.'),
     press(app.copied ? 'Copied. Now open the app' : 'Copy the sign-in', act.copy))), below());
 
 export const password = (app, act) => h('div', {class: 'sign', key: 'password'},
@@ -430,6 +450,7 @@ export function ending(app) {
 
 const HELP = {
   empty: 'Start pulsar on your computer. Your project then shows here.',
+  strangers: 'None of the computers that you know writes here now. Say whether the new one is yours.',
   offline: 'The page tries again when you are online.',
   missing: `Set up pulsar on your computer first. If you did, your sign-in is for another repository: run “pulsar page” again, for ${STATE_REPO}.`,
   version: 'Update this page, or update pulsar on your computer.',

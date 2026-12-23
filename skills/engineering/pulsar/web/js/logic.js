@@ -3,6 +3,7 @@ export const VERSION = 1;
 export const GONE = 30 * 864e5;
 export const HOLD = 5e3, SILENT = 3 * 60e3, OLD = 20 * 60e3, ENDED = 24 * 36e5;
 export const IDLE = 15 * 60e3, SOON = 10, MERGE = 10 * 60e3;
+export const SKEW = 10 * 60e3;  // how far the clocks of a phone and a computer may be apart
 
 // --- Reading state.json. It is data from outside: each field gets its type, and nothing else passes.
 // Control and direction characters go too: they can make a text read as another one.
@@ -32,14 +33,21 @@ function media(m) {
   return null;
 }
 
-const ask = a => {
+const asking = (a, at) => {
   const options = rows(a.options, o => ({text: str(o.text), effect: str(o.effect)})).filter(o => o.text || o.effect), kind = ['yes-no', 'choice', 'text', 'merge'].includes(a.kind) ? a.kind : 'text';
   return {id: str(a.id), kind: kind === 'choice' && !options.length ? 'text' : kind, title: str(a.title), why: str(a.why), context: strs(a.context), media: media(a.media), options,
-    best: Number.isInteger(a.best) ? a.best : null, url: str(a.url), asked: str(a.asked), head: str(a.head)};
+    best: Number.isInteger(a.best) ? a.best : null, url: at(a.url), asked: str(a.asked), head: str(a.head)};
 };
 
-export function read(raw) {
+// An address in the data may only lead to an issue, a pull request or a milestone of this project.
+export const address = (url, repo) => { const m = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(issues|pull|milestone)\/\d+(#[\w-]*)?$/.exec(str(url)); return m && m[1].toLowerCase() === repo.toLowerCase() ? m[0] : ''; };
+// The word for a key from the data, and nothing for a key that is not in the table.
+export const word = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
+
+// `repo`: the project that the file stands under.
+export function read(raw, repo) {
   raw = obj(raw);
+  const at = url => address(url, repo ?? str(raw.repo)), ask = a => asking(a, at);
   if (raw.v !== VERSION) throw Object.assign(new Error('version'), {kind: 'version'});
   const ready = obj(raw.available);
   return {
@@ -55,33 +63,39 @@ export function read(raw) {
         next: str(c.next), loop: strs(c.loop),
         agents: rows(c.agents, a => ({id: str(a.id), harness: str(a.harness), model: str(a.model), effort: str(a.effort), method: str(a.method),
           methods: strs(a.methods), max_minutes: num(a.max_minutes), max_tasks: num(a.max_tasks)})),
-        running: some(r) ? {agent: str(r.agent), since: str(r.since), does: str(r.does), url: str(r.url), restless_until: str(r.restless_until), stopping: r.stopping === true} : null};
+        running: some(r) ? {agent: str(r.agent), since: str(r.since), does: str(r.does), url: at(r.url), restless_until: str(r.restless_until), stopping: r.stopping === true} : null};
     }).filter(c => c.id),
     crew: rows(raw.crew, a => ({id: str(a.id), can: str(a.can), does: str(a.does)})).filter(a => a.id), removed: strs(raw.removed),
     milestones: rows(raw.milestones, m => ({number: num(m.number), short: str(m.short) || str(m.title), title: str(m.title), plain: str(m.plain),
-      done_when: strs(m.done_when), done: num(m.done), total: num(m.total), due: str(m.due, 10), rank: num(m.rank), url: str(m.url)})),
-    tasks: rows(raw.tasks, t => ({number: num(t.number), title: str(t.title), state: str(t.state), url: str(t.url), by: str(t.by, 90)})),
-    merged: rows(raw.merged, t => ({number: num(t.number), title: str(t.title), when: str(t.when), url: str(t.url)})),
+      done_when: strs(m.done_when), done: num(m.done), total: num(m.total), due: str(m.due, 10), rank: num(m.rank), url: at(m.url)})),
+    tasks: rows(raw.tasks, t => ({number: num(t.number), title: str(t.title), state: str(t.state), url: at(t.url), by: str(t.by, 90)})),
+    merged: rows(raw.merged, t => ({number: num(t.number), title: str(t.title), when: str(t.when), url: at(t.url)})),
     runs: rows(raw.runs, r => ({constellation: str(r.constellation), started: str(r.started), ended: str(r.ended), outcome: str(r.outcome), line: str(r.line),
       cost: num(r.cost_usd), sessions: rows(r.sessions, s => ({agent: str(s.agent), line: str(s.line), cost: num(s.cost_usd)}))})),
     talks: rows(raw.talks, t => {
       const d = t.draft;
       return {id: str(t.id), about: str(t.about), wish: str(t.wish), status: str(t.status), count: num(t.count), ask: some(t.ask) ? ask(t.ask) : null, why: str(t.why),
-        draft: some(d) ? {short: str(d.short), plain: str(d.plain), done_when: strs(d.done_when), due: str(d.due, 10), tasks: num(d.tasks)} : null};
+        draft: some(d) ? {short: str(d.short), plain: str(d.plain), done_when: strs(d.done_when), due: str(d.due, 10), tasks: num(d.tasks), title: str(d.title), outcome: str(d.outcome), told: 'parts' in d,
+          parts: rows(d.parts, p => ({name: str(p.name, 60), lines: strs(p.lines)})).filter(p => p.lines.length)} : null};
     }).filter(t => t.id),
     report: rows(raw.report, p => ({constellation: str(p.constellation), line: str(p.line),
-      items: rows(p.items, i => ({id: str(i.id), title: str(i.title), text: str(i.text), state: str(i.state), number: num(i.number), url: str(i.url), media: media(i.media),
+      items: rows(p.items, i => ({id: str(i.id), title: str(i.title), text: str(i.text), state: str(i.state), number: num(i.number), url: at(i.url), media: media(i.media),
         say: rows(i.say, s => ({who: s.who === 'person' ? 'person' : 'agent', text: str(s.text), when: str(s.when)}))})).filter(i => i.id)})),
-    results: rows(raw.results, r => ({id: str(r.id), ok: r.ok === true, text: str(r.text)})),
+    results: rows(raw.results, r => ({id: str(r.id), ok: r.ok === true, text: str(r.text), when: str(r.when), what: str(r.do), by: str(r.by, 60), sum: str(r.sum, 64)})),
   };
 }
 
 // One view of the project from each of the person's computers. What GitHub knows comes from the newest one; what a computer does is its own, with its place `at`.
 export function join(parts, now = Date.now()) {
-  const newest = parts.toSorted((a, b) => (Date.parse(b.state.written) || 0) - (Date.parse(a.state.written) || 0));
+  // A time that is still to come is not true, so that state is the last one to believe.
+  const time = p => { const t = Date.parse(p.state.written) || 0; return t > now + SKEW ? 0 : t; };
+  const newest = parts.toSorted((a, b) => time(b) - time(a));
   const all = newest.filter((p, i) => !i || now - Date.parse(p.state.written) < GONE).sort((a, b) => a.at < b.at ? -1 : 1), top = newest[0].state;
-  const many = f => all.flatMap(p => p.state[f].map(x => ({...x, at: p.at, key: `${p.at} ${x.id}`, computer: p.state.computer}))), seen = new Set();
-  return {...top, at: newest[0].at, computers: all.map(p => ({at: p.at, name: p.state.computer || 'A computer', written: p.state.written, paused: p.state.paused, agents: p.state.agents, crew: p.state.crew, removed: p.state.removed})),
+  const many = f => all.flatMap(p => p.state[f].map(x => ({...x, at: p.at, key: `${p.at} ${x.id}`, computer: p.state.computer}))), seen = new Set(), put = new Set();
+  // A question counts from each computer that is on: none of them can take one away that another one asks.
+  const asks = newest.filter((p, i) => !i || !isOld(p.state.written, now)).flatMap(p => p.state.asks.map(a => ({...a, at: p.at, computer: p.state.computer})))
+    .filter(a => { const id = JSON.stringify([a.id, a.head, a.title, a.why, a.context, a.options.map(o => o.text)]); return !put.has(id) && put.add(id); });
+  return {...top, asks, at: newest[0].at, computers: all.map(p => ({at: p.at, name: p.state.computer || 'A computer', written: p.state.written, runner: p.state.runner, paused: p.state.paused, agents: p.state.agents, crew: p.state.crew, removed: p.state.removed})),
     paused: all.every(p => p.state.paused), constellations: many('constellations'), troubles: many('troubles'), talks: many('talks'), results: many('results'),
     runs: many('runs').sort((a, b) => a.started < b.started ? 1 : -1),
     report: many('report').map(r => ({...r, items: r.items.filter(i => !seen.has(i.id) && seen.add(i.id)).map(i => ({...i, at: r.at}))}))};
@@ -93,6 +107,21 @@ export function request(what, keys = {}, now = Date.now()) {
   if (what === 'answer' && /^merge/.test(keys.ask) && keys.value !== 'no') throw new Error('a merge happens on GitHub');
   return {v: VERSION, id: crypto.randomUUID(), made: new Date(now).toISOString(), do: what, ...keys};
 }
+
+// Git's own hash of the file that holds the request. The computer says it with the result. So the page sees when somebody put another request in its place.
+export async function sum(body) {
+  const bytes = new TextEncoder().encode(JSON.stringify(body)), head = new TextEncoder().encode(`blob ${bytes.length}\0`), all = new Uint8Array(head.length + bytes.length);
+  all.set(head); all.set(bytes, head.length);
+  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1', all)), b => b.toString(16).padStart(2, '0')).join('');
+}
+// Whether a result is of what this device sent. A runner from before 0.3.17 says no hash.
+export const same = (result, sent) => !result.sum || !sent || result.sum === sent;
+const REPLACED = 'Your request was not done: somebody put another one in its place. If it was not you, delete your tokens, then look at “Last requests” under Work.';
+
+// Whether a runner of this version, or a newer one, wrote the state.
+export const since = (runner, least) => { const [a, b] = [runner, least].map(v => v.split('.').map(Number)); return a.length === 3 && !a.some(isNaN) && (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) >= 0; };
+// The answer to a question names what the person saw. A runner from before 0.3.17 refuses a key that it does not know.
+export const reply = (a, value, runner) => ({ask: a.id, value, ...(since(runner, '0.3.17') ? {head: a.head} : {})});
 
 // Two requests about the same thing have one slot: the later one takes the place of one that still waits.
 export const slot = b => [b.do === 'resume' ? 'pause' : b.do, b.do === 'ask-about' ? b.id : '', b.constellation, b.agent, b.key, b.ask, b.number, b.talk].join(' ');
@@ -110,6 +139,7 @@ export function settle(state, waiting, now = Date.now()) {
   const left = waiting.filter(p => {
     const r = state && state.results.find(x => x.id === p.body.id);
     if (r && p.phase !== 'failed') {
+      if (!same(r, p.sum)) { p.phase = 'failed'; p.text = REPLACED; return true; }
       if (r.ok) { over.push({...p, text: r.text}); return false; }
       p.phase = 'failed'; p.text = r.text; return true;
     }
@@ -126,11 +156,8 @@ export function ahead(state, waiting) {
   const s = structuredClone(state);
   for (const p of waiting) {
     const b = p.body, c = s.constellations.find(x => x.id === b.constellation && x.at === p.at), here = s.computers.find(x => x.at === p.at), t = s.talks.find(x => x.id === b.talk);
-    if (p.phase === 'failed' || p.phase === 'unsent' && b.do === 'pause') continue;
-    if (b.do === 'pause' || b.do === 'resume') {
-      if (here) here.paused = b.do === 'pause';
-      s.paused = s.computers.every(x => x.paused);
-    }
+    if (p.phase === 'failed') continue;
+    if ((b.do === 'pause' || b.do === 'resume') && here && !['unsent', 'silent'].includes(p.phase)) here.asked = b.do;  // `paused` stays what the computer says
     if (b.do === 'answer') s.asks = s.asks.filter(a => a.id !== b.ask);
     if (b.do === 'rank') s.milestones = b.order.flatMap((group, i) => group.map(n => s.milestones.find(m => m.number === n)).filter(Boolean).map(m => ({...m, rank: i + 1})))
       .concat(s.milestones.filter(m => !b.order.flat().includes(m.number)));
@@ -220,7 +247,7 @@ export function ago(iso, now = Date.now()) {
   if (isNaN(min)) return 'a long time ago';
   return min < 1 ? 'just now' : min < 60 ? say(min, 'minute') : min < 2880 ? say(Math.floor(min / 60), 'hour') : say(Math.floor(min / 1440), 'day');
 }
-export const isOld = (iso, now = Date.now()) => !(now - Date.parse(iso) <= OLD);
+export const isOld = (iso, now = Date.now()) => !(now - Date.parse(iso) <= OLD) || Date.parse(iso) > now + SKEW;
 
 // Where the schedule's clock is, when it is not the clock of the person who reads.
 export function place(zone, here = Intl.DateTimeFormat().resolvedOptions().timeZone) {

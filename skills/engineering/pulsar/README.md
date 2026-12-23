@@ -45,7 +45,8 @@ When it stops, `pulsar setup` goes on where it was. No agent starts before every
 **What it changes**
 
 - **The repo:** pulsar's files in `.skills/pulsar/`, hooks in `.claude/settings.json`, and a short block in
-  `CLAUDE.md`. The workflow `.github/workflows/pulsar-owner.yml` passes your own pull requests.
+  `CLAUDE.md`. The workflow `.github/workflows/pulsar-owner.yml` passes your own pull requests, and those of
+  the people in `[trust]`.
 - **GitHub:** the branch `agents/pulsar/main`, and labels for the work states. The milestone `Issueless`
   takes every issue that has none. Branch protection, where your plan has it: your branch then takes
   changes only through a pull request.
@@ -119,9 +120,10 @@ In a terminal, in the repo's folder. `pulsar --help` lists the rest.
 | `pulsar set <name>.<key> <value>` | Changes a setting on this computer only, such as `builder.model opus` or `nightly-dev.enabled off` |
 | `pulsar constellation add <name> <agent>…` | Makes a constellation on this computer only. `agents`, `remove` and `back` too. The page does the same |
 | `pulsar run <id>`, `pulsar logs <id>` | Starts a constellation now; shows its last sessions |
-| `pulsar pause`, `pulsar resume` | Stops and restarts every timer of the repo |
-| `pulsar review <pr>` | Reviews one pull request now, also during a pause |
+| `pulsar pause`, `pulsar resume` | Stops and restarts every agent of the repo |
+| `pulsar review <pr>` | Reviews one pull request now, also in your own pause. It then merges nothing |
 | `pulsar approve <pr>` | Your own approval, with no review |
+| `pulsar accept` | Shows settings that somebody else changed in the repo, and lets this computer use them |
 | `pulsar page` | Connects this computer with the [control page](docs/control-page.md) |
 | `pulsar doctor` | Checks the install, and says how to repair it |
 
@@ -147,10 +149,10 @@ Change them like code, through a pull request. Agents cannot. The two exceptions
 `config.toml` explains each setting. Look at these first:
 
 - `[checks] test`: the command that must pass before a merge.
-- `[sandbox] allowed_domains`: the only hosts that a session can reach.
+- `[sandbox] allowed_domains`: the only hosts that a session can reach. It has no other way to the web.
 - `[protect] paths`: files that only you change.
-- `[trust] people`: other people whose issues and answers count.
-- `[budget] daily_usd`, `run_usd`: past either, no new session starts.
+- `[trust] people`: other people whose issues and answers count. `[trust] control`: those who also drive pulsar from their own page.
+- `[budget] daily_usd`, `run_usd`: past either, no new session starts, also no interview and no single agent. The short sessions of `pulsar verify` do not count.
 
 **Cost.** By default, every agent runs on Opus 5.5 at high effort. That is not cheap. Set `[budget]`
 before the first night, or a smaller model.
@@ -161,13 +163,15 @@ before the first night, or a smaller model.
   runner pushes and merges for it, after its checks, and never into your branch.
 - **A sandbox** hides your keys, and keeps writes in the working copy.
 - **A guard** refuses what a role may not do, and an edit of a protected file.
-- **Strangers wait.** Only the text of you, the agents and `[trust] people` counts as work or as an answer.
+- **Strangers wait.** Only the text of you, the agents and the people in `[trust]` counts as work or as an answer. The
+  limits of that are in the page below.
 
 [docs/safety.md](docs/safety.md) says what each one stops, and what it does not.
 
 ## How to stop it
 
-- **Now:** `pulsar pause`, `/pulsar:pause`, or "Pause" on the page. A session that runs finishes.
+- **Now:** `pulsar pause`, `/pulsar:pause`, or "Pause" on the page. A session that runs finishes, and what it wants to push waits.
+  When pulsar paused itself, it says why. `pulsar resume` in a terminal ends that.
 - **One team:** `pulsar set <constellation>.enabled off`. `pulsar stop <constellation>` ends its run after
   the present session.
 - **For good:** "Remove" on the page, or `pulsar constellation remove <name>`. It holds for this computer.
@@ -190,6 +194,21 @@ Update the plugin (`claude plugin update pulsar@lucazzola`), then run `/pulsar:i
 what changed, and replaces only what you accept. Then run `pulsar install` on each other computer: one
 with an older runner stops at its next start, and says so.
 
+## How to uninstall
+
+Do this on each computer. Nothing goes by itself: the timers and the app's key stay until you remove them.
+
+1. `pulsar page --off`, then delete the page's token on [GitHub](https://github.com/settings/personal-access-tokens).
+2. The timers: `cd ~/.config/systemd/user && systemctl --user disable --now pulsar-*.timer`, then delete the files `pulsar-*` there.
+3. The agents' GitHub App: on GitHub, "Settings", "Developer settings", "GitHub Apps". Delete it there. Its key then opens nothing.
+4. `~/.config/pulsar` holds the key and this computer's settings. `~/.local/share/pulsar` holds the runner, the run records,
+   the accepted settings, its own clones and the old texts of your milestones. Delete both, and `~/.local/bin/pulsar`.
+5. The plugin: `claude plugin uninstall pulsar@lucazzola`.
+6. In the repository: `.skills/pulsar/`, `.github/workflows/pulsar-owner.yml`, and pulsar's lines in `CLAUDE.md` and
+   `.claude/settings.json`. Take the status `pulsar/review` out of the branch protection, else no pull request merges.
+
+For one repository of several, delete only the files and timers with its name, and take it out of the app.
+
 ## Requirements
 
 - Claude Code, on a personal plan, and Linux with systemd. [docs/connectors.md](docs/connectors.md)
@@ -198,7 +217,7 @@ with an older runner stops at its next start, and says so.
 
 ## Status
 
-Version 0.3.16. One repo has run pulsar with real timers and a real planner, builder and reviewer. Much
+Version 0.3.17. One repo has run pulsar with real timers and a real planner, builder and reviewer. Much
 of what came since 0.2 has passed its tests only, against a stand-in for GitHub. Expect faults.
 [CHANGELOG.md](CHANGELOG.md) lists the changes, [docs/design.md](docs/design.md) holds the reasons, and
 [CLAUDE.md](CLAUDE.md) says how to develop pulsar.

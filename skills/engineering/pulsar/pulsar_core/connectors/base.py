@@ -8,10 +8,12 @@ from pathlib import Path
 # coding agent holds by software, on every session, with no way for the model to leave them.
 GUARANTEES = {
     "sandbox": "commands run in a sandbox that hides and write-protects the paths it is given",
-    "network": "commands reach only the listed hosts",
+    "network": "commands reach only the listed hosts, and no tool of a session goes around the list",
     "guards": "pulsar's guards see each tool call before it runs, and can refuse it",
     "subscription": "sessions run on the person's subscription, never on API billing",
 }
+
+
 
 
 class ConnectorError(Exception):
@@ -62,7 +64,7 @@ class Guard:
     reads it with the connector's `read_call`, and refuses with `refuse`. A guard that cannot
     decide refuses, and a guard that does not run must stop the call."""
     command: list
-    kinds: tuple     # of "read", "edit", "write", "search", "command", "subagent"
+    kinds: tuple     # of "read", "edit", "write", "search", "command", "subagent", or "other": it then sees every call
 
 
 @dataclass
@@ -109,7 +111,9 @@ class Agent:
     account_word = "account"
     sandbox_tools = ()         # programs that its sandbox needs
     branch_prefixes = ()       # work branches that it names by itself
-    started_files = ()         # files of a repository that name programs which it starts outside its sandbox
+    started_files = ()         # files of a repository from which the person's own sessions start programs: no agent changes them
+    instruction_files = ()     # patterns of a repository's files with instructions, and of its skills: a prompt names them,
+    skill_files = ()           # because a session of pulsar takes nothing from the repository by itself
 
     # what is here
     def state(self, account, env=None, sandbox=True):
@@ -151,6 +155,14 @@ class Agent:
 
     def login_files(self):
         """The files on this computer that hold a login of it. No session reads them."""
+        return []
+
+    def own_files(self, work):
+        """The folders where it keeps what a session in `work` reads again, such as a long result."""
+        return []
+
+    def shared_temp(self):
+        """The temp folders where other sessions, the person's too, keep what they work on: hidden from a session."""
         return []
 
     def private_folders(self):
@@ -197,7 +209,9 @@ class Agent:
     # pulsar's guards
     def read_call(self, text):
         """The tool call that a guard gets on stdin, as {"kind", "cwd", "command", "paths", "content",
-        "pattern", "model", "effort", "fork"}. `kind` is one of Guard.kinds, or "other"."""
+        "pattern", "model", "effort", "fork", "unknown"}. `unknown`: the keys of a subagent's call that the
+        connector does not know, such as another place to run. `kind` is one of Guard.kinds. "plain" is a tool that
+        reaches nothing, such as a list of tasks. "other" is a tool that the connector does not know."""
         raise NotImplementedError
 
     def refuse(self, reason):
@@ -210,6 +224,11 @@ class Agent:
         return ""
 
     # smaller things, with an answer for a coding agent that does not have them
+
+    def guard_note(self, read):
+        """What the person should know of a guard that works and has a newer form, or ""."""
+        return ""
+
     def sandbox_problem(self):
         """Why its sandbox cannot work on this computer, or ""."""
         return ""
@@ -232,6 +251,7 @@ class Timer:
     runner's ids; the connector keeps its own files under names that start with `pulsar-`."""
     id = ""
     name = ""
+    start_folders = ()         # folders under the home folder whose files it starts: no session writes there
 
     def state(self):
         raise NotImplementedError
@@ -240,9 +260,10 @@ class Timer:
         """Why `schedule` cannot be used, or "". The form is that of systemd calendar events."""
         raise NotImplementedError
 
-    def install(self, name, command, env, schedule, enabled=True, exact=False):
+    def install(self, name, command, env, schedule, enabled=True, exact=False, hours=0):
         """Make what starts `command`, and its timer when there is a schedule. It replaces an older one.
-        `exact`: it starts within seconds of its time, and a start that was missed is not made up for."""
+        `exact`: it starts within seconds of its time, and a start that was missed is not made up for.
+        `hours`: it is stopped after so many, 0 for never."""
         raise NotImplementedError
 
     def remove(self, name):

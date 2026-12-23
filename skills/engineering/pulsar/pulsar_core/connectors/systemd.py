@@ -11,6 +11,7 @@ from .base import ConnectorError, State, Timer
 class Systemd(Timer):
     id = "systemd"
     name = "systemd"
+    start_folders = ("~/.config/systemd", "~/.local/share/systemd")
     outlive_step = "run `loginctl enable-linger`"
 
     def __init__(self):
@@ -39,15 +40,21 @@ class Systemd(Timer):
         return State(True, version, configured=True)
 
     def schedule_problem(self, schedule):
-        done = subprocess.run(["systemd-analyze", "calendar", schedule], capture_output=True, text=True)
+        if schedule.startswith("-") or any(not c.isprintable() for c in schedule):  # an option, or more lines of the unit
+            return f"{schedule!r} is not a systemd calendar expression: it is one line, and it starts with no `-`"
+        done = subprocess.run(["systemd-analyze", "calendar", "--", schedule], capture_output=True, text=True)
         return "" if done.returncode == 0 else f"'{schedule}' is not a systemd calendar expression: {done.stderr.strip()}"
 
-    def install(self, name, command, env, schedule, enabled=True, exact=False):
+    def install(self, name, command, env, schedule, enabled=True, exact=False, hours=0):
+        for text in (name, schedule, *map(str, command), *env, *env.values()):
+            if any(ord(c) < 32 for c in text or ""):
+                raise ConnectorError(f"the timer of {name!r} was not written: {text!r} has a control character")
         self.units.mkdir(parents=True, exist_ok=True)
+        limit = f"TimeoutStartSec={hours}h\n" if hours else ""
         lines = "\n".join(f'Environment="{key}={value}"' for key, value in env.items())
         (self.units / f"pulsar-{name}.service").write_text(
             f"[Unit]\nDescription=pulsar routine {name}\n\n"
-            f"[Service]\nType=oneshot\n{lines}\n"
+            f"[Service]\nType=oneshot\n{limit}{lines}\n"
             f"ExecStart={' '.join(map(str, command))}\n")
         timer = self.units / f"pulsar-{name}.timer"
         if not schedule:
@@ -76,13 +83,15 @@ class Systemd(Timer):
         return done.stdout.strip() if done and done.returncode == 0 else ""
 
     def start_detached(self, name, command, env):
+        """systemd puts its own variables in the place of `$NAME`, and a word can come from a title on GitHub."""
         command = [str(part) for part in command]
         if not self.live:
             subprocess.Popen(command, env={**os.environ, **env}, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL, start_new_session=True)
             return
         done = subprocess.run(["systemd-run", "--user", "--collect", "--quiet", f"--unit=pulsar-{name}",
-                               *(f"--setenv={key}={value}" for key, value in env.items()), *command], capture_output=True, text=True)
+                               *(f"--setenv={key}={value}" for key, value in env.items()),
+                               *(part.replace("$", "$$") for part in command)], capture_output=True, text=True)
         if done.returncode != 0:
             raise ConnectorError(f"systemd did not start {name}: {done.stderr.strip()}")
 

@@ -56,11 +56,18 @@ expect 2 "an agent cannot edit the git hooks" "$(edit_event .githooks/pre-push)"
 expect 0 "an agent edits the docs and the ideas" "$(edit_event docs/parallax/pages/index.md)" PULSAR_CAN=code
 expect 0 "an agent adds a page to the docs' nav" "$(edit_event docs/parallax/mkdocs.yml)" PULSAR_CAN=code
 expect 0 "an agent edits azimuth's ideas" "$(edit_event .skills/azimuth/tickets/ideas.md)" PULSAR_CAN=code
+for name in src/CLAUDE.md deep/er/AGENTS.md src/CLAUDE.local.md src/.mcp.json src/.claude/skills/x/SKILL.md; do
+  expect 2 "an agent cannot edit $name" "$(edit_event $name)" PULSAR_CAN=code
+done
+expect 0 "a sibling's folder counts at the top only" "$(edit_event x/.skills/azimuth/tools/check.py)" PULSAR_CAN=code
 expect 0 "a person edits azimuth's tools with no question" "$(edit_event .skills/azimuth/tools/check.py)"
 expect 2 "an agent edits nothing outside the working copy" "$(edit_event "$HOME/.claude/settings.json")" PULSAR_CAN=code
 expect 0 "an agent may use the temp folder" "$(edit_event "$(python3 -c 'import tempfile; print(tempfile.gettempdir())')/notes.md")" PULSAR_CAN=code
 for f in .claude/hooks/x.py .claude/skills/x/SKILL.md .claude/agents/x.md .claude/settings.local.json .mcp.json; do
   expect 2 "an agent does not edit $f" "$(edit_event "$f")" PULSAR_CAN=code
+done
+for f in .claude docs/parallax/tools docs/parallax .githooks .github .GitHub/workflows/x.yml .Claude/settings.json .skills/Pulsar/RULES.md; do
+  expect 2 "a file or a link in place of a protected folder, or another case: $f" "$(edit_event "$f")" PULSAR_CAN=code
 done
 expect 0 "a person edits their own skills" "$(edit_event ".claude/skills/x/SKILL.md")"
 expect 0 "a person edits outside the working copy" "$(edit_event "$HOME/.claude/settings.json")"

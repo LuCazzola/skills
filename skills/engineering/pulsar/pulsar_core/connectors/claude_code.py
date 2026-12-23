@@ -1,9 +1,11 @@
 """The coding agent Claude Code. All that pulsar's program knows of it is here."""
+import contextlib
 import json
 import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -20,11 +22,41 @@ ALIASES = ("default", "best", "fable", "opus", "sonnet", "haiku", "opus[1m]", "s
 PAID = re.compile(r"ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|CLAUDE_CODE_API_KEY\w*|CLAUDE_CODE_USE_(BEDROCK|VERTEX|FOUNDRY|MANTLE|ANTHROPIC_AWS)")
 PAID_LOGINS = ("api_key", "api_key_helper", "third_party")
 TOOLS = {"read": ("Read",), "edit": ("Edit", "Write", "MultiEdit", "NotebookEdit"), "search": ("Grep", "Glob"),
-         "command": ("Bash",), "write": ("Write",), "subagent": ("Agent", "Task")}
+         "command": ("Bash",), "write": ("Write",), "subagent": ("Agent", "Task"), "other": (".*",)}
 KIND = {"Read": "read", "Edit": "edit", "MultiEdit": "edit", "NotebookEdit": "edit", "Write": "write", "Grep": "search",
         "Glob": "search", "Bash": "command", "Agent": "subagent", "Task": "subagent"}
+# The tools of a session, and no other: each works inside the sandbox, or passes the guards. Left out is
+# what acts elsewhere: cloud schedules, messages to the person's other sessions, the web, pushes, plugins.
+SESSION_TOOLS = ("Bash", "Read", "Edit", "Write", "NotebookEdit", "Glob", "Grep", "Agent", "SubagentHandback", "Skill", "ToolSearch",
+                 "TaskCreate", "TaskGet", "TaskList", "TaskUpdate", "TaskStop", "TodoWrite")
+AGENT_KEYS = {"description", "prompt", "subagent_type", "model", "effort", "run_in_background"}  # what a subagent may be started with
+OLDEST = (2, 1, 314)  # the first with all that the settings below rely on
+TEMP = Path(tempfile.gettempdir()) / f"pulsar-{os.getuid()}"  # one hidden folder with the temp folder of each session
 GUARD_SECONDS = float(os.environ.get("PULSAR_GUARD_SECONDS") or 120)  # a guard waits for GitHub at times
+GUARD_COMMAND = ('python3 -I "$CLAUDE_PROJECT_DIR/.skills/pulsar/hooks/guard.py"; said=$?; '
+                 '[ $said -eq 0 ] || [ -z "$PULSAR_CAN" ] || exit 2; exit $said')  # as in templates/claude/settings.json
+OLD_GUARD_COMMAND = GUARD_COMMAND.replace("python3 -I ", "python3 ")  # before 0.3.17: Python then takes a module beside the guard too
+SYNC_COMMAND = ('[ -n "$PULSAR_CAN" ] || [ ! -x "$HOME/.local/share/pulsar/bin/pulsar" ] || '
+                '(cd "$CLAUDE_PROJECT_DIR" && "$HOME/.local/share/pulsar/bin/pulsar" sync . >/dev/null 2>&1 &)')
 INSTALL = "Install it: https://code.claude.com/docs/en/setup"
+
+
+def run_group(command, limit=None, **more):
+    """`subprocess.run` in a process group of its own, and all of the group ends with it: a time limit that
+    stops one program alone leaves what that program started, and it would go on in the working copy."""
+    # In a group of its own it does not hear that the terminal closed, and nothing ends it when the runner is killed.
+    tied = ["setpriv", "--pdeathsig", "TERM", "--"] if shutil.which("setpriv") else []
+    program = subprocess.Popen([*tied, *command], start_new_session=True, **more)
+    try:
+        out, said = program.communicate(timeout=limit)
+        return subprocess.CompletedProcess(command, program.returncode, out, said)
+    finally:
+        for sign, wait in ((signal.SIGTERM, 5), (signal.SIGKILL, None)):
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(program.pid, sign)
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                if program.poll() is None:
+                    program.wait(wait)
 
 
 def read_json(path):
@@ -47,6 +79,8 @@ class ClaudeCode(Agent):
     sandbox_tools = ("bwrap", "socat")
     branch_prefixes = ("claude/",)
     started_files = (".claude/settings.json", ".claude/settings.local.json", ".mcp.json")
+    instruction_files = ("CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md", ".claude/rules/*.md")
+    skill_files = (".claude/skills/*/SKILL.md",)
 
     # --- what is here ---
 
@@ -55,7 +89,8 @@ class ClaudeCode(Agent):
 
     def _ask(self, *args, env, say=""):
         try:
-            return subprocess.run([self.program, *args], env=env, input=say, capture_output=True, text=True, timeout=30).stdout
+            with tempfile.TemporaryDirectory(prefix="pulsar-ask-") as empty:  # not the folder where the person is: it can be a repository
+                return subprocess.run([self.program, *args], cwd=empty, env=env, input=say, capture_output=True, text=True, timeout=30).stdout
         except (OSError, subprocess.TimeoutExpired):
             return ""
 
@@ -70,9 +105,11 @@ class ClaudeCode(Agent):
         def lacks(why_not, fix):
             state.why_not, state.fix = why_not, fix
             return state
-        paid = self.billing_problem(account)
-        if paid:
-            return lacks(*paid)
+        if state.version and tuple(map(int, state.version.split("."))) < OLDEST:
+            return lacks(f"Claude Code {state.version} lacks locks that pulsar needs", f"Update it to {'.'.join(map(str, OLDEST))} or newer: `claude update`")
+        for wrong in (self.billing_problem(account), self.open_sandbox(account)):
+            if wrong:
+                return lacks(*wrong)
         try:  # `auth status` asks no model, so it costs nothing
             said = json.loads(self._ask("auth", "status", env=env))
             login = said["loggedIn"], said.get("authMethod")
@@ -93,16 +130,23 @@ class ClaudeCode(Agent):
         state.configured = True
         return state
 
-    def billing_problem(self, account, work=None):
-        """(what, fix) when a settings file sends sessions to a paid key, else None. It reads names, no value."""
-        files = [Path(account) / "settings.json"]
-        files += [Path(work) / ".claude" / name for name in ("settings.json", "settings.local.json")] if work else []
-        for file in files:
-            given = read_json(file)
-            env = given.get("env")
-            named = ["apiKeyHelper"] if given.get("apiKeyHelper") else [k for k in (env if isinstance(env, dict) else {}) if PAID.fullmatch(k)]
-            if named:
-                return (f"`{named[0]}` in {file} sends sessions to API billing, not to your plan", f"Take `{named[0]}` out of that file")
+    def billing_problem(self, account):
+        """(what, fix) when the account's settings send sessions to a paid key, else None. It reads names, no value."""
+        file = Path(account) / "settings.json"
+        given = read_json(file)
+        env = given.get("env")
+        named = ["apiKeyHelper"] if given.get("apiKeyHelper") else [k for k in (env if isinstance(env, dict) else {}) if PAID.fullmatch(k)]
+        return (f"`{named[0]}` in {file} sends sessions to API billing, not to your plan", f"Take `{named[0]}` out of that file") if named else None
+
+    def open_sandbox(self, account):
+        """(what, fix) when the account's settings open the sandbox of every session, else None."""
+        file = Path(account) / "settings.json"
+        given = read_json(file).get("sandbox")
+        given = given if isinstance(given, dict) else {}
+        network = given.get("network") if isinstance(given.get("network"), dict) else {}
+        for name, on in (("excludedCommands", given.get("excludedCommands")), ("network.allowAllUnixSockets", network.get("allowAllUnixSockets"))):
+            if on:
+                return (f"`sandbox.{name}` in {file} lets commands of an agent out of the sandbox", "Take it out of that file, or give the agents another account: `pulsar account`")
         return None
 
     def sandbox_problem(self):
@@ -215,53 +259,75 @@ class ClaudeCode(Agent):
         env = {key: value for key, value in env.items() if not PAID.fullmatch(key) and key != "CLAUDE_CONFIG_DIR"}
         return env | self.account_env(account)
 
-    def settings(self, policy):
+    def own_files(self, work):
+        """The folders where Claude Code keeps what a session in `work` reads again: long results of its tools, and its skills."""
+        name = re.sub(r"[^A-Za-z0-9]", "-", str(work))
+        return [str(folder / part) for folder in {p.resolve() for p in self.private_folders() if p.is_dir()} for part in (f"projects/{name}", "plugins/cache")]
+
+    def shared_temp(self):
+        return [p for p in (f"/tmp/claude-{os.getuid()}", str(TEMP)) if os.path.isdir(p)]
+
+    def settings(self, policy, own=""):
         """The `--settings` of a session: the Bash sandbox, and the same secrets denied to the
         file-reading tools, which the Bash sandbox does not cover."""
         # For the file tools a deny wins over every allow, and the Bash sandbox takes these rules too:
         # none may cover what a command of the session needs (its GitHub login: a guard keeps that).
         # `//` starts an absolute path in a permission rule, `~/` the home folder.
         rules = [("/" if p.startswith("/") else "") + p + ("**" if p.endswith("/") else "") for p in policy.private]
-        settings = {"permissions": {"deny": [f"{tool}({rule})" for rule in rules for tool in ("Read", "Edit")]}}
+        settings = {"permissions": {"deny": [f"{tool}({rule})" for rule in rules for tool in ("Read", "Edit")]}, "crossSessionInbound": "refuse"}
         # Only the exit code 2 stops the call: 1, or 127 for a guard that is gone, would let it run, and
-        # so would a hook that reaches Claude Code's own time limit. So the shell ends it first.
+        # so would a hook that reaches Claude Code's own time limit. So the shell ends it first. `onFailure`
+        # holds the case in which not even the shell starts.
         if policy.guards:
             settings["hooks"] = {"PreToolUse": [
                 {"matcher": "|".join(tool for kind in guard.kinds for tool in TOOLS[kind]),
                  "hooks": [{"type": "command", "command": shlex.join(["timeout", str(GUARD_SECONDS), *map(str, guard.command)]) + " || exit 2",
-                            "timeout": 2 * GUARD_SECONDS}]} for guard in policy.guards]}
+                            "timeout": 2 * GUARD_SECONDS, "onFailure": "block"}]} for guard in policy.guards]}
         if policy.sandbox:
-            shared = [p for p in (f"/tmp/claude-{os.getuid()}",) if os.path.isdir(p)]  # the temp folder of the person's own sessions
+            shared = self.shared_temp()
             settings["sandbox"] = {
                 "enabled": True,
                 "failIfUnavailable": True,
                 "allowUnsandboxedCommands": False,
                 "autoAllowBashIfSandboxed": True,
-                "network": {"allowedDomains": policy.domains},
+                # Without `strictAllowlist` the model can name one more host with a command, and another model lets it.
+                "network": {"allowedDomains": policy.domains, "strictAllowlist": True, "allowAllUnixSockets": False},
             }
             settings["sandbox"]["filesystem"] = {name: paths for name, paths in (
-                ("allowWrite", policy.allow_write), ("denyRead", policy.deny_read + shared),
-                ("allowRead", policy.allow_read), ("denyWrite", policy.deny_write)) if paths}
+                ("allowWrite", policy.allow_write + ([own] if own else [])), ("denyRead", policy.deny_read + shared),
+                ("allowRead", policy.allow_read + ([own] if own else [])), ("denyWrite", policy.deny_write)) if paths}
         return settings
 
     def run(self, session: Session):
         # Claude Code's sandbox opens one temp folder to all sessions of this user, the person's own too:
         # one could read or delete what another keeps there. So each gets its own, and it is gone after.
-        with tempfile.TemporaryDirectory(prefix="pulsar-", ignore_cleanup_errors=True) as own:
+        TEMP.mkdir(mode=0o700, exist_ok=True)
+        about = TEMP.lstat()
+        if TEMP.is_symlink() or about.st_uid != os.getuid() or about.st_mode & 0o077:
+            raise ConnectorError(f"{TEMP} is not a private folder of yours: look at it, then remove it")
+        with tempfile.TemporaryDirectory(prefix="s-", dir=TEMP, ignore_cleanup_errors=True) as own:
             return self._run(session, own)
 
     def _run(self, session, own):
-        paid = self.billing_problem(session.account, session.work)
-        if paid:
-            raise ConnectorError(". ".join(paid))
+        wrong = self.billing_problem(session.account) or session.policy and session.policy.sandbox and self.open_sandbox(session.account)
+        if wrong:
+            raise ConnectorError(". ".join(wrong))
         command = [self.program, "-p", session.prompt, "--permission-mode", "dontAsk" if session.read_only else "auto",
-                   "--permission-prompts", "none", "--output-format", "json"]
+                   "--permission-prompts", "none", "--output-format", "json",
+                   # Never the settings of the repository: its hooks, its programs and its variables would run outside the
+                   # sandbox. A talk leaves out the person's own settings too.
+                   "--setting-sources", "" if session.read_only else "user"]
         if session.read_only:  # the tools that read, and none from a settings file, a plugin or an MCP server
-            command += ["--tools", ",".join(TOOLS["read"] + TOOLS["search"]), "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands"]
+            command += ["--tools", ",".join(TOOLS["read"] + TOOLS["search"]), "--strict-mcp-config", "--disable-slash-commands"]
+        elif session.policy:
+            command += ["--tools", ",".join(SESSION_TOOLS), "--strict-mcp-config"]
         if session.name:
             command += ["--name", session.name]
         if session.policy:
-            command += ["--settings", json.dumps(self.settings(session.policy))]
+            settings = self.settings(session.policy, own)
+            if session.read_only:  # its folder is all it reads
+                settings["permissions"]["blockReadsOutsideWorkingDirectories"] = True
+            command += ["--settings", json.dumps(settings)]
         if session.id:
             command += ["--resume" if session.resume else "--session-id", session.id]
         if session.model:
@@ -273,6 +339,9 @@ class ClaudeCode(Agent):
         # anyone can write the issue text an agent reads, and a connector acts outside the
         # repository's rules.
         env["ENABLE_CLAUDEAI_MCP_SERVERS"] = "false"
+        # `@path` in a prompt puts a file into it before any guard sees a call, and a prompt can hold a
+        # title or an answer that somebody else wrote.
+        env["CLAUDE_CODE_DISABLE_FILE_MENTIONS"] = "1"
         # Claude Code stops the background tasks of a print session 10 minutes after its last turn: a
         # session that waits for a subagent would end in the middle. Every caller has its own limit.
         env["CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"] = "0"
@@ -280,8 +349,8 @@ class ClaudeCode(Agent):
             env["BASH_DEFAULT_TIMEOUT_MS"] = env["BASH_MAX_TIMEOUT_MS"] = str(session.command_minutes * 60_000)
         errors = open(session.errors, "w") if session.errors else None
         try:
-            done = subprocess.run(command, cwd=session.work, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                  stderr=errors or subprocess.PIPE, text=True, timeout=session.limit)
+            done = run_group(command, cwd=session.work, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=errors or subprocess.PIPE, text=True, limit=session.limit)
         except subprocess.TimeoutExpired:
             raise TimedOut from None
         finally:
@@ -308,24 +377,36 @@ class ClaudeCode(Agent):
     def read_call(self, text):
         event = json.loads(text)
         tool, given = event.get("tool_name", ""), event.get("tool_input") or {}
-        return {"kind": KIND.get(tool, "other"), "cwd": event.get("cwd") or "", "command": given.get("command", ""),
+        return {"kind": KIND.get(tool, "plain" if tool in SESSION_TOOLS else "other"), "cwd": event.get("cwd") or "", "command": given.get("command", ""),
                 "paths": [given[key] for key in ("file_path", "notebook_path", "path") if given.get(key)],
                 "pattern": given.get("pattern", "") if tool == "Glob" else "", "content": given.get("content", ""),
-                "model": given.get("model"), "effort": given.get("effort"), "fork": given.get("subagent_type") == "fork"}
+                "model": given.get("model"), "effort": given.get("effort"), "fork": given.get("subagent_type") == "fork",
+                "unknown": sorted(given.keys() - AGENT_KEYS) if KIND.get(tool) == "subagent" else []}
 
     def refuse(self, reason):
         print(reason, file=sys.stderr)
         sys.exit(2)  # any other code lets the call run
 
     def repository_guard(self, read):
+        """The whole command must be the template's: `true # guard.py` names the guard and runs nothing."""
         try:
-            settings = json.loads(read(".claude/settings.json") or "{}")
-            matchers = [entry.get("matcher", "") for entry in settings.get("hooks", {}).get("PreToolUse", [])
-                        if "guard.py" in json.dumps(entry)]
-        except ValueError:
-            matchers = []
-        covers = any(all(re.fullmatch(m, tool) for tool in ("Bash", "Edit", "Write", "mcp__x__y")) for m in matchers)
-        return "" if covers else "the PreToolUse matcher in .claude/settings.json must be `Edit|Write|MultiEdit|NotebookEdit|Bash|mcp__.*`"
+            for name in (".claude/settings.local.json", ".claude/settings.json"):  # the last one has the hook
+                settings = json.loads(read(name) or "{}")
+                if settings.get("disableAllHooks"):
+                    return f"`disableAllHooks` in {name} turns the guard off: take it out"
+            matchers = [entry.get("matcher", "") for entry in settings.get("hooks", {}).get("PreToolUse", []) for hook in entry["hooks"]
+                        if hook["command"] in (GUARD_COMMAND, OLD_GUARD_COMMAND) and hook["type"] == "command" and not hook.keys() - {"type", "command"}]
+            covers = any(all(re.fullmatch(m, tool) for tool in ("Bash", "Edit", "Write", "MultiEdit", "NotebookEdit", "mcp__x__y")) for m in matchers)
+        except (ValueError, KeyError, TypeError, AttributeError, re.error):
+            covers = False
+        return "" if covers else ("no PreToolUse hook in .claude/settings.json runs the guard as pulsar's template does, for "
+                                  "`Edit|Write|MultiEdit|NotebookEdit|Bash|mcp__.*`: `/pulsar:init` puts it back")
+
+    def guard_note(self, read):
+        if json.dumps(OLD_GUARD_COMMAND) not in (read(".claude/settings.json") or ""):
+            return ""
+        return ("the hook in .claude/settings.json is the one from before 0.3.17. It works. The new one starts the guard with `python3 -I`, "
+                "so no file beside it can stand in for a part of Python: `/pulsar:init` updates it")
 
     # --- the program and its folders ---
 
@@ -337,7 +418,14 @@ class ClaudeCode(Agent):
         return "/plugins/cache/" in f"{folder}/" or ((folder == home or home in folder.parents) and not (folder / self.program).exists())
 
     def plugin_copies(self):
-        return list((self.session_account() / "plugins" / "cache").glob("*/pulsar/*/bin/pulsar"))
+        """Those of pulsar's own marketplace. Anybody can give a marketplace that name, so its recorded address counts."""
+        plugins = self.session_account() / "plugins"
+        market = read_json(plugins / "known_marketplaces.json").get("lucazzola")
+        source = market.get("source") if isinstance(market, dict) else None
+        address = " ".join(str(source.get(key, "")) for key in ("repo", "url")) if isinstance(source, dict) else ""
+        if address.strip() and not re.fullmatch(r"((https://|ssh://git@|git@)github\.com[/:])?LuCazzola/skills(\.git)?/?", address.strip(), re.I):
+            return []
+        return list((plugins / "cache").glob("lucazzola/pulsar/*/bin/pulsar"))
 
 
 CONNECTOR = ClaudeCode()

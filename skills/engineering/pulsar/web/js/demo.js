@@ -55,7 +55,7 @@ function project() {
         item('r3', 'The gauge and the forecast differ', 'West wind lifts the water. The forecast does not know it.', 'waits', 18, {kind: 'chart', alt: 'Largest difference between gauge and forecast on five days', chart: {type: 'bar', unit: 'cm', x: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], series: [{name: '', main: true, values: [4, 3, 5, 12, 40]}]}},
           [{who: 'person', text: 'Is Friday a fault of the gauge?', when: ago(300)}, {who: 'agent', text: 'No. Two gauges nearby show the same.', when: ago(200)}]),
         item('r4', 'Heights in feet, too', 'You choose the unit in the settings.', 'merged', 28)]}],
-    talks: [], results: [],
+    talks: [], results: [{id: 'other', ok: true, text: 'Resumed.', when: ago(190), do: 'resume', by: 'example'}],
   };
 }
 
@@ -99,7 +99,8 @@ function apply(s, b) {
 }
 function think(t) {
   if (t.count < STEPS.length) Object.assign(t, {status: 'asking', ask: {id: '', url: '', asked: ago(0), head: '', ...STEPS[t.count]}, count: t.count + 1});
-  else Object.assign(t, {status: 'draft', count: t.count + 1, ask: null, draft: {short: t.wish.slice(0, 60), plain: 'Your wish, in one sentence.', done_when: ['You see it work on your phone.', 'It works without a connection.'], due: day(60), tasks: 6}});
+  else Object.assign(t, {status: 'draft', count: t.count + 1, ask: null, draft: {short: t.wish.slice(0, 60), plain: 'Your wish, in one sentence.', done_when: ['You see it work on your phone.', 'It works without a connection.'], due: day(60), tasks: 2, title: t.wish.slice(0, 60), outcome: 'You can do what you asked for.',
+    parts: [{name: 'In scope', lines: ['The screen that you described', 'The same without a connection']}, {name: 'Decisions', lines: ['No account, because one person uses it']}]}});
 }
 
 export async function connect(kind) {
@@ -139,7 +140,7 @@ export async function connect(kind) {
     async send(place, b) {
       if (kind === 'silent') return;
       setTimeout(() => {
-        all[place].results.push(kind === 'failing' ? {id: b.id, ok: false, text: 'The branch has moved. Look again.'} : {id: b.id, ok: true, text: apply(all[place], b)}); count++;
+        all[place].results.push({id: b.id, when: ago(0), do: b.do, by: 'example', ...(kind === 'failing' ? {ok: false, text: 'The branch has moved. Look again.'} : {ok: true, text: apply(all[place], b)})}); count++;
       }, 900);
     },
   };

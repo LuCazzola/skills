@@ -15,7 +15,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_bridge as B  # noqa: E402
 import test_desk as D  # noqa: E402
-from test_trust import BOT, OWNER, R, RUNNER, SHA, git, issue, pull  # noqa: E402
+from test_trust import BOT, MAIL, OWNER, R, RUNNER, SHA, git, issue, pull  # noqa: E402
 
 BUILDER, REVIEWER = [{"id": f"demo-{a}", "agent": a, "can": c, "repo": "demo", "url": D.URL, "target": D.MAIN} for a, c in (("builder", "code"), ("reviewer", "review"))]
 RACE = """
@@ -193,12 +193,12 @@ class Session(Two):
         with self.on(minutes=31):
             self.assertEqual(self.take(), "")
         self.commit(text="z")
-        self.no("went to another computer", "push")
+        self.no("went to another agent", "push")
         with self.on(minutes=31):  # the other one is done with it: still not this session's
             other = self.locks.Locks(BUILDER)
             other.still({"issue-5": ""})
             other.free()
-        self.no("went to another computer", "push")
+        self.no("went to another agent", "push")
         self.assertEqual(self.at(D.MINE), sha)
 
     def test_the_lists_leave_out_what_others_hold(self):
@@ -211,9 +211,9 @@ class Session(Two):
         said = self.done("issues")
         self.assertIn("Issue 7", said)
         self.assertNotIn("Issue 5", said)
-        self.assertIn("another computer works on them: #5", said)
+        self.assertIn("another agent works on them: #5", said)
         said = self.done("pulls")
-        self.assertRegex(said, r"#9 +NOT YOURS to review, another computer reviews it now")
+        self.assertRegex(said, r"#9 +NOT YOURS to review, another agent reviews it now")
         self.assertRegex(said, r"#10 +an agent's")
 
     def test_the_guard_takes_the_lock_at_the_first_checkout(self):
@@ -225,7 +225,7 @@ class Session(Two):
         self.assertEqual(self.ask("git switch -c agents/pulsar/builder/issue-6"), "")
         self.assertEqual(self.ask("git switch main"), "")
         self.assertEqual(self.refs(), ["issue-5", "issue-6"])
-        for command in (f"git checkout --detach {SHA[:12]}", "git fetch origin pull/9/head", f"git switch --detach origin/{D.MINE}"):
+        for command in (f"git checkout --detach {SHA}", "git fetch origin pull/9/head"):
             with self.subTest(command):
                 self.start(can="review", agent="reviewer")
                 self.assertEqual(self.ask(command), "")
@@ -301,7 +301,7 @@ class Older(Two):
         self.assertTrue(new)
 
 
-class Runs(B.Bridge):
+class Sessions(B.Bridge):
     """Whole sessions of the runner, with a stand-in for the coding agent."""
 
     def setUp(self):
@@ -311,7 +311,7 @@ class Runs(B.Bridge):
         bin_ = self.run_dir / "agent"
         bin_.mkdir()
         self.does_ = bin_ / "does.py"
-        (bin_ / "claude").write_text(f"#!/bin/sh\nexec {sys.executable} {self.does_}\n")
+        (bin_ / "claude").write_text(f"#!/bin/sh\nexec {sys.executable} {self.does_} \"$@\"\n")
         (bin_ / "claude").chmod(0o755)
         path = os.environ["PATH"]
         os.environ["PATH"] = f"{bin_}:{path}"
@@ -326,6 +326,8 @@ class Runs(B.Bridge):
         listed = subprocess.run(["git", "ls-remote", D.URL, "refs/pulsar/*"], capture_output=True, text=True, env=self.env).stdout
         return [line.split("\t")[1].removeprefix("refs/pulsar/locks/") for line in listed.splitlines()]
 
+
+class Runs(Sessions):
     other = Two.on
 
     def test_one_planning_round_at_a_time(self):
@@ -345,7 +347,7 @@ class Runs(B.Bridge):
 
     def test_a_cut_session_keeps_its_task_and_leaves_it_when_another_took_over(self):
         work = f"""
-for line in ("git config user.name t", "git config user.email t@e", "git switch -q -c {D.MINE} origin/{D.MAIN}", "{sys.executable} {RUNNER} push"):
+for line in ("git config user.name t", "git config user.email {MAIL}", "git switch -q -c {D.MINE} origin/{D.MAIN}", "{sys.executable} {RUNNER} push"):
     done = subprocess.run(line.split(), capture_output=True, text=True)
     assert not done.returncode, done.stderr
 """

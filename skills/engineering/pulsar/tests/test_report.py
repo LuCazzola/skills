@@ -5,9 +5,9 @@ import datetime as dt
 import json
 import os
 import struct
+import shutil
 import subprocess
 import sys
-import time
 import unittest
 import zlib
 from pathlib import Path
@@ -16,7 +16,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_bridge as T  # noqa: E402
 from test_bridge import MILESTONE  # noqa: E402
-from test_trust import BOT, MALLORY, OWNER, R, ROOT, RUNNER, SHA, comment, issue, pull  # noqa: E402
+from test_trust import BOT, MALLORY, OWNER, R, ROOT, RUNNER, comment, issue, pull  # noqa: E402
 
 
 def png(shade=0, wide=4):
@@ -256,6 +256,7 @@ class Runner(Shown):
         self.assertEqual([i["task"] for i in self.items()], [2, 3], "the oldest goes first")
 
     def test_no_session_reads_or_writes_what_the_runner_keeps(self):
+        shutil.copyfile(ROOT / "templates/pulsar/hooks/guard.py", self.work.parent / self.pulsar.GUARD_COPY)
         agent = self.pulsar.connectors.agent()
         policy = agent.settings(self.pulsar.session_policy({}, self.work, agent))["sandbox"]["filesystem"]
         store = self.show_.store("demo")
@@ -301,6 +302,7 @@ class Report(Shown):
 
     def test_a_task_goes_to_the_constellation_that_took_it(self):
         self.files({".skills/pulsar/constellations/hotfix.toml": 'description = "Now."\nagents = ["builder"]\ntarget = "agents/pulsar/main"\n'})
+        self.accept()
         self.assertEqual(self.pulsar.sync_quietly("demo", "https://github.com/acme/demo.git"), "")
         self.ran(hours=1)
         self.ran("demo-hotfix", hours=2)
@@ -363,9 +365,9 @@ class Report(Shown):
         self.patch(self.statebox.StateBox, "replace", fails)
         self.shows("c.png", c_png=png(2))
         self.collect()
-        self.pulsar.pause_flag("demo").parent.mkdir(exist_ok=True)
-        self.pulsar.pause_flag("demo").touch()
-        self.patch(self.page.StateBox, "files", lambda box, head, real=self.statebox.StateBox.files: {p: b for p, b in real(box, head).items() if "/media/" not in p})
+        self.pulsar.pause.flag("demo").parent.mkdir(exist_ok=True)
+        self.pulsar.pause.flag("demo").touch()
+        self.patch(self.page.StateBox, "files", lambda box, head, ours=(), real=self.statebox.StateBox.files: {p: b for p, b in real(box, head, ours).items() if "/media/" not in p})
         self.look()
         self.assertEqual(tried, [True, False])
         self.assertTrue(self.state()["paused"], "the state went without the pictures")
@@ -453,7 +455,7 @@ class About(Shown):
         yes = comment(OWNER, "yes", "01:30")
         self.assertIsNone(self.ask_.waiting_ask(issue(5, OWNER), [question, yes, about, reply], policy))
         # What the planner notes each night is no new question. One that it asks with `pulsar ask` is.
-        night = [comment(BOT, f"**planner** · x · y\n\n- **Done:** looked\n- **Blocked by:** the owner: the files", f"0{n}:00") for n in (4, 5)]
+        night = [comment(BOT, "**planner** · x · y\n\n- **Done:** looked\n- **Blocked by:** the owner: the files", f"0{n}:00") for n in (4, 5)]
         self.assertEqual(self.ask_.waiting_ask(issue(5, OWNER), night, policy)["kind"], "text", "nobody answered yet")
         self.assertIsNone(self.ask_.waiting_ask(issue(5, OWNER), [question, yes, *night], policy))
         again = comment(BOT, T.question(), "06:00")

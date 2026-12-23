@@ -13,6 +13,10 @@ bin/pulsar, pulsar_core/    the runner: one program, standard library only
   connectors/               one file for each coding agent and each system
   bridge/                   the computer's side of the control page
   desk.py, locks.py         what a session may not do itself; several computers
+  consent.py, places.py     what a computer accepted; what the sandbox may open
+  pause.py, spend.py        what holds paid work back
+  watch.py                  whether the agents' app changed the default branch
+  files.py                  writes that follow no link
 web/                        the control page: plain modules, no build
 skills/                     what a person or the model invokes
 templates/                  the files that go into a target repository
@@ -32,6 +36,8 @@ Each suite is one file: `python3 tests/<name>.py`, or `bash tests/<name>.sh`.
 | `test_runner.sh` | the runner, with a stub `claude`. `2>/dev/null \| grep -v "^ok"` shows the failures |
 | `test_trust.py` | who is trusted, whose a pull request is, the session guard |
 | `test_desk.py` | what the runner does on GitHub for a session, with attacks |
+| `test_stops.py` | the pause and the budget |
+| `test_files.py` | writes that follow no link |
 | `test_locks.py` | several computers: a race, a dead one, a cut line, a wrong clock |
 | `test_state.py` | what an open pull request waits for |
 | `test_connectors.py` | the connectors, with an invented second agent, and a core that knows no agent |
@@ -43,7 +49,7 @@ Each suite is one file: `python3 tests/<name>.py`, or `bash tests/<name>.sh`.
 - `tests/fake_github.py` stands in for GitHub's API.
 - `python3 scripts/compare.py --record` after any change to `templates/`, or `test_compare.py` fails.
 - `claude plugin validate .` validates the plugin. `claude --plugin-dir .` loads it.
-- `PULSAR_HOME`, `PULSAR_CONFIG`, `PULSAR_UNIT_DIR` and `PULSAR_NO_SYSTEMCTL=1` keep `bin/pulsar` away from the real state and timers.
+- `PULSAR_HOME`, `PULSAR_CONFIG`, `PULSAR_UNIT_DIR` and `PULSAR_NO_SYSTEMCTL=1` keep `bin/pulsar` away from the real state and timers. `PULSAR_NO_PAGE_CHECK=1` keeps it away from the live page.
 
 ## Rules for a change
 

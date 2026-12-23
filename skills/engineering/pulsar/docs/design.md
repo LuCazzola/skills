@@ -11,7 +11,7 @@ This page holds the decisions and their reasons. The rest is elsewhere:
 A repository advances on its own. The human writes milestones and rules, answers questions, and merges. Between a milestone and that merge, scheduled sessions of a coding agent do everything. They run on the human's own machine and plan.
 
 - State lives on GitHub and in git. Sessions are disposable, and start with no memory.
-- Agents coordinate through issues, labels, branches and pull requests, never through messages.
+- Agents coordinate through issues, labels, branches and pull requests, never through messages. A session has no tool that sends one.
 - Every run uses a fresh clone that was never trusted. So all that a run needs is committed in the target repository.
 - Every loop has a brake: time, tasks, a budget, a stuck procedure, a pause.
 
@@ -29,15 +29,26 @@ The last three versions stay. A session keeps the version that it started with. 
 
 **One session, in order:**
 
-1. The preflight: the app's key, the tools, the logins, the budget, the disk. A fault starts no session, and is recorded.
-2. A fresh clone, from a cache clone that nothing else needs afterwards (`--dissociate`).
-3. `[environment] setup`, outside the sandbox. A `plan` session skips it.
+1. The preflight: the app's key, the tools, the logins, the budget, the disk, and whether the app changed the default branch. A fault starts no session, and is recorded. One agent that is started by itself passes it too (`run_alone`). Just before the session, the pause is looked at again.
+2. A fresh clone, from a cache clone that nothing else needs afterwards (`--dissociate`). It is put on the commit whose settings are accepted here, so a push in that moment changes nothing.
+3. `[environment] setup`, in a sandbox of the runner's own (`setupbox.py`). It starts what the dependencies bring, so it sees no key, no login and no socket that is a file. It shares the network, so `localhost` and abstract sockets are open to it. A `plan` session skips it.
 4. The session, with the sandbox, the role in `PULSAR_CAN`, a login of its own, and no `ANTHROPIC_API_KEY`. So it bills the plan.
 5. Its end, five minutes after `max_minutes`. The prompt names the stop time, so the session records its work before.
 6. The report, from `.pulsar-run/report.md` or the last message. `blocked:` means a cause outside the repository: a restless run stops instead of trying again.
 7. The record under `~/.local/share/pulsar/runs/`. The working copies of the last three runs stay.
 
+**The settings that bind a computer** (`pulsar_core/consent.py`) are read from the default branch, where everybody who can merge writes. So each computer keeps what its person accepted, in `setup/<repo>.accepted.json`. `sync_repo` and `do_run` compare. The page's routines, timers and sessions stay as they were until the answer is yes.
+
+- GitHub's activity list is followed back from the last commit to the accepted one, by the account's id. A gap, a fault or another account means no.
+- The yes to a plan counts for the settings in it, and for all that lies in the repository already: `consent.shown` puts it into the plan, whatever the repository says of itself. `foreign_guard` stops a setup before that.
+- **A session takes no settings from the repository** (`--setting-sources`). So nothing there needs a judge: no hook, variable or MCP server of the project starts. `bring_guard` puts the guard of the accepted commit beside the working copy, and `project_words` names the project's instructions and skills in the prompt, because the coding agent then loads neither. An earlier form read each hook line and let some pass. Each audit found another way around it.
+- `consent.refuse_links` is the one rule about links at pulsar's own files. After the setup's merge, the gate `settings` compares the merge with what the setup wrote.
+- An install from before 0.3.17 takes the settings that it finds, once.
+- `pulsar_core/places.py` is the one check of what `[sandbox]` may open. Setup, sync, the session's policy and doctor use it.
+
 **A cut session** (a spent limit, a timeout) goes on where it stopped, three times at most. It does so only when nothing that decides what runs was changed in that copy (`as_left`). The protocol does not depend on it: agents push after each green step.
+
+**What holds everything back** is in three small modules. `pause.py` has the one pause flag, with the runner's reason when it set the flag. `spend.py` has a ledger of each paid session, written before it starts, so a killed one is not free. `watch.py` compares GitHub's push record with its own note. It sets the pause first and writes the note after, so a crash between the two tells it again.
 
 **No stop is silent.** A run that does not start, breaks, or ends with the computer is recorded. The page shows it with its reason. When GitHub itself is out of reach, `pulsar doctor` tells it.
 
@@ -88,7 +99,7 @@ Milestones go by the owner's ranking: a line `Rank: 2` at the end of the milesto
 
 Else the page says why, and the owner runs `pulsar approve`.
 
-**The owner's own work is not slowed.** With `[review] scope = "agents"`, a workflow posts the status on the owner's pull requests. GitHub cannot require a status for some only. It runs from the base branch, so a pull request cannot change its judge. It gives nothing to the agents' app, nor to a commit that GitHub links to it.
+**The owner's own work is not slowed.** With `[review] scope = "agents"`, a workflow posts the status on the owner's pull requests. GitHub cannot require a status for some only. It runs from the base branch, so a pull request cannot change its judge. The owner must have opened it, made the last change and made each commit, by the account's id. An organization is no person: there it takes the names in `[trust] control`. Any doubt means no status.
 
 ## The agents' identity on GitHub
 
@@ -100,20 +111,30 @@ One GitHub App for each repository, made by the owner with `pulsar app`. Without
 - **Fallback.** None: a run that cannot act as the app does not start.
 - **The runner's own work** stays on the owner's login: sync, the collection branch, its pull request, the page.
 
-**The desk** (`pulsar_core/desk.py`) does what a session's token may not. GitHub's free plan protects no private branch, and a check of a command's text is no lock. So `pulsar push`, `pull`, `verdict`, `merge` and `drop` leave a request in the working copy. The runner checks it outside the sandbox, and acts with a token for that one request.
+**The desk** (`pulsar_core/desk.py`) does what a session's token may not. GitHub's free plan protects no private branch, and a check of a command's text is no lock. So `pulsar push`, `pull`, `verdict`, `merge`, `drop` and `runs --log` leave a request in the working copy. The runner checks it outside the sandbox, and acts with a token for that one request.
 
 - Commits come as a git bundle, opened in an empty repository of the runner's own, with git's object check on.
 - A push is checked for role, branch name, commit, claim and protected files. The branch must be as the session last saw it.
 - A merge is checked for role, target, the reviewer's approval of that very commit, and every check.
 - A doubt does nothing, and says why.
 
-**What a session wrote** may start no program outside the sandbox, and lead to no other file. So `session_git` runs git with an empty configuration, and `plain_file` follows no link. A list of git settings to switch off would miss one.
+**A decision needs the model.** The reviewer runs the code under review in its own sandbox, and that code can leave a request too. So the desk takes a `verdict` or a `merge` only when the session guard, outside the sandbox, saw the model type that very command. It counts once, for ten minutes, and ends with the next command.
+
+**One list for all tools.** `[sandbox] deny_read` binds the Bash sandbox and, by `login-guard`, the file tools. A session gets a fixed list of tools (`SESSION_TOOLS`): one that acts elsewhere, such as a cloud schedule or a message to another session, is not there.
+
+**Whose words.** GitHub names the author of an issue also after somebody else changed it. So `writers_of` asks who wrote the present title and text. A stranger's hand makes the issue a stranger's. An agent's hand is told to the reader. Comments and reviews are read the same way.
+
+**Asking GitHub is an allow-list.** `MAY_GET` names the parts of the repository that no stranger writes. A list of what is refused would miss the next path that GitHub adds.
+
+**Instruction files are protected.** A coding agent loads a `CLAUDE.md` when it reads a file beside it. So the reviewer would follow one that the change under review brings.
+
+**What a session wrote** may start no program when the runner reads it, and lead to no other file. So `session_git` runs git with an empty configuration, and `plain_file` follows no link. A list of git settings to switch off would miss one. The coding agent's own git is not the runner's: `own_repository` refuses a command in `.git`, or in another repository in the copy. The login guard refuses a file tool there, and `hold_git` keeps `commondir`. A disguised `cd` gets past the first.
 
 ## Who is trusted
 
 Only strangers wait. Nothing asks a trusted person for an extra step.
 
-- `standing()` reads GitHub's `user` object: the owner by account id, the app by login and type, others by `[trust] people`. A missing author is a stranger. `MAY` says what each standing may do.
+- `standing()` reads GitHub's `user` object: the owner by account id, the app by login and type, others by `[trust] people` and `[trust] control`, as `login` or `login:id`. A missing author is a stranger. `MAY` says what each standing may do.
 - `author_association` is not used: `COLLABORATOR` also covers people who only read.
 - A pull request is an agent's when its head is in this repository and the app opened it. The branch name proves nothing.
 - The status belongs to a commit, not to a base. So the base is checked at the creation, at the status and at the merge.
@@ -136,7 +157,7 @@ A lock is a reference on the project, `refs/pulsar/locks/issue-<n>`, `pull-<n>` 
 - The runner takes locks, never the session. A session that lost one sends nothing more. A cut session keeps its locks until another computer takes them.
 - GitHub's documents neither promise nor forbid such references. When GitHub refuses them, the work goes on without locks, and the page and `pulsar doctor` say so.
 
-**Several people** can share a project now. Each has an own login, plan, page and `pulsar-state`. The owner names them in `[trust] people`, and gives each an own key of the project's app. An app's key opens each repository where the app is installed. So each shared project needs an app of its own.
+**Several people** can share a project now. Each has an own login, plan, page and `pulsar-state`. The owner names them in `[trust] people`, or in `[trust] control` when they also drive pulsar from a page, and gives each an own key of the project's app. An app's key opens each repository where the app is installed. So each shared project needs an app of its own.
 
 A fine-grained token reaches one owner's repositories only. So a collaborator's page shows what their own runner wrote, and cannot read the project itself. For more than two or three people, move the project to a free organization.
 
@@ -144,10 +165,10 @@ A fine-grained token reaches one owner's repositories only. So a collaborator's 
 
 A program does all that must not go wrong. The skill is the conversation around it.
 
-- **Gates.** `GATES` in `scripts/setup.py` lists them in order. Each measures the real state at every run. Only two things are remembered: what the person accepted, and which checks and sandbox `pulsar verify` passed.
+- **Gates.** `GATES` in `scripts/setup.py` lists them in order. Each measures the real state at every run. Only three things are remembered: the plan that the person accepted, the settings that bind this computer, and which checks and sandbox `pulsar verify` passed.
 - **The start.** `[sandbox] verified` is written after every gate before it. The date alone starts nothing: `sync` makes the first timers only when the gates passed on this computer.
 - **Protection comes after the merge** of the setup's pull request, or it would block that one.
-- **One yes.** The yes is for one whole plan. The plan's number comes from its content, so another plan needs another yes. In a Claude session, the plugin's hook shows the program's own text and asks. This holds against a model that takes "ok" for a yes. It does not hold against a session that sets out to deceive.
+- **One yes.** The yes is for one whole plan. The plan's number comes from its content, so another plan needs another yes. In a Claude session, the plugin's hook shows the program's own text and asks. A yes runs the command with a word that only this question has, so a "no" leaves nothing to use. The program makes the text again and compares it with what was shown. The plan's number also holds the digest of the runner. This holds against a model that takes "ok" for a yes. It does not hold against a session that sets out to deceive.
 
 An update is still a text in `/pulsar:init`, with `scripts/compare.py`. `pulsar upgrade` is not built.
 

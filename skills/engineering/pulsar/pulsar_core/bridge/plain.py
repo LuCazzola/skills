@@ -30,6 +30,22 @@ def why_of(error):
     return (str(error).removeprefix("pulsar: ").strip().splitlines() or [type(error).__name__])[0]
 
 
+UNSEEN = "\u200b"  # a space of no width: a person sees no difference, and GitHub and its bots find no name and no command
+
+
+def quiet(text):
+    """Words from the page, for a comment under the owner's name: no `@name` in them calls a person or a
+    bot, and no line starts a `/command`, also not after the signs of a list, a heading or a quote. An `&#64;` that
+    Markdown makes an `@` of stays as it is typed."""
+    text = re.sub(r"&(?=#|commat|sol)", f"&{UNSEEN}", text).replace("@", f"@{UNSEEN}")
+    return re.sub(r"^((?:[^\w\n/]|\d+[.)](?=\s)|\[[xX]\])*)/", rf"\1{UNSEEN}/", text, flags=re.M)
+
+
+def loud(text):
+    """The words as the person wrote them, for an agent: a name that it copies holds no unseen sign."""
+    return text.replace(f"@{UNSEEN}", "@").replace(f"{UNSEEN}/", "/").replace(f"&{UNSEEN}", "&")
+
+
 def cut(text, most):
     return text if len(text) <= most else text[:most].rsplit(" ", 1)[0].rstrip(" ,;:-") + "..."
 

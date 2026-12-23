@@ -2,6 +2,82 @@
 
 What changed in each release, newest first. `/pulsar:init` reads this file when it updates a repository where pulsar is already installed.
 
+## 0.3.17 (2026-12-24)
+
+A security release. The whole plugin was audited, and most problems found are fixed. `docs/safety.md` says what holds the agents, and what does not.
+
+**Do this after the update**
+
+1. Update Claude Code to 2.1.314 or newer. No session starts with an older one.
+2. Update the plugin and run `pulsar install` on each computer. With a control page, run `pulsar page` there once too, so that its timer gets a time limit. The page still works with a computer that has 0.3.16.
+3. Then run `/pulsar:init` in each repository: the guard, the agents' texts and the owner's workflow are new.
+4. Look at `[environment] setup`. It now runs in a sandbox, and writes in the working copy and its cache only. `setup_writes` opens more folders. `setup_sandbox = false` switches the sandbox off.
+5. Does an agent need a hook, an MCP server or a variable from the repository's `.claude/` or `.mcp.json`? These do not work in agent sessions any more. Name the command in the agent's instructions instead. Your own sessions stay as they are.
+6. Does an organization own the repository? Name yourself in `[trust] control`, else the requests of your page are refused.
+7. Does a bot change your default branch, such as a merge queue? Name it in `[trust] bots`, else pulsar pauses.
+8. Look at the open pull requests of the agents. One that changes a `CLAUDE.md`, an `AGENTS.md`, a `.claude/` folder or azimuth's `tickets/README.md` is refused now: these files are yours.
+
+**Changed**
+
+- Settings that somebody else merged start nothing on your computer until you run `pulsar accept`. That covers the setup command, the sandbox, trust, the guard, the merge rules, and the agents and times of each constellation.
+- An agent session takes no settings from the repository. Pulsar brings its guard itself, from the commit that you accepted. The prompt names the project's `CLAUDE.md` files and skills.
+- Pulsar pauses when any program changed your default branch, not only the agents' app. A pause that pulsar set itself ends in a terminal only, with `pulsar resume`.
+- The owner's workflow passes the owner alone, or `[trust] control` in an organization. Each other pull request, also Dependabot's, waits for `pulsar approve`.
+- A person who can push, but whom you do not trust, is a stranger to the agents.
+- A killed session, a single agent and an interview count for the budget.
+- New repositories start with `deny_read = ["~"]`.
+
+**Fixed: what a session could do**
+
+- Code that the reviewer ran could approve a pull request. A `verdict` and a `merge` count only when the reviewer typed the command itself, for a commit that it names.
+- `deny_read` held shell commands only, and `allowed_domains` was no hard limit. Both hold now.
+- A session had web tools, cloud schedules and messages to your other sessions. It has a fixed list of tools, and its subagents work in the same copy.
+- A session could change instruction files in lower folders and files in `.git`, or commit in another person's name. That is refused.
+- Links, other letter cases and merge commits got around protected files.
+- Secrets in your terminal's variables went along into a session. They stay out.
+- The setup command saw your keys and logins. In its sandbox it does not.
+
+**Fixed: what strangers could do**
+
+- An issue, a review or a comment that a stranger changed still counted as its author's. An issue now counts as the stranger's, and the others are left out.
+- Some commands showed a stranger's words to an agent: `gh issue view -R`, `gh api`, the titles of CI runs. They are refused, or shown without these words.
+- A stranger's comment could put a blocked issue back into the queue.
+- Everybody who can push could post the review status that counts. Now the agents' app and you can.
+
+**Fixed: setup and update**
+
+- `pulsar setup` ran the guard that lay in the repository. It runs its own, and a foreign guard stops it.
+- The plan shows the settings and agents that are there already, and the SHA-256 of the runner. Your yes counts for that plan only.
+- Setup, update and `pulsar verify` could write through a link of the repository. They do not.
+- `install.sh` takes the newest release, and checks its digest file when there is one.
+
+**Fixed: the control page**
+
+- An answer could go to a question that changed after you read it. It is refused.
+- Your computer notices a page state that it did not write, replaces it and tells you.
+- A broken request, or a result that could not be saved, held up the requests after it, also a pause.
+- An interview could pull a file into its prompt with `@`, and read an old copy of the repository.
+- What the page writes under your name on GitHub calls no person and no bot.
+
+**Fixed: reliability**
+
+- A question to GitHub with no answer could hold pulsar for ever. It has a time limit.
+- A pause stops everything that costs or writes, also in the middle of a setup. With a wrong name, `pulsar pause` fails.
+- Two agents on one computer could take the same issue one after the other.
+- One damaged file of a routine stopped all of them.
+
+**New**
+
+- `pulsar accept`: shows settings that somebody else changed, and lets this computer use them.
+- `pulsar unblock`: puts each blocked issue whose blockers are closed back into the queue.
+- `pulsar runs`: the CI's runs of a branch, and with `--log <id>` what failed in one.
+- `[trust] control`: who may drive pulsar from a control page. The names in `[trust] people` only give work and answers. An entry can be `login:id`.
+- The page lists the last requests, and marks those from other devices. `pulsar status` shows the computer's own list.
+- `pulsar doctor` finds more: workflows that may write, a guard that is not pulsar's, a missing second approval, an app on all repositories, and old pulsar files.
+- `pulsar verify --login` also tests four limits of the sandbox in a real session.
+- Once a day, the live page is compared with the installed one.
+- README: how to uninstall.
+
 ## 0.3.16 (2026-12-23)
 
 **Changed**

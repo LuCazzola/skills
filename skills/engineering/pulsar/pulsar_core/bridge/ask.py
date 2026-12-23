@@ -1,6 +1,7 @@
 """A question to a person has a shape that software checks: one short question, its context, and
 answers that say what follows from them. An agent asks with `pulsar ask`."""
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -9,7 +10,7 @@ import sys
 from pathlib import Path
 
 from . import about, core, show
-from .plain import cut, one_line, plain_text, why_of
+from .plain import cut, one_line, plain_text, quiet, why_of
 
 KINDS = ("yes-no", "choice", "text")
 YES_NO = ("Yes", "No")
@@ -178,6 +179,11 @@ def free_question(issue, body):
     return {"kind": "text", "title": cut(plain_text(title), TITLE_CHARS), "context": context, "options": [], "best": None}
 
 
+def sum_of(ask):
+    """The hash of what a question says. The page sends it with the answer, so an answer never goes to other words."""
+    return hashlib.sha1(json.dumps([ask["title"], ask["context"], ask["options"]]).encode(), usedforsecurity=False).hexdigest()
+
+
 def waiting_ask(issue, comments, policy):
     """The question of an issue that waits for a person, or None when a trusted person answered it
     already. Only the agents' own comments ask: a block that a stranger wrote is no question."""
@@ -266,4 +272,4 @@ def post_as_person(checkout, number, body, policy):
 
 
 def post_answer(checkout, number, value, login, policy):
-    post_as_person(checkout, number, f"Answer: {value}\n\n<sub>Answered by `{login}` on pulsar's control page.</sub>", policy)
+    post_as_person(checkout, number, f"Answer: {quiet(value)}\n\n<sub>Answered by `{login}` on pulsar's control page.</sub>", policy)

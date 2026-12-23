@@ -18,7 +18,7 @@ from pulsar_core.bridge import signin  # noqa: E402
 
 WEB = pathlib.Path(__file__).resolve().parents[1] / "web"
 TOKEN = "github_pat_" + "x1" * 20
-PASSWORD, CODE = "tide pool 47 Lamp", "ABCD2345"
+PASSWORD, CODE = "tide pool 47 Lamp", "ABCD2345EFGH"
 SHOTS = None
 HEAD = "c" * 40
 # The files of the example: two pictures and a clip, under the names that a real state repository gives them.
@@ -35,12 +35,12 @@ def state(**more):
     """A small state.json, each field of the contract present."""
     agent = {"id": "builder", "harness": "h1", "model": "m1", "effort": "high", "method": "lion", "methods": ["lion", "duo"], "max_minutes": 120, "max_tasks": 3}
     return {
-        "v": 1, "written": stamp(), "repo": "me/app", "runner": "0.2.0", "paused": False,
+        "v": 1, "written": stamp(), "repo": "me/app", "runner": "0.3.17", "paused": False,
         "available": {"agents": [{"id": "h1", "name": "Harness One", "ready": True, "why_not": "", "models": [{"id": "m1", "name": "Model One"}, {"id": "m2", "name": "Model Two"}], "efforts": ["high", "low"]},
                                  {"id": "h2", "name": "Harness Two", "ready": False, "why_not": "Not installed.", "models": [], "efforts": []}],
                       "accounts": [{"id": "a1", "name": "personal"}]},
         "asks": [{"id": "issue-12", "kind": "yes-no", "title": "May we?", "context": ["We tried it.", "It waits for you."], "media": None,
-                  "options": [{"text": "Yes", "effect": "It goes on."}, {"text": "No", "effect": "It stops."}], "best": 0, "url": "https://github.com/me/app/issues/12", "asked": stamp(9), "head": ""}],
+                  "options": [{"text": "Yes", "effect": "It goes on."}, {"text": "No", "effect": "It stops."}], "best": 0, "url": "https://github.com/me/app/issues/12", "asked": stamp(9), "head": "a" * 40}],
         "constellations": [{"id": "nightly", "does": "Builds.", "on": True, "by_hand": False, "schedule": "*-*-* 22:30:00", "timezone": "", "next": "", "rounds": 3,
                             "loop": ["builder", "reviewer"], "agents": [agent, {**agent, "id": "reviewer", "methods": ["lion"]}], "running": None}],
         "milestones": [{"number": 7, "short": "Fast", "title": "", "plain": "It is fast.", "done_when": ["It is."], "done": 1, "total": 2, "due": "2027-02-21", "url": "https://github.com/me/app/milestone/7"}],
@@ -136,7 +136,7 @@ class GitHub:
 
 
 # The requests of the contract: the keys of each, and nothing else.
-KEYS = {"pause": "", "resume": "", "answer": "ask value", "set": "constellation agent key value", "run-once": "constellation", "restless": "constellation until prefer",
+KEYS = {"pause": "", "resume": "", "answer": "ask value head", "set": "constellation agent key value", "run-once": "constellation", "restless": "constellation until prefer",
         "stop": "constellation", "constellation-add": "constellation does agents schedule", "constellation-agents": "constellation agents", "constellation-remove": "constellation", "constellation-back": "constellation", "rank": "order", "milestone-close": "number", "milestone-due": "number due", "talk-start": "talk about wish", "talk-answer": "talk count value", "talk-create": "talk", "talk-cancel": "talk", "ask-about": "item text at"}
 
 
@@ -196,7 +196,7 @@ class Case(unittest.TestCase):
         page.type("input[name=password]", pin)
         page.press("Unlock")
 
-    def sent(self, page, github, count=1):
+    def sent(self, page, github, count=1, lacks=()):
         """Waits until GitHub holds this many requests, and gives the last one, checked against the contract."""
         for _ in range(300):
             if len(github.requests) >= count:
@@ -204,7 +204,7 @@ class Case(unittest.TestCase):
             page.js("new Promise(done => requestAnimationFrame(done))")
         self.assertEqual(len(github.requests), count)
         body = github.requests[-1]
-        self.assertEqual(set(body), {"v", "id", "made", "do", *KEYS[body["do"]].split()})
+        self.assertEqual(set(body), {"v", "id", "made", "do", *KEYS[body["do"]].split()} - set(lacks))
         self.assertEqual(body["v"], 1)
         self.assertRegex(body["made"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d")
         self.assertEqual(github.wrong, [])
@@ -242,6 +242,12 @@ class Logic(Case):
         for bad in ("null", "[]", "{v: 2}", "'x'"):
             self.assertEqual(self.run_js(f"try {{ l.read({bad}); return 'read' }} catch (e) {{ return e.kind }}"), "version")
 
+    def test_a_name_that_every_table_has_is_no_word_of_ours(self):
+        self.assertEqual(self.run_js("return ['__proto__', 'constructor', 'toString', 'a'].map(k => l.word({a: 1}, k) ?? null)"), [None, None, None, 1])
+        name = "a" * 64
+        for kind in ("svg", "html", "constructor", "__proto__"):
+            self.assertEqual(self.run_js(f"return l.read({{v: 1, asks: [{{id: 'a', media: {{kind: 'image', file: '{name}.{kind}'}}}}]}}).asks[0].media"), None)
+
     def test_hidden_direction_characters_are_taken_out(self):
         self.assertEqual(self.run_js(r"return l.read({v: 1, repo: 'a\u202eb\u0000c\u2066d'}).repo"), "abcd")
 
@@ -267,8 +273,8 @@ SIGNED = "!!document.querySelector('nav')"
 class Signing(Case):
     """How a sign-in comes in, and what of it can be found afterwards."""
 
-    def came(self, github=None, path="/", typed="abcd-2345", **more):
-        """The page, opened with the address of the QR code, and the 8 characters."""
+    def came(self, github=None, path="/", typed="abcd-2345-efgh", **more):
+        """The page, opened with the address of the QR code, and the characters."""
         page = self.open(f"{path}#{sealed(**{k: more.pop(k) for k in ('token', 'ends') if k in more})}", github or GitHub(), **more)
         self.type_code(page, typed)
         return page
@@ -288,13 +294,13 @@ class Signing(Case):
     def test_the_code_signs_in_and_leaves_nothing_in_the_clear(self):
         github = GitHub()
         page = self.open(f"/#{sealed()}", github)
-        page.says("Type the 8 characters")
+        page.says("Type the 12 characters")
         self.assertEqual((page.asked, page.js("location.hash")), ([], ""))
         self.assertEqual([e for e in page.call("Page.getNavigationHistory")["entries"] if "#" in e["url"]], [], "the sign-in is still in the tab's history")
-        self.type_code(page, "ABCD2346")
+        self.type_code(page, "ABCD2345EFGJ")
         page.says("Those are not the characters")
         self.assertEqual(page.asked, [])
-        self.type_code(page, "abcd 2345")
+        self.type_code(page, "abcd 2345 efgh")
         page.says("You sign in as me.")
         self.nowhere(page)
         self.new_password(page)
@@ -553,7 +559,7 @@ class Signing(Case):
 
     def test_the_app_of_an_iphone_gets_a_copy_that_is_encrypted(self):
         page = self.open(f"/#{sealed()}", GitHub())
-        page.says("Type the 8 characters")
+        page.says("Type the 12 characters")
         self.assertNotIn("Add to Home Screen", page.text())
         page.js("Object.defineProperty(navigator, 'standalone', {value: false}); Object.defineProperty(navigator, 'clipboard', {value: {writeText: async t => { window.clip = t; }}}); dispatchEvent(new Event('resize'))")
         page.press("Copy the sign-in")
@@ -838,6 +844,20 @@ class Computers(Case):
         page, _ = self.signed(old, "/#stars")
         self.assertEqual(page.js("document.querySelectorAll('.map').length"), 1, "after 30 days it is no part of the project")
 
+    def test_a_new_computer_shows_nothing_and_gets_nothing_before_the_yes(self):
+        """Who has the page's token can add one."""
+        github = self.two()
+        theirs = github.states.pop(self.B)
+        page, github = self.signed(github, "/#stars")
+        page.wait("document.querySelectorAll('.map').length === 1")
+        github.states[self.B] = theirs
+        github.edition += 1
+        page.js("window.skip = 11 * 6e4; 1")  # the page looks for new places every 10 minutes
+        page.says("A new computer, “Rigel”, writes here.")
+        self.assertEqual(page.js("document.querySelectorAll('.map').length"), 1)
+        page.press("Yes, it is mine")
+        page.wait("document.querySelectorAll('.map').length === 2")
+
     def test_a_computer_with_the_version_before_beside_it(self):
         github = self.two()
         github.states = {"me/app": state(written=stamp(1)), self.A: github.states[self.A]}
@@ -870,7 +890,7 @@ class Asking(Case):
         self.assertFalse(page.js(ready))
         self.assertEqual(github.requests, [])
         self.confirm(page, "Yes")
-        self.assertEqual(self.sent(page, github), {"do": "answer", "ask": "issue-12", "value": "yes"})
+        self.assertEqual(self.sent(page, github), {"do": "answer", "ask": "issue-12", "value": "yes", "head": "a" * 40})
         self.assertFalse(page.js("[...document.querySelectorAll('button')].some(b => b.textContent === 'Undo')"))
         page.says("You are done.")
         self.assertEqual(page.js("document.querySelector('#toast').textContent"), "", "the next question, and no message in the way")
@@ -930,7 +950,8 @@ class Asking(Case):
     def test_the_only_request_about_a_merge_is_not_now(self):
         page, github = self.signed(self.ask(**self.MERGE))
         page.press("Not now")
-        self.assertEqual(self.sent(page, github), {"do": "answer", "ask": "merge-3", "value": "no"})
+        asked = github.states["me/app"]["asks"][0]
+        self.assertEqual(self.sent(page, github), {"do": "answer", "ask": "merge-3", "value": "no", "head": asked["head"]})
         # Also with another kind in the data, and from the code itself.
         page, github = self.signed(self.ask(**{**self.MERGE, "kind": "yes-no"}))
         page.says("Not now")
@@ -973,9 +994,9 @@ class Asking(Case):
     def test_undo_sends_nothing_and_takes_the_change_back(self):
         page, github = self.signed()
         page.press("Pause")
-        page.says("Nothing starts until you resume.")
+        page.says("Your computer pauses when it has your request.")
         page.press("Undo")
-        page.wait("!document.body.innerText.includes('Nothing starts')")
+        page.wait("!document.body.innerText.includes('Your computer pauses')")
         page.js("new Promise(done => setTimeout(done, 15000))")
         self.assertEqual(github.requests, [])
 
@@ -1204,6 +1225,59 @@ class Reporting(Case):
         self.assertEqual(self.sent(page, github, 2), {"do": "ask-about", "item": "r1", "text": "Second?", "at": None})
 
 
+class Requests(Case):
+    def test_a_request_that_somebody_replaced_is_told(self):
+        """The result is of this id, and of another file than the one that this device sent."""
+        page, github = self.signed(path="/#now")
+        page.press("Pause")
+        self.sent(page, github)
+        one = {"id": github.requests[0]["id"], "ok": True, "text": "Resumed.", "when": stamp(), "do": "resume", "by": "me", "sum": "0" * 40}
+        github.change(results=[one])
+        page.says("somebody put another one in its place")
+        self.tab(page, "work")
+        page.wait("document.body.textContent.includes('Not this device')")
+
+    def test_a_result_of_the_request_itself_ends_it(self):
+        page, github = self.signed(path="/#now")
+        page.press("Pause")
+        self.sent(page, github)
+        body = json.dumps(github.requests[0], ensure_ascii=False, separators=(",", ":")).encode()
+        one = {"id": github.requests[0]["id"], "ok": True, "text": "Paused.", "when": stamp(), "do": "pause", "by": "me", "sum": hashlib.sha1(b"blob %d\0" % len(body) + body).hexdigest()}
+        github.change(paused=True, results=[one])
+        page.wait("!!document.querySelector('.top button')?.textContent.includes('Resume')")
+        self.tab(page, "work")
+        page.wait("document.body.textContent.includes('This device')")
+        self.assertNotIn("in its place", page.js("document.body.textContent"))
+
+    def test_the_hash_is_that_of_git(self):
+        page = self.open()
+        body = {"v": 1, "text": "è un'altra"}
+        said = page.js(f"import('/js/logic.js').then(l => l.sum({json.dumps(body)}))")
+        data = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
+        self.assertEqual(said, hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest())
+
+    def test_the_last_requests_are_listed_and_a_strange_one_is_marked(self):
+        """Who has the token can send one too, and then nothing else on the page tells it."""
+        others = [{"id": "o1", "ok": True, "text": "Resumed.", "when": stamp(60), "do": "resume", "by": "me"}, {"id": "o2", "ok": False, "text": "No.", "when": stamp(90), "do": "", "by": "mallory"},
+                  {"id": "o3", "ok": True, "text": "From a runner without times."}]
+        page, github = self.signed(GitHub(me__app=state(results=others)), "/#now")
+        page.press("Pause")
+        self.sent(page, github)
+        github.change(paused=True, results=[*others, {"id": github.requests[0]["id"], "ok": True, "text": "Paused.", "when": stamp(), "do": "pause", "by": "me"}])
+        page.wait("!!document.querySelector('.top button')?.textContent.includes('Resume')")
+        rows = "[...document.querySelectorAll('.rest > details')].find(d => d.firstChild.textContent === 'Last requests')?.querySelectorAll('.row')"
+        read = f"[...({rows} ?? [])].map(r => [r.querySelector('b').textContent, r.querySelector('small').textContent.split('. ').slice(1).join('. '), r.lastChild.textContent])"
+        want = [["Pause", "Paused.", "This device"], ["Resume", "Resumed.", "Not this device"], ["A request that was not read", "Refused. No.", "Not this device: mallory"]]
+        self.tab(page, "work")
+        page.wait(f"{rows}?.length === 3")
+        self.assertEqual(page.js(read), want)
+        page.go(self.address + "/")
+        self.unlock(page)
+        page.wait("!!document.querySelector('nav')")
+        self.tab(page, "work")
+        self.assertEqual(page.js(read), want, "the device remembers what it sent")
+
+
 class Steering(Case):
     def running(self, **more):
         return {**state()["constellations"][0], "running": {"agent": "builder", "since": stamp(3), "does": "Writes the parser.", "url": "https://github.com/me/app/issues/4", "restless_until": None, "stopping": False, **more}}
@@ -1211,11 +1285,24 @@ class Steering(Case):
     def test_pause_and_resume(self):
         page, github = self.signed()
         page.press("Pause")
-        page.says("Nothing starts until you resume.")
+        page.says("Your computer pauses when it has your request.")
         self.assertEqual(self.sent(page, github), {"do": "pause"})
+        page.says("Pausing")
+        self.assertNotIn("Nothing starts until you resume.", page.text(), "the computer did not say so yet")
         github.result(paused=True)
+        page.says("Nothing starts until you resume.")
         page.press("Resume")
+        page.says("The agents go on when your computer has your request.")
         self.assertEqual(self.sent(page, github, 2), {"do": "resume"})
+
+    def test_an_older_computer_gets_the_requests_that_it_knows(self):
+        """Everybody has the newest page at once, and a runner from before 0.3.17 refuses a key that it does not know."""
+        for runner, head in (("0.3.16", False), ("0.2.9", False), ("", False), ("0.3.17", True), ("0.10.0", True), ("1.0.0", True)):
+            with self.subTest(runner):
+                page, github = self.signed(GitHub(me__app=state(runner=runner)))
+                page.press("Yes")
+                page.press("Confirm")
+                self.assertEqual(self.sent(page, github, lacks=() if head else ("head",)), {"do": "answer", "ask": "issue-12", "value": "yes", **({"head": "a" * 40} if head else {})})
 
     def test_each_setting(self):
         page, github = self.signed()
@@ -1610,7 +1697,7 @@ class Safety(Case):
         full["tasks"] = full["merged"] = [{"number": 1, "title": "a", "state": "a", "when": "a", "url": "a"}]
         full["runs"] = [{"constellation": "a", "started": "a", "ended": "a", "outcome": "a", "line": "a", "cost_usd": 1, "sessions": [{"agent": "a", "line": "a", "cost_usd": 1}]}]
         full["talks"] = [{"id": "a", "about": "a", "wish": "a", "status": s, "count": 1, "why": "a", "ask": {"kind": "choice", "title": "a", "options": [{"text": "a", "effect": "a"}], "best": 0}, "draft": {"short": "a", "plain": "a", "done_when": ["a"], "due": "a", "tasks": 1}} for s in ("asking", "draft", "failed", "thinking")]
-        full["results"] = [{"id": "a", "ok": True, "text": "a"}]
+        full["results"] = [{"id": "a", "ok": True, "text": "a", "when": "a", "do": "a", "by": "a"}, {"id": "b", "ok": False, "text": "a", "when": "a", "do": "constructor", "by": "a"}]
         for text in EVIL:
             page, github = self.signed(GitHub(me__app={**self.poison(full, text), "v": 1}))
             for tab in ("now", "stars", "report", "work", "work/7"):

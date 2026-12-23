@@ -41,6 +41,11 @@ def page_setup():
         return {}
 
 
+def damaged():
+    """Whether there is a file of the page's setup that says nothing: that is not the same as no page."""
+    return setup_file().exists() and not page_setup()
+
+
 def page_on(repo):
     return repo in page_setup().get("repos", [])
 
@@ -75,6 +80,7 @@ class StateBox:
     def __init__(self, full):
         self.full = full
         self.folder = core.STATE / "page" / core.slug(full) / "state.git"
+        self.odd = []
 
     def git(self, *args, env=None, data=None, check=True):
         command = ["git", "-C", str(self.folder), "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential", *args]
@@ -101,8 +107,18 @@ class StateBox:
             raise BoxError(f"GitHub answered {status} for {self.full}")
         return answer["object"]["sha"], tag
 
+    def wrote_here(self):
+        """Whether this computer wrote into this very repository before, by its own note and GitHub's number of it.
+        What lies in the repository now proves nothing: who has the page's token can replace it all."""
+        try:
+            noted = (self.folder.parent / "wrote").read_text().strip()
+        except OSError:
+            return False
+        status, _, about = ask_github(f"repos/{self.full}")
+        return status == 200 and isinstance(about, dict) and noted == str(about.get("id"))
+
     def private(self):
-        """Raise unless GitHub says that the repository is private, now."""
+        """Raise unless GitHub says that the repository is private, now. Returns GitHub's number of it."""
         status, _, about = ask_github(f"repos/{self.full}")
         if status != 200 or not isinstance(about, dict):
             raise BoxError(f"{self.full} cannot be read (GitHub answered {status}), so nothing is written")
@@ -110,6 +126,7 @@ class StateBox:
             raise BoxError(f"{self.full} is not private, so nothing is written: make it private on GitHub")
         if (about.get("full_name") or "").lower() != self.full.lower():
             raise BoxError(f"{self.full} is now {about.get('full_name')}: give it its name again on GitHub")
+        return about.get("id")
 
     def fetch(self):
         """The commit of the branch, with its history; "" when the repository is empty."""
@@ -123,9 +140,12 @@ class StateBox:
         self.git("fetch", "-q", "--no-tags", url, f"+refs/heads/{BRANCH}:refs/state/{BRANCH}")
         return self.out("rev-parse", f"refs/state/{BRANCH}")
 
-    def files(self, head):
-        """{path: blob} of the commit. A repository that holds anything else than pulsar's own files
-        is somebody's work: its history is never replaced."""
+    def files(self, head, ours=()):
+        """{path: blob} of the commit. A repository without pulsar's README is somebody's work: its history is never
+        replaced. `ours`: blobs that this computer wrote there, which show that it is pulsar's when its README was changed.
+        `odd` keeps the names of the files that pulsar does not know. They stay, and they stop nothing: who has the page's
+        token could stop the page with one of them."""
+        self.odd = []
         if not head:
             return {}
         found = {}
@@ -134,9 +154,9 @@ class StateBox:
                 (mode, kind, blob), path = line.split("\t", 1)[0].split(), line.split("\t", 1)[1]
                 found[path] = blob if mode in ("100644", "100755") and kind == "blob" else ""
         readme = self.read(found["README.md"]).decode(errors="replace") if found.get("README.md") else ""
-        odd = [p for p in found if p != "README.md" and not re.fullmatch(r"[\w.-]+/[\w.-]+/(state\.json|(requests|media)/[^/]+)", p)]
-        if odd or (found and not readme.startswith(MARK)):
-            raise BoxError(f"{self.full} holds other files than pulsar's ({(odd or ['README.md'])[0][:80]}), so nothing is written: "
+        self.odd = [p for p in found if p != "README.md" and not re.fullmatch(r"[\w.-]+/[\w.-]+/(state\.json|(requests|media)/[^/]+)", p)]
+        if found and not readme.startswith(MARK) and not set(ours) & set(found.values()) and not self.wrote_here():
+            raise BoxError(f"{self.full} is not pulsar's own ({(self.odd or ['README.md'])[0][:80]}), so nothing is written: "
                            "give pulsar a repository of its own")
         return found
 
@@ -153,8 +173,8 @@ class StateBox:
         """Push `files` with `changes` ({path: bytes, or None to delete}) in place of `head`, only
         if the branch is still at `head`: else Moved, and nothing changed. While a request that was
         not handled is in it, the new commit keeps its history: the history says who pushed it."""
-        self.private()
-        files = {"README.md": self.store(README.encode()), **files}
+        number = self.private()
+        files = {**files, "README.md": self.store(README.encode())}
         for path, data in changes.items():
             if data is None:
                 files.pop(path, None)
@@ -163,6 +183,7 @@ class StateBox:
         waits = any("/requests/" in path for path in files)
         commit = self.commit(files, "pulsar state", *(["-p", head] if head and waits else []))
         self.push(head, commit)
+        core.write_whole(self.folder.parent / "wrote", f"{number}\n")
         self.git("gc", "--auto", "-q", check=False)
         return commit
 
@@ -189,7 +210,9 @@ class StateBox:
 
     def added_by(self, head, path, blob):
         """The commit that added a file: exactly one new file, on top of one commit. "" when the
-        history says anything else."""
+        history says anything else, or when somebody put another file in its place later."""
+        if len(self.out("log", "--format=%H", head, "--", path).split()) != 1:
+            return ""
         commit = self.out("log", "-1", "--format=%H", head, "--", path)
         if not commit or len(self.out("rev-list", "--parents", "-1", commit).split()) != 2:
             return ""

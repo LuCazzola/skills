@@ -9,18 +9,20 @@ import re
 import sys
 import time
 
-from .. import locks
+from .. import locks, pause, spend
 from . import core, folder, inbox, load, save, show, signin, site, state, talks, trouble, utc
-from .plain import why_of
-from .statebox import BoxError, Moved, StateBox, agents_reach, ask_github, page_on, page_setup, setup_file
+from .plain import plain_text, why_of
+from .statebox import BoxError, Moved, StateBox, agents_reach, ask_github, damaged, page_on, page_setup, setup_file
 
 ALIVE_SECONDS = 8 * 60       # state.json is written again after this time, changed or not: the page shows the last sign of life
 TALK_SECONDS = float(os.environ.get("PULSAR_TALK_LOOK") or 5)
 PLANNER_QUIET = float(os.environ.get("PULSAR_PLANNER_QUIET") or 60)  # several answers in a row start one planner
 SEND_BYTES = 24_000_000  # of new pictures in one commit, so that a slow line does not hold the state up
 TIMER = "page"
+LOOK_HOURS = 6  # one look at most, with the interview in it: then the timer starts a new one
 STATE_REPO = "pulsar-state"  # the page looks for this name, in the account of its token
 AGAIN_SECONDS = 5 * 60       # after a repository could not be read, the time to the next try
+STRANGE_DAYS = 3             # so long the page says that somebody changed its state
 SOON_SECONDS = 10 * 60       # so long a request that waits makes the loop look each few seconds; then each minute
 # What can go wrong with one repository, or with GitHub. None of it may stop the others.
 FAULTS = (BoxError, core.ConnectorError, core.AppError, RuntimeError, ValueError, OSError, KeyError, TypeError, AttributeError, SystemExit)
@@ -70,14 +72,20 @@ def computers_in(box, blob):
         return []
 
 
+def blob_of(data):
+    """The name that git gives to this content."""
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
 def digest(data):
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
 def runs_mark(repo):
-    """Changes when a session starts or ends, so GitHub's part is read again after each one."""
+    """Changes when a session starts or ends, so GitHub's part is read again after each one. Also after an update:
+    what an older pulsar kept has another form."""
     marks = [f"{r['id']}:{(core.run_dirs(r['id']) or [''])[-1]}:{(core.last_meta(r['id']) or {}).get('ended')}" for r in core.all_routines(repo)]
-    return digest(marks)
+    return digest([core.VERSION, *marks])
 
 
 def answered_there(repo, known):
@@ -108,7 +116,10 @@ def github_part(repo, url, again=False):
             its_own_end(error)
             save(note, dict(known, failed=time.time()))
             trouble.note(repo, "github", f"This computer cannot read {full_of(url)}, so the tasks and questions here can be old. {why_of(error)}")
-    return load(path, state.EMPTY)
+    found = load(path, state.EMPTY)  # a question that 0.3.16 read has no `head`, so no answer could name it: it waits for the next read
+    if not isinstance(found.get("asks"), list) or not all(isinstance(ask, dict) for ask in found["asks"]):
+        found = state.EMPTY
+    return dict(found, asks=[ask for ask in found["asks"] if ask.get("head")])
 
 
 def planner_soon(repo):
@@ -116,10 +127,10 @@ def planner_soon(repo):
     that agent works, not over the day's budget. Then it waits, and is not forgotten."""
     note = folder(repo) / "planner.json"
     since = load(note, {}).get("since")
-    if since is None or time.time() - since < PLANNER_QUIET or core.pause_flag(repo).exists():
+    if since is None or time.time() - since < PLANNER_QUIET or pause.on(repo):
         return False
     planner = talks.planner_of(repo)
-    if not planner.get("id") or core.over_budget(planner, 0):
+    if not planner.get("id") or spend.over(repo):
         return False
     held = lock_of(f"{planner['id']}.lock", wait=False)
     if held is None:
@@ -145,16 +156,21 @@ class Look:
         fresh = {}
         if asked:
             head = self.box.fetch()
-            files = self.box.files(head)
+            files = self.box.files(head, self.blobs())
+            new = self.newcomers(repos, files)
             for repo in repos:
                 place = place_of(url_of(repo))
+                self.tell_odd(repo, files, new)
+                if self.strange(files, place):
+                    self.tell_strange(repo)
+                    self.memory.get("marks", {}).pop(repo, None)  # so it is written again now
                 if any(p.startswith(f"{place}/requests/") for p in files):
                     with self.apart(repo, "requests", f"Your requests for {full_of(url_of(repo))} wait"):
                         policy = core.policy_of(core.base_clone(repo, url_of(repo)))
                         gone, fresh[repo] = inbox.handle(self.box, repo, place, head, files, policy)
                         self.memory.setdefault("delete", []).extend(gone)
                         self.keep()
-            self.memory["head"] = head
+            self.memory.update(head=head, blobs_at=head)
             self.waits(self.left(repos, files))
         near = False
         for repo in repos:
@@ -193,6 +209,46 @@ class Look:
     def keep(self):
         save(self.file, self.memory)
 
+    def ours(self):
+        """{place: [blobs]} of each state.json as this computer wrote it, the last one at the end. A pulsar from
+        before 0.3.17 writes too, and notes the commit alone: then nothing is known."""
+        return self.memory.get("blobs", {}) if self.memory.get("blobs_at") == self.memory.get("head") else {}
+
+    def strange(self, files, place):
+        """Whether the state.json there is not the one that this computer wrote. The page's token may write in this
+        repository, so who has it can change what the person reads."""
+        known = self.ours().get(place)
+        pictures = self.memory.get("pictures", {})
+        return bool(known) and (files.get(f"{place}/state.json") not in known or any(
+            files[p] != pictures[p] for p in files if p.startswith(f"{place}/media/") and p in pictures))
+
+    def blobs(self):
+        """Every blob of `ours`: one of them in the repository says that it is pulsar's."""
+        return {blob for blobs in self.memory.get("blobs", {}).values() for blob in blobs}
+
+    def newcomers(self, repos, files):
+        """The places of a state.json that were not there before and are not this computer's: of another computer, or
+        of a project that is not here."""
+        there = {p.removesuffix("/state.json") for p in files if p.count("/") == 2 and p.endswith("/state.json")}
+        before = self.memory.get("all_places")
+        self.memory["all_places"] = sorted({*(before or []), *there})
+        return sorted(there - {*(before or []), *(place_of(url_of(r)) for r in repos)}) if before is not None else []
+
+    def tell_odd(self, repo, files, new):
+        """What stands in the state repository and is not from pulsar, or from a computer that was not there before."""
+        odd = self.box.odd
+        trouble.note(repo, "odd", f"{self.box.full} holds {len(odd)} file{'s' * (len(odd) > 1)} that pulsar did not write, such as `{plain_text(odd[0])[:60]}`. "
+                     "Pulsar leaves them alone. If you did not put them there, delete the tokens of the page on GitHub: " + signin.TOKENS if odd else "")
+        if new:
+            names = [plain_text(str(c.get("name") or ""))[:40] for p in new for c in computers_in(self.box, files.get(f"{p}/state.json"))]
+            trouble.note(repo, "computer", f"A computer that was not there before writes to this page{': ' + ', '.join(names[:3]) if any(names) else ''}, "
+                         f"for {', '.join(sorted({plain_text(re.sub(r'[.][0-9a-f]{32}/', '/', p))[:60] for p in new})[:3])}. If it is not yours, "
+                         f"delete the tokens of the page on GitHub: {signin.TOKENS}", 1)
+
+    def tell_strange(self, repo):
+        trouble.note(repo, "strange", "Somebody else changed what this page showed, and this computer wrote it again. If it was not you, "
+                     f"delete the tokens of the page on GitHub: {signin.TOKENS}", STRANGE_DAYS)
+
     def before(self, repos, files):
         """What this computer wrote where 0.2 kept its state. The same folder of another computer is left alone."""
         old = set()
@@ -201,15 +257,23 @@ class Look:
                 old |= {path for path in files if path.startswith(f"{full}/")}
         return old
 
+    def picture(self, path, here):
+        """The blob of a picture. Its name is the hash of what it holds, so the blob never changes."""
+        known = self.memory.setdefault("pictures", {})
+        if path not in known:
+            known[path] = blob_of(here.read_bytes())
+        return known[path]
+
     def new_files(self, files, media):
-        """({path: bytes} of the pictures that the state names and the repository lacks, whether more are left)."""
+        """({path: bytes} of the pictures that the state names and the repository lacks or holds changed, whether more are left)."""
         new, room = {}, SEND_BYTES
         for path, here in ((p, h) for named in media.values() for p, h in sorted(named.items())):
-            if path in files or not here.is_file():
+            if not here.is_file() or path in files and files[path] == self.picture(path, here):
                 continue
             if new and here.stat().st_size > room:
                 return new, True
             new[path] = here.read_bytes()
+            self.picture(path, here)
             room -= len(new[path])
         return new, False
 
@@ -243,10 +307,23 @@ class Look:
         stamp = utc()
         changes = {f"{place}/state.json": json.dumps(dict(data, written=stamp, computers=[dict(c, seen=stamp) for c in data["computers"]]), ensure_ascii=False).encode()
                    for place, data in built.items()}
-        pictures = True
+        pictures, known = True, dict(self.ours())
+        sent = {place: self.box.store(changes[f"{place}/state.json"]) for place in built}
         for _ in range(6):
             head = self.box.fetch()
-            files = self.box.files(head)
+            files = self.box.files(head, self.blobs())
+            came = self.newcomers(repos, files)  # since the look began
+            for repo in repos:
+                place = place_of(url_of(repo))
+                self.tell_odd(repo, files, came)
+                if self.strange(files, place):  # changed since the look began
+                    self.tell_strange(repo)
+                    files[f"{place}/state.json"] = known[place][-1]
+            # Before the push, the one that is there and the one that goes out: a push that fails, a lost answer or a
+            # stop in between makes neither a strange one.
+            self.memory.update(blobs={**known, **{place: [files[f"{place}/state.json"], blob] for place, blob in sent.items() if place in known}},
+                               blobs_at=self.memory.get("head"))
+            self.keep()
             gone |= self.before(repos, files)
             new, left = self.new_files(files, media) if pictures else ({}, False)
             old = [path for place, named in media.items() for path in files if path.startswith(f"{place}/media/") and path not in named]
@@ -263,7 +340,10 @@ class Look:
             raise BoxError("the state repository moves all the time: the next look writes")
         self.waits(self.left(repos, files))
         # `more`: the rest of the pictures goes with the next look, at once.
-        self.memory.update(head=commit, written=time.time(), marks=marks, delete=[], more=left)
+        named = {path for of_place in media.values() for path in of_place}
+        self.memory["pictures"] = {p: blob for p, blob in self.memory.get("pictures", {}).items() if p in named or not p.startswith(tuple(f"{place}/" for place in media))}
+        self.memory.update(head=commit, blobs_at=commit, written=time.time(), marks=marks, delete=[], more=left,
+                           blobs={**known, **{place: [blob] for place, blob in sent.items()}})
         self.keep()
 
 
@@ -283,6 +363,8 @@ def write_state(repo):
 
 def cmd_look(_args):
     """One look; while a talk is open, a look each few seconds. The timer starts it each minute."""
+    if damaged():
+        core.die(f"the control page: {setup_file()} cannot be read. Set up the page again with `pulsar page`")
     if not page_setup().get("repos"):
         return
     held = lock_of("page.lock", wait=False)
@@ -293,6 +375,7 @@ def cmd_look(_args):
         try:
             near = look.once()
             renew_site()
+            check_page()
             trouble.outage_file().unlink(missing_ok=True)
         except FAULTS as error:  # GitHub does not answer, most often
             its_own_end(error)
@@ -357,8 +440,11 @@ def release(box, place):
     try:
         for _ in range(6):
             head = box.fetch()
-            files = box.files(head)
+            look = Look(box)
+            files = box.files(head, look.blobs())
             old = {path: None for path in files if path.startswith(f"{place}/")}
+            if look.memory.get("blobs", {}).pop(place, None):  # it is gone by our own hand
+                look.keep()
             try:
                 return box.replace(head, files, old) if old else None
             except Moved:
@@ -422,9 +508,11 @@ def connect(args, repo, url, now):
     full = f"{me['login']}/{STATE_REPO}"
     if full.lower() == full_of(url).lower():
         core.die(f"{full} is the page's own repository: it gets no agents")
+    from .. import consent
     base = core.base_clone(repo, url)
+    waits = consent.check(repo, base)  # the person's own change of `[trust]` is taken here
     trusted = core.may(me, core.policy_of(base), "control")
-    step(trusted, "your login is trusted in this repository", "" if trusted else f"name {me['login']} in `[trust] people` of .skills/pulsar/config.toml")
+    step(trusted, "your login may control pulsar in this repository", "" if trusted else waits or f"name {me['login']} in `[trust] control` of .skills/pulsar/config.toml")
     box = StateBox(full)
     status, _, about = ask_github(f"repos/{full}")
     if status == 404:
@@ -451,7 +539,7 @@ def connect(args, repo, url, now):
     finally:
         held.close()
     step(repo in Look(box).memory.get("marks", {}), "the state is written", f"{place_of(url)}/state.json")
-    core.connectors.timer().install(TIMER, [core.INSTALLED, "page-look"], {"PATH": core.unit_path()}, "*-*-* *:*:00", exact=True)
+    core.connectors.timer().install(TIMER, [core.INSTALLED, "page-look"], {"PATH": core.unit_path()}, "*-*-* *:*:00", exact=True, hours=LOOK_HOURS)
     step(True, "this computer looks for requests each minute")
     return full
 
@@ -467,13 +555,14 @@ def own_site(args, here):
 
 
 def renew_site():
-    """After an update of pulsar, the page that pulsar hosts gets the new files, with no step of a person."""
+    """After an update of pulsar, the page that pulsar hosts gets the new files, with no step of a person.
+    Only the installed version does that: a checkout that somebody runs by hand publishes nothing alone."""
     now, clock = page_setup(), time.time()
     if not now.get("site"):
         return
     try:
         stamp = site.stamp_of(site.files_of(now["site"]))
-        old = stamp != now.get("site_files")
+        old = stamp != now.get("site_files") and core.ME == core.INSTALLED
         if clock - now.get("site_looked", 0) < (3600 if old else 86400):
             return
         write_setup({**now, "site_looked": clock})
@@ -488,6 +577,33 @@ def renew_site():
         said = f"The page at {now.get('address')} was not brought up to date: {why_of(error)}"
     for repo in now.get("repos", []):
         trouble.note(repo, "site", said)
+
+
+def live_file():
+    return core.STATE / "page" / "live.json"
+
+
+def check_page():
+    """Once a day: whether the page that this computer's phones open holds the files of this version. Who can
+    change them could read the token. A first difference is looked at again after an hour, because GitHub
+    can show the old files for some minutes. Without an answer, nothing is said, and it tries again after an hour."""
+    now, known, clock = page_setup(), load(live_file(), {}), time.time()
+    address = now.get("address") or site.SHARED
+    known = known if known.get("address") == address and known.get("version") == core.VERSION else {}
+    if os.environ.get("PULSAR_NO_PAGE_CHECK") or clock - known.get("at", 0) < (86400 if known.get("sure") else 3600):
+        return
+    found = {"address": address, "version": core.VERSION, "at": clock, "sure": False, "said": known.get("said", ""), "other": known.get("other", ""), "seen": known.get("seen", False)}
+    save(live_file(), found)  # first: a fault does not make each look try again
+    try:
+        odd, other = site.changed(address, now.get("site") or (site.SHARED_BY if address == site.SHARED else ""))
+    except Exception as error:  # noqa: BLE001 - no line, or a line that breaks: the look itself goes on
+        print(f"the page at {address} was not compared: {why_of(error)}", file=sys.stderr)
+        return
+    said = (f"The page at {address} is not the one of pulsar {core.VERSION}: {signin.names(odd)} differ{'s' * (len(odd) == 1)}. Do not sign in there. "
+            + ("If you did not change it, delete the page's tokens on GitHub: " + signin.TOKENS)) if odd and known.get("seen") else ""
+    save(live_file(), dict(found, sure=not odd or bool(said), said=said, other=other, seen=bool(odd)))
+    for repo in now.get("repos", []):
+        trouble.note(repo, "live", said)
 
 
 def say_once_what_is_double(repo):
@@ -506,6 +622,13 @@ def doctor_lines(repo, url):
     if not page_on(repo):
         return [(None, "the control page", "not set up here: `pulsar page`")]
     out, full = [], page_setup()["state_repo"]
+    try:
+        login = full.split("/")[0]
+        good = core.may(ask_github("user")[2], core.policy_of(core.base_clone(repo, url)), "control")
+        out.append((good, "your login may control pulsar in this repository", "" if good else f"the page's requests are refused. Name {login} in `[trust] control` of .skills/pulsar/config.toml"))
+    except FAULTS as error:
+        its_own_end(error)
+        out.append((None, "your login may control pulsar in this repository", f"not known: {why_of(error)}"))
     box = StateBox(full)
     try:
         box.private()
@@ -532,4 +655,8 @@ def doctor_lines(repo, url):
         except BoxError as error:
             out.append((False, "nothing else is at the page's address", f"not known: {error}"))
     out.append((True, "the page's address", address or site.SHARED))
+    live = load(live_file(), {})
+    out.append((False if live.get("said") else True if live.get("sure") and not live.get("other") else None, "the page has the files of this version",
+                live.get("said") or (f"it is of pulsar {live['other']}, and this computer has {core.VERSION}: it cannot be compared" if live.get("other") else
+                                     "" if live.get("sure") else "not compared yet")))
     return out
