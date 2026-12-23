@@ -17,7 +17,7 @@ cat > "$TMP/bin/claude" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$@" > "$STUB_OUT/args"; pwd > "$STUB_OUT/cwd"
 echo "${ANTHROPIC_API_KEY:-unset}" > "$STUB_OUT/key"; echo "${PULSAR_CAN:-unset}" > "$STUB_OUT/can"
-echo "${CLAUDE_CONFIG_DIR:-unset}" > "$STUB_OUT/account"; echo "${BASH_MAX_TIMEOUT_MS:-unset}" > "$STUB_OUT/bashmax"; echo "${ENABLE_CLAUDEAI_MCP_SERVERS:-unset}" > "$STUB_OUT/connectors"; echo "${GH_TOKEN:-unset}" > "$STUB_OUT/token.${PULSAR_CAN:-none}"
+echo "${CLAUDE_CONFIG_DIR:-unset}" > "$STUB_OUT/account"; echo "${BASH_MAX_TIMEOUT_MS:-unset}" > "$STUB_OUT/bashmax"; echo "${ENABLE_CLAUDEAI_MCP_SERVERS:-unset}" > "$STUB_OUT/connectors"; echo "${GH_TOKEN:-unset}" > "$STUB_OUT/token.${PULSAR_CAN:-none}"; echo "$UV_CACHE_DIR" > "$STUB_OUT/cache"; mkdir -p "$UV_CACHE_DIR"
 n=$(( $(cat "$STUB_OUT/calls" 2>/dev/null || echo 0) + 1 )); echo $n > "$STUB_OUT/calls"
 if [ $n -ge 5 ]; then msg="nothing to do"; else msg="did the thing"; fi
 if [ -s "$STUB_OUT/write-report" ]; then cat "$STUB_OUT/write-report" > .pulsar-run/report.md; msg="No docs need updating."; fi
@@ -42,7 +42,7 @@ mkdir -p "$PULSAR_HOME/setup"; for name in demo demo-app; do echo '{"ready": "20
 
 out="$(PATH="$TMP/elsewhere:$PATH" $R install)"
 ok "install copies the runner"      '[ -x "$PULSAR_HOME/bin/pulsar" ]'
-ok "install off the PATH gives the full path" 'echo "$out" | grep -q "is not on the PATH.*Run $PULSAR_HOME/bin/pulsar" && [ ! -e "$TMP/localbin/pulsar" ]'
+ok "install off the PATH gives the line that repairs it" '(cd "$TMP" && HOME="$TMP/path-home" && mkdir -p "$HOME" && eval "$(echo "$out" | grep "^echo .export PATH")" && [ "$(command -v pulsar)" = "$TMP/localbin/pulsar" ])'
 mkdir -p "$TMP/localbin"; out="$(PATH="$TMP/localbin:$PATH" $R install)"
 ok "install links the command into a folder of the PATH" '[ "$(readlink "$TMP/localbin/pulsar")" = "$PULSAR_HOME/bin/pulsar" ] && echo "$out" | grep -q "in a terminal is $TMP/localbin/pulsar"'
 out="$($R sync . 2>&1)"
@@ -111,6 +111,7 @@ ok "without the file the last message is the report" '$R logs demo-builder -n 1 
 printf 'blocked: gh has no login (HTTP 401).\n' > "$TMP/write-report"; out="$($R run demo-builder 2>&1)"; : > "$TMP/write-report"
 ok "a session that could not work is blocked, not success" 'echo "$out" | grep -q "demo-builder: blocked" && $R list | grep -q "demo-builder.*last: blocked"'
 ok "role reaches the guard"        'grep -qx "code" "$TMP/can"'
+ok "a session has package caches of its own, beside its copy, and they go when it ends" 'grep -q "^$PULSAR_HOME/runs/.*/cache/UV_CACHE_DIR$" "$TMP/cache" && [ ! -e "$(cat "$TMP/cache")" ]'
 ok "an agent session gets no connectors" 'grep -qx "false" "$TMP/connectors"'
 mkdir -p "$PULSAR_CONFIG" && echo 'GH_TOKEN="shared"' > "$PULSAR_CONFIG/demo.env" && echo "GH_TOKEN=reviewer-only" > "$PULSAR_CONFIG/demo.review.env"
 $R run demo-builder >/dev/null 2>&1; $R run demo-reviewer >/dev/null 2>&1
@@ -144,11 +145,11 @@ $R restless nightly-dev --hours 1 --prefer "Login works" --prefer "Faster start"
 ok "restless names the preferred milestones, as a preference" 'grep -q "prefers progress on these milestones in this run: Login works; Faster start. This is a preference, not a rule" "$TMP/args"'
 ok "restless loops while work is done" 'echo "$out" | grep -q "pass 2 reviewer"'
 ok "restless stops when all are idle" 'echo "$out" | tail -1 | grep -q "every agent reports nothing to do" && ! echo "$out" | grep -q "pass 4"'
-# A restless run goes on as the updated runner: the stub changes the runner's file during pass 1.
-mkdir -p "$TMP/copy" && cp "$ROOT/bin/pulsar" "$TMP/copy/pulsar"
-mv "$TMP/bin/claude" "$TMP/bin/claude.plain"; printf '#!/usr/bin/env bash\nif [ -s "$STUB_OUT/update-runner" ]; then : > "$STUB_OUT/update-runner"; echo "# updated" >> "$STUB_OUT/copy/pulsar"; fi\nexec "$STUB_OUT/bin/claude.plain" "$@"\n' > "$TMP/bin/claude"; chmod +x "$TMP/bin/claude"
+# A restless run goes on as the updated runner: the stub changes a file of its package during pass 1.
+mkdir -p "$TMP/copy/bin" && cp "$ROOT/bin/pulsar" "$TMP/copy/bin/pulsar" && cp -r "$ROOT/pulsar_core" "$TMP/copy/"
+mv "$TMP/bin/claude" "$TMP/bin/claude.plain"; printf '#!/usr/bin/env bash\nif [ -s "$STUB_OUT/update-runner" ]; then : > "$STUB_OUT/update-runner"; echo "# updated" >> "$STUB_OUT/copy/pulsar_core/package.py"; fi\nexec "$STUB_OUT/bin/claude.plain" "$@"\n' > "$TMP/bin/claude"; chmod +x "$TMP/bin/claude"
 echo 0 > "$TMP/calls"; echo yes > "$TMP/update-runner"
-out="$(python3 "$TMP/copy/pulsar" restless morning-report --repo demo --hours 1 2>&1)"
+out="$(python3 "$TMP/copy/bin/pulsar" restless morning-report --repo demo --hours 1 2>&1)"
 ok "a restless run goes on as the updated runner" 'echo "$out" | grep -q "the runner was updated" && echo "$out" | grep -q "pass 2 reporter" && [ "$(echo "$out" | grep -c "pass 1 reporter")" -eq 1 ]'
 mv "$TMP/bin/claude.plain" "$TMP/bin/claude"
 printf 'loop = ["builder", "reviewer"]\nmax_rounds = 3\n' >> .skills/pulsar/constellations/nightly-dev.toml && commit -am loop && git push -q origin main && $R sync . >/dev/null
@@ -235,21 +236,24 @@ ok "a conflict stops the sync and names the file" '$R sync . 2>&1 | grep -q "can
 git push -q origin +main:agents/pulsar/main  # a person settled it
 $R sync . >/dev/null
 # The preflight: a constellation does not start when its sessions could not work.
-out="$(PULSAR_PREFLIGHT=on $R run demo-morning-report 2>&1)"; code=$?
+out="$(HOME="$TMP/acc/home" PULSAR_PREFLIGHT=on $R run demo-morning-report 2>&1)"
+ok "a coding agent with no login starts nothing, and the login step is named" 'echo "$out" | grep -q "^not started: Claude Code: no login in $TMP/acc/home/.claude. Run in a terminal, and log in: "'
+touch "$TMP/acc/home/.claude/.credentials.json"
+out="$(HOME="$TMP/acc/home" PULSAR_PREFLIGHT=on $R run demo-morning-report 2>&1)"; code=$?
 ok "a missing token file stops the start" 'echo "$out" | grep -q "not started: no token file for plan sessions" && [ "$code" -ne 0 ] && ! echo "$out" | grep -q "reporter"'
 ok "the refusal is in the run history" '$R logs demo-morning-report -n 1 | grep -q "preflight-failed"'
 mkdir -p "$PULSAR_CONFIG" && echo "GH_TOKEN=t" > "$PULSAR_CONFIG/demo.env" && chmod 600 "$PULSAR_CONFIG/demo.env"
 printf '#!/usr/bin/env bash\necho "HTTP 401: Bad credentials" >&2; exit 1\n' > "$TMP/bin/gh"; chmod +x "$TMP/bin/gh"
-out="$(PULSAR_PREFLIGHT=on $R run demo-morning-report 2>&1)"
+out="$(HOME="$TMP/acc/home" PULSAR_PREFLIGHT=on $R run demo-morning-report 2>&1)"
 ok "a token GitHub refuses stops the start" 'echo "$out" | grep -q "gh cannot read the repository with the token of plan sessions: HTTP 401"'
 printf '#!/usr/bin/env bash\necho "[]"\n' > "$TMP/bin/gh"
-out="$(PULSAR_PREFLIGHT=on $R run demo-morning-report 2>&1)"
+out="$(HOME="$TMP/acc/home" PULSAR_PREFLIGHT=on $R run demo-morning-report 2>&1)"
 ok "a constellation that passes the preflight starts" 'echo "$out" | grep -q "^reporter"'
 sed -i 's/^version = .*/version = "9.0.0"/' .skills/pulsar/config.toml && commit -am newer && git push -q origin main
-out="$(PULSAR_PREFLIGHT=on $R run demo-morning-report 2>&1)"
+out="$(HOME="$TMP/acc/home" PULSAR_PREFLIGHT=on $R run demo-morning-report 2>&1)"
 ok "a runner older than the repository's files does not start" 'echo "$out" | grep -q "pulsar files are version 9.0.0 and this runner is" && ! echo "$out" | grep -q "^reporter"'
 git revert --no-edit HEAD >/dev/null && git push -q origin main
-out="$(PULSAR_PREFLIGHT=on $R run demo-morning-report 2>&1)"
+out="$(HOME="$TMP/acc/home" PULSAR_PREFLIGHT=on $R run demo-morning-report 2>&1)"
 ok "it starts again when the two agree" 'echo "$out" | grep -q "^reporter"'
 mv "$PULSAR_CONFIG" "$TMP/config.used"; mv "$TMP/bin/gh" "$TMP/bin/gh.used"
 git checkout -q side && git fetch -q origin && git reset -q --hard origin/agents/pulsar/main && echo more > more.txt && git add more.txt && commit -m "more agent work" && git push -q origin side:agents/pulsar/main && git checkout -q main
@@ -259,15 +263,6 @@ ok "the runner opens the pull request that brings the agents' work to the defaul
 rm -f "$TMP/bin/gh"
 ok "state is not published by default" '$R publish demo | grep -q "state off"'
 printf '#!/usr/bin/env bash\necho "[]"\n' > "$TMP/bin/gh"; chmod +x "$TMP/bin/gh"  # GitHub answers with empty lists
-printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "$STUB_OUT/args.sheet"; echo "{\\"result\\":\\"written\\"}"\n' > "$TMP/bin/claude"; chmod +x "$TMP/bin/claude"
-sed -i 's|^sheet = ""|sheet = "https://claude.ai/artifact/SHEET1"|' .skills/pulsar/config.toml && commit -am sheet && git push -q origin main
-printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "$STUB_OUT/args.sheet"; echo "${ENABLE_CLAUDEAI_MCP_SERVERS:-unset}" > "$STUB_OUT/connectors.sheet"; echo "{\\"result\\":\\"written\\"}"\n' > "$TMP/bin/claude"
-ok "publish hands the state to a sheet" '$R publish | grep -q "published to the sheet" && grep -q "SHEET1" "$TMP/args.sheet" && grep -qx "opus" "$TMP/args.sheet"'
-ok "the session that writes the sheet keeps its connectors" 'grep -qx "unset" "$TMP/connectors.sheet"'
-sed -i 's/^push = false/push = true/' .skills/pulsar/config.toml && commit -am push && git push -q origin main
-: > "$TMP/args.sheet"; PULSAR_PREFLIGHT=on $R run demo-morning-report >/dev/null 2>&1
-ok "a start that fails the preflight sends a notice" 'grep -q "PushNotification" "$TMP/args.sheet" && grep -q "morning-report did not start" "$TMP/args.sheet" && grep -qx haiku "$TMP/args.sheet"'
-sed -i 's/^push = true/push = false/' .skills/pulsar/config.toml && commit -am nopush && git push -q origin main
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "$STUB_OUT/gh.calls"; case "$*" in *--input*) cat > "$STUB_OUT/gh.input";; esac; echo "{\\"title\\":\\"A change\\",\\"head\\":{\\"sha\\":\\"abc123\\"}}"\n' > "$TMP/bin/gh"
 ok "approve posts the owner's approval on the head commit" '$R approve 7 | grep -q "approved by the owner" && grep -q "statuses/abc123" "$TMP/gh.calls" && grep -q "pulsar/review" "$TMP/gh.input" && grep -q "Approved by the owner" "$TMP/gh.input"'
 ok "an agent session cannot approve" '! PULSAR_CAN=review $R approve 7 2>/dev/null'
@@ -277,6 +272,10 @@ ok "doctor passes what is in place" 'echo "$out" | grep -q "^pass  runner is the
 ok "doctor names the missing workflow for the owner's pull requests" 'echo "$out" | grep -q "^FAIL  the owner.s pull requests merge without the reviewer: .github/workflows/pulsar-owner.yml is not on the default branch"'
 ok "doctor fails what is missing, with the fix" 'echo "$out" | grep -q "^FAIL  token files: no token file for code sessions" && echo "$out" | grep -q "^FAIL  the milestone Issueless" && [ "$code" -ne 0 ]'
 ok "doctor fails a missing reviewer token" 'echo "$out" | grep -q "^FAIL  a token for the reviewer alone: .*pulsar tokens"'
+ok "doctor is silent about the old page of a config that does not name it" '! echo "$out" | grep -q "gone since 0.2"'
+printf '\n[report]\nsheet = "https://x"\n[notify]\npush = true\n' >> .skills/pulsar/config.toml && commit -qam old && git push -q origin main
+ok "doctor says in one line that the old page and the notices are gone" '[ "$($R doctor . 2>&1 | grep -c "^note  .*gone since 0.2")" = 1 ]'
+git -c user.name=test -c user.email=test@example.com revert --no-edit HEAD >/dev/null && git push -q origin main
 ok "doctor says what each constellation does" 'echo "$out" | grep -q "^note  constellation nightly-dev: on, " && echo "$out" | grep -q "^note  constellation hotfix: off"'
 sed -i 's|^# allow_read = .*|allow_read = ["~/.local/share/uv"]|' .skills/pulsar/config.toml && commit -qam uv && git push -q origin main
 ok "doctor fails a folder that holds a tool folder" '$R doctor . 2>&1 | grep -q "^FAIL  no tool folder is opened to sessions: ~/.local/share/uv: .*uv/python, and only that"'
@@ -287,19 +286,15 @@ echo "# patched" >> "$PULSAR_HOME/bin/pulsar"
 ok "doctor finds a runner that differs from the plugin" '$R doctor . --plugin "$ROOT/bin/pulsar" 2>&1 | grep -q "^FAIL  runner is the plugin.s: the installed copy differs"'
 AGE="python3 $ROOT/hooks/runner_age.py"
 ok "session start is silent when the runner is the plugin's version" '[ -z "$(CLAUDE_PROJECT_DIR=. $AGE)" ]'
-sed -i 's/^VERSION = ".*"/VERSION = "0.0.1"/' "$PULSAR_HOME/bin/pulsar"
+sed -i --follow-symlinks 's/^VERSION = "[^"]*"/VERSION = "0.0.1"/' "$PULSAR_HOME/bin/pulsar" "$(dirname "$(readlink -f "$PULSAR_HOME/bin/pulsar")")/../pulsar_core/__init__.py"
 ok "session start says when the timers run an older runner" 'CLAUDE_PROJECT_DIR=. $AGE | grep -q "systemMessage.*runner 0.0.1, and the plugin is" && [ -z "$(CLAUDE_PROJECT_DIR=. PULSAR_CAN=code $AGE)" ] && [ -z "$(CLAUDE_PROJECT_DIR=$TMP $AGE)" ]'
-mkdir -p "$TMP/cc/plugins/cache/market/pulsar/new/bin"; cp "$ROOT/bin/pulsar" "$TMP/cc/plugins/cache/market/pulsar/new/bin/pulsar"
+mkdir -p "$TMP/cc/plugins/cache/market/pulsar/new/bin"; cp "$ROOT/bin/pulsar" "$TMP/cc/plugins/cache/market/pulsar/new/bin/pulsar"; cp -r "$ROOT/pulsar_core" "$TMP/cc/plugins/cache/market/pulsar/new/"
 out="$(CLAUDE_CONFIG_DIR="$TMP/cc" python3 "$PULSAR_HOME/bin/pulsar" install)"
 ok "install from the installed copy takes the newest plugin copy" 'cmp -s "$ROOT/bin/pulsar" "$PULSAR_HOME/bin/pulsar" && echo "$out" | grep -q "version .*, from $TMP/cc/plugins/cache/market/pulsar/new/bin/pulsar"'
 out="$(CLAUDE_CONFIG_DIR="$TMP/cc" python3 "$PULSAR_HOME/bin/pulsar" install)"
 ok "install says that the runner is the newest" 'echo "$out" | grep -q "version .*, the newest in Claude Code.s plugin cache$" && ! echo "$out" | grep -qi "update"'
 $R install >/dev/null
 ok "waiting says when no pull request waits" '$R waiting | grep -q "no pull request waits"'
-ok "the sheet rows carry a checksum and the state" 'python3 -c "
-import json,hashlib,sys
-rows=json.load(open(sys.argv[1])); pieces=[r[0][1:] for r in rows[2:] if r[0]]; text=\"\".join(pieces)
-assert rows[-1]==[None] and rows[0][0]==hashlib.sha256(text.encode()).hexdigest() and int(rows[1][0])==len(pieces) and json.loads(text)[\"repo\"]==\"demo\"" "$PULSAR_HOME/publish/demo.json"'
 cp "$TMP/bin/claude" "$TMP/bin/claude.before"
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "$STUB_OUT/args"; ls -a > "$STUB_OUT/verify.files"; echo "$BASH_MAX_TIMEOUT_MS" > "$STUB_OUT/bashmax"\necho %s\n' \
   "'{\"result\":\"PULSAR-CHECK 1 0 75 fine\\nPULSAR-CHECK 2 3 5 boom\",\"is_error\":false}'" > "$TMP/bin/claude"
@@ -375,7 +370,7 @@ ok "app --save refuses inside a Claude session" '! (echo Iv23test | CLAUDECODE=1
 ok "app --save refuses what is not a key" '! (echo Iv23test | env -u CLAUDECODE $R app --save --key "$TMP/fake/client" >/dev/null 2>&1) && [ ! -e "$PULSAR_CONFIG/demo-repo.app.pem" ]'
 out="$(echo Iv23test | env -u CLAUDECODE $R app --save --key "$TMP/app.pem")"; code=$?
 ok "app --save keeps the key private and tests it" '[ "$(stat -c %a "$PULSAR_CONFIG/demo-repo.app.pem")" = 600 ] && grep -qx "CLIENT_ID=Iv23test" "$PULSAR_CONFIG/demo-repo.app.env" && [ "$code" -eq 0 ] && echo "$out" | grep -q "^pass  the key signs" && echo "$out" | grep -q "^pass  installed on acme/Demo-Repo" && ! echo "$out" | grep -q FAIL'
-ok "only the reviewer's token posts a commit status" 'echo "$out" | grep -q "^pass  a token for code sessions cannot post a commit status" && echo "$out" | grep -q "^pass  a token for review sessions posts a commit status"'
+ok "no session's token posts a commit status or writes code" 'echo "$out" | grep -q "^pass  a token for code sessions cannot post a commit status" && echo "$out" | grep -q "^pass  a token for review sessions cannot post a commit status" && echo "$out" | grep -q "^pass  the runner.s own token may write code"'
 ok "each token is for this repository alone, with its role's permissions" 'grep "access_tokens" "$TMP/fake/log" | grep "\"repositories\": \[\"Demo-Repo\"\]" | grep -q "\"statuses\": \"read\"" && grep "access_tokens" "$TMP/fake/log" | grep -q "\"statuses\": \"write\"" && ! grep "access_tokens" "$TMP/fake/log" | grep -q "workflows\|administration"'
 ok "app --save names the old token files to delete" 'echo "$out" | grep -q "personal tokens are no longer read.*demo-repo.env"'
 ok "with an app, tokens says the files are not read" '$R tokens | grep -q "use their GitHub App, so these files are not read"'
@@ -410,7 +405,7 @@ ok "the session gets the app's token in a gh configuration, never the personal o
 ok "commits carry the agent's name, the session and the bot's address" 'grep -qx "author=pulsar-builder (by hand 20[0-9-]* [0-9:]*) <4242+pulsar-acme-demo\[bot\]@users.noreply.github.com>" "$TMP/app.env"'
 ok "git asks gh, and none of the person's helpers" 'grep -qx "helpers=|!gh auth git-credential|" "$TMP/app.env"'
 ok "the session is told who it is on GitHub" 'grep -q "Your GitHub identity is .pulsar-acme-demo\[bot\]." "$TMP/app.args"'
-ok "the key, the runner's state and the owner's logins are hidden from the sandbox" 'grep -q "\"denyRead\": \[\"$PULSAR_CONFIG\", \"$PULSAR_HOME\", \"~/.config/gh\", \"~/.git-credentials\", \"~/.ssh\"\]" "$TMP/app.args" && grep -q "\"allowRead\": \[\"$PULSAR_HOME/runs/demo-app-builder/[0-9x-]*/work\", \"$PULSAR_HOME/runs/demo-app-builder/[0-9x-]*/gh\", \"$PULSAR_HOME/runs/demo-app-builder/[0-9x-]*/session.json\", \"$ROOT/bin\"\]" "$TMP/app.args"'
+ok "the key, the runner's state and the owner's logins are hidden from the sandbox" 'grep -q "\"denyRead\": \[\"$PULSAR_CONFIG\", \"$PULSAR_HOME\", \"~/.config/gh\", \"~/.git-credentials\", \"~/.ssh\"\]" "$TMP/app.args" && grep -q "\"allowRead\": \[\"$PULSAR_HOME/runs/demo-app-builder/[0-9x-]*/work\", \"$PULSAR_HOME/runs/demo-app-builder/[0-9x-]*/gh\", \"$PULSAR_HOME/runs/demo-app-builder/[0-9x-]*/session.json\", \"$PULSAR_HOME/runs/demo-app-builder/[0-9x-]*/answers\", \"$PULSAR_HOME/runs/demo-app-builder/[0-9x-]*/cache\", \"$ROOT/bin\", \"$ROOT/pulsar_core\"\]" "$TMP/app.args"'
 ok "the session guard is a hook of the session, and knows who is trusted" 'grep -q "session-guard $PULSAR_HOME/runs/demo-app-builder/[0-9x-]*/work" "$TMP/app.args" && grep -q "\"app\": \"pulsar-acme-demo\[bot\]\"" "$PULSAR_HOME"/runs/demo-app-builder/*/session.json'
 ok "the file tools cannot read them either" 'grep -q "\"Read(/$PULSAR_CONFIG/\*\*)\"" "$TMP/app.args" && ! grep -q "Read(/$PULSAR_HOME/runs" "$TMP/app.args" && grep -q "\"Read(~/.ssh/\*\*)\"" "$TMP/app.args" && ! grep -q "\"Read(/$PULSAR_HOME/\*\*)\"" "$TMP/app.args"'
 ok "no login is inside a working copy, where a search or a commit could take it" '[ -z "$(find "$PULSAR_HOME"/runs/*/*/work -name hosts.yml 2>/dev/null)" ]'

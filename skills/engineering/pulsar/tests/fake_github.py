@@ -9,9 +9,22 @@ Client ID, at most ten minutes long. A file <folder>/no-install makes the app no
 <folder>/data.json, when present, answers calls about a repository: "<path>" or "<METHOD> <path>",
 without the query, to its answer; {"status": 405, "message": ...} is an error. A merge is
 refused as GitHub does when its `sha` is not the pull request's head.
+
+The private state repository of the control page is acme/pulsar-state: the bare git repository
+<folder>/state.git, with GitHub's answer about it in <folder>/state.json. `POST /user/repos`
+makes both. A file written with the Contents API is one commit, and one entry in the
+repository's activity (<folder>/activity.json) that names the login of the token. It is given in
+pages, with the next one in the Link header, as GitHub does. The agents'
+tokens (`ghs-read-*`, `ghs-write-*`) name one repository, acme/demo, so they get 404 here.
+
+`POST /app-manifests/<code>/conversions` gives the app's key (<folder>/app.pem) once for the code in
+<folder>/code. <folder>/org.json is an organization: {"login", "repos": {name: {...}}}; a repository made in
+it needs its bare git repository in <folder>/<name>.git.
 """
 import base64
+import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -46,17 +59,120 @@ def jwt_ok(token):
             and claims["exp"] - claims["iat"] <= 600 and claims["iat"] <= now <= claims["exp"])
 
 
+USERS = {"ghs-owner": {"login": "acme", "id": 1, "type": "User"}, "github_pat_" + "x1" * 20: {"login": "acme", "id": 1, "type": "User"}, "ghs-alice": {"login": "Alice", "id": 2, "type": "User"},
+         "ghs-mallory": {"login": "mallory", "id": 66, "type": "User"}}
+STATE, STATE_REPO = FOLDER / "state.git", "/repos/acme/pulsar-state"
+
+
+def git(*args, data=None, **env):
+    return subprocess.run(["git", "-C", str(STATE), *args], input=data, check=True, capture_output=True,
+                          env=dict(os.environ, **env)).stdout.decode().strip()
+
+
+def state_head():
+    return subprocess.run(["git", "-C", str(STATE), "rev-parse", "-q", "--verify", "refs/heads/main"], capture_output=True, text=True).stdout.strip()
+
+
+def put_file(user, path, data):
+    """One commit with one file, as the Contents API makes it, and who pushed it."""
+    head, blob = state_head(), git("hash-object", "-w", "--stdin", data=base64.b64decode(data["content"]))
+    index = {"GIT_INDEX_FILE": str(STATE / "put.index")}
+    git("read-tree", head or "--empty", **index)
+    git("update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", **index)
+    who = data.get("author") or {"name": user["login"], "email": f"{user['login']}@users.noreply.github.com"}
+    names = {f"GIT_{role}_{key}": who[key.lower()] for role in ("AUTHOR", "COMMITTER") for key in ("NAME", "EMAIL")}
+    commit = git("commit-tree", git("write-tree", **index), *(["-p", head] if head else []), "-m", data.get("message", "x"), **names)
+    git("update-ref", "refs/heads/main", commit)
+    log = FOLDER / "activity.json"
+    entries = json.loads(log.read_text()) if log.exists() else []
+    entries.insert(0, {"before": head, "after": commit, "ref": "refs/heads/main", "activity_type": "push", "actor": user,
+                       "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+    log.write_text(json.dumps(entries))
+    return commit
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def answer(self, code, data):
-        body = json.dumps(data).encode()
+    def answer(self, code, data, link=""):
+        body = data if isinstance(data, bytes) else json.dumps(data).encode()
+        tag = f'W/"{hashlib.sha256(body).hexdigest()}"'
+        if code == 200 and self.headers.get("If-None-Match") == tag:
+            self.send_response(304)
+            self.send_header("ETag", tag)
+            return self.end_headers()
         self.send_response(code)
+        self.send_header("ETag", tag)
+        if link:
+            self.send_header("Link", link)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def org(self, path, data):
+        """An organization's answers; None for another path."""
+        file = FOLDER / "org.json"
+        org = json.loads(file.read_text()) if file.exists() else {"login": "", "repos": {}}
+        name, repos = org["login"], org["repos"]
+        if path.startswith("/user/memberships/orgs/"):
+            return (200, {"role": org.get("role", "admin"), "state": "active"}) if name and path.endswith(f"/{name}") else (404, {"message": "Not Found"})
+        if path.startswith("/users/") and "%5B" not in path:
+            who = path.removeprefix("/users/")
+            return (200, {"login": who, "type": "Organization"}) if name and who == name else (200, {"login": who, "type": "User"}) if who == "acme" else (404, {"message": "Not Found"})
+        if name and path == f"/orgs/{name}/repos":
+            if self.command == "POST":
+                subprocess.run(["git", "init", "-q", "--bare", str(FOLDER / f"{data['name']}.git")], check=True)
+                repos[data["name"]] = {"name": data["name"], "full_name": f"{name}/{data['name']}", "private": data["private"], "has_pages": False}
+                file.write_text(json.dumps(org))
+                return 201, repos[data["name"]]
+            return 200, list(repos.values())
+        found = re.fullmatch(r"/repos/([^/]+)/([^/]+)(/pages)?", path)
+        if name and found and found.group(1) == name:
+            repo = repos.get(found.group(2))
+            if not repo or found.group(3) and not repo["has_pages"] and self.command == "GET":
+                return 404, {"message": "Not Found"}
+            if found.group(3) and self.command == "POST":
+                repo["has_pages"] = data
+                file.write_text(json.dumps(org))
+            return 200, repo
+        return None
+
+    def state_repo(self, path, data, auth):
+        """The state repository's answers; None for another path."""
+        user, about = USERS.get(auth), FOLDER / "state.json"
+        if path == "/user" and user:
+            return 200, user
+        if path == "/user/repos" and self.command == "GET" and user:  # what a fine-grained token opens
+            return 200, [json.loads(about.read_text())] if about.exists() else []
+        if path == "/user/repos" and self.command == "POST" and user:
+            subprocess.run(["git", "init", "-q", "--bare", str(STATE)], check=True)
+            about.write_text(json.dumps({"full_name": f"{user['login']}/{data['name']}", "private": data["private"]}))
+            return 201, json.loads(about.read_text())
+        if path != STATE_REPO and not path.startswith(STATE_REPO + "/"):
+            return None
+        if not user or not about.exists():
+            return 404, {"message": "Not Found"}
+        if path == STATE_REPO:
+            return 200, json.loads(about.read_text())
+        if path == f"{STATE_REPO}/git/blobs" and self.command == "POST":
+            return 201, {"sha": "e" * 40}
+        if path == f"{STATE_REPO}/git/ref/heads/main":
+            return (200, {"ref": "refs/heads/main", "object": {"sha": state_head()}}) if state_head() else (409, {"message": "Git Repository is empty."})
+        if path == f"{STATE_REPO}/activity":
+            log, start = FOLDER / "activity.json", int((re.search(r"[?&]after=(\d+)", self.path) or [0, 0])[1])
+            entries = json.loads(log.read_text()) if log.exists() else []
+            more = f'<https://api.github.com/repositories/9/x>; rel="prev", <https://api.github.com{path}?per_page=100&after={start + 100}>; rel="next"'
+            return 200, entries[start:start + 100], more if len(entries) > start + 100 else ""
+        if path == f"{STATE_REPO}/git/trees/main":
+            return 200, {"tree": [{"path": p} for p in git("ls-tree", "-r", "--name-only", "refs/heads/main").splitlines()]}
+        if path.startswith(f"{STATE_REPO}/contents/") and self.command == "GET":  # as the page asks for it: the file itself
+            file = subprocess.run(["git", "-C", str(STATE), "show", f"refs/heads/main:{path.removeprefix(f'{STATE_REPO}/contents/')}"], capture_output=True)
+            return (404, {"message": "Not Found"}) if file.returncode else (200, file.stdout if "/media/" in path else json.loads(file.stdout))
+        if path.startswith(f"{STATE_REPO}/contents/") and self.command == "PUT":
+            return 201, {"commit": {"sha": put_file(user, path.removeprefix(f"{STATE_REPO}/contents/"), data)}}
+        return 404, {"message": "Not Found"}
 
     def handle_any(self):
         global issued
@@ -69,11 +185,32 @@ class Handler(BaseHTTPRequestHandler):
         store = FOLDER / "data.json"
         known = json.loads(store.read_text()) if store.exists() else {}
         plain, _, query = path.partition("?")
+        code = re.fullmatch(r"/app-manifests/([\w-]+)/conversions", plain)
+        if code and self.command == "POST":
+            file = FOLDER / "code"
+            if not file.exists() or file.read_text() != code.group(1):
+                return self.answer(404, {"message": "Not Found"})
+            file.unlink()
+            return self.answer(201, {"id": 6001, "slug": SLUG, "client_id": (FOLDER / "client").read_text().strip(), "client_secret": "not-kept",
+                                     "webhook_secret": None, "pem": (FOLDER / "app.pem").read_text()})
+        found = self.org(plain, data) or self.state_repo(plain, data, auth)
+        if found:
+            return self.answer(*found)
         key = next((k for k in (f"{self.command} {plain}", plain if self.command == "GET" else "") if k in known), None)
-        if key and auth:
-            answer = known[key]
-            if isinstance(answer, list) and re.search(r"(^|&)page=([2-9]|\d\d)", query):
+        if auth.startswith("ghs-read") and not known.get("loose") and self.command != "GET" and "/issues" not in plain:  # a session's token
+            return self.answer(403, {"message": "Resource not accessible by integration"})
+        if auth.startswith("ghs-read") and self.command == "POST" and plain in known.get("no comment", []):
+            return self.answer(403, {"message": "Resource not accessible by integration"})
+        if self.command == "DELETE" and path == "/installation/token":
+            return self.answer(204, {})
+        page = re.search(r"(?:^|&)page=(\d+)", query)
+        if key and auth:  # "<path>?page=2", when present, is the second page
+            answer = known.get(f"{key}?page={page.group(1)}", known[key]) if page else known[key]
+            if isinstance(answer, list) and page and int(page.group(1)) > 1 and f"{key}?page={page.group(1)}" not in known:
                 answer = []
+            wanted = re.search(r"(?:^|&)state=(open|closed)", query)
+            if wanted and plain.endswith("/pulls") and isinstance(answer, list):
+                answer = [p for p in answer if p.get("state", wanted.group(1)) == wanted.group(1)]
             if isinstance(answer, dict) and isinstance(answer.get("status"), int):
                 return self.answer(answer["status"], {"message": answer.get("message", "")})
             return self.answer(200, answer)
@@ -97,12 +234,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, {"id": 7, "app_slug": SLUG, "repository_selection": "selected"})
         if path == "/app/installations/7/access_tokens" and self.command == "POST":
             issued += 1
-            kind = "write" if (data or {}).get("permissions", {}).get("statuses") == "write" else "read"
+            kind = "write" if (data or {}).get("permissions", {}).get("contents") == "write" else "read"
             return self.answer(201, {"token": f"ghs-{kind}-{issued}", "expires_at": "2099-01-01T00:00:00Z"})
         if path == f"/users/{SLUG}%5Bbot%5D":
             return self.answer(200, {"id": 4242, "login": f"{SLUG}[bot]"})
-        if "/statuses/" in path:
-            if auth.startswith("ghs-write"):
+        if "/statuses/" in path or path.endswith("/git/refs"):
+            if auth.startswith("ghs-write") or known.get("loose"):
                 return self.answer(422, {"message": "No commit found for SHA"})
             return self.answer(403, {"message": "Resource not accessible by integration"})
         if path.startswith("/repos/") and auth.startswith("ghs-"):

@@ -18,10 +18,10 @@ States:
   yours    you changed it, and the template did not change since: leave it
   changed  you changed it and the template changed too: read the diff, then decide
   taken    (a row) the template's new row has a number the repository gave to a rule of its own
+  data     your own file, which no update touches: the template only starts it
   merge    a file the repository shares with other tools lacks a part the template has: add the part
 A file made of keyed rows or keys (the rule table, config.toml) is yours as a whole; its rows
-and keys are compared one by one instead. The page for the phone is not in the repository:
-`init` builds it again from the template.
+and keys are compared one by one instead.
 """
 import argparse
 import difflib
@@ -46,7 +46,7 @@ BLOCKS = {"CLAUDE.section.md": ("CLAUDE.md", "## pulsar")}   # a section of a sh
 HOOKS = {"claude/settings.json": ".claude/settings.json"}    # a shared JSON file: only pulsar's hooks are compared
 ROWS = {"pulsar/RULES.md"}                      # tables compared row by row, by the number in the first cell
 KEYS = {"pulsar/config.toml"}                   # TOML compared key by key
-DATA = set()                                    # the repository's own content
+DATA = {"pulsar/SHOW.md"}                      # the repository's own content
 # ---------------------------------------------------------------------------------------
 
 ROW_ID = re.compile(r"^\|\s*`?([A-Za-z]+\d+|\d+)`?\s*\|")
@@ -57,7 +57,11 @@ def digest(data):
 
 
 def plugin_version():
-    return json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text())["version"]
+    """Of the plugin, or of the installed copy of the runner, which has these files and no plugin.json."""
+    manifest = PLUGIN / ".claude-plugin/plugin.json"
+    if manifest.is_file():
+        return json.loads(manifest.read_text())["version"]
+    return re.search(r'(?m)^VERSION = "([^"]+)"', (PLUGIN / "pulsar_core/__init__.py").read_text()).group(1)
 
 
 def template_files():
@@ -290,7 +294,7 @@ def main():
     elif args.apply:
         for name in args.apply:
             template, path = resolve(repo, name)
-            if template in ROWS | KEYS | DATA:
+            if template in ROWS | KEYS | DATA and path.exists():
                 sys.exit(f"compare: {path.relative_to(repo)} holds this repository's own content; edit it, do not replace it")
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(TEMPLATES / template, path)

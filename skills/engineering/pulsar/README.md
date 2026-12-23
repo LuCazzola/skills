@@ -23,31 +23,37 @@ page is the manual.
 **Agents advance the repo on their own branch. You decide what reaches yours.**
 
 - The agents merge into `agents/pulsar/main`, never into your default branch.
-- One pull request carries their work to your branch. It waits until you approve it.
+- One pull request carries their work to your branch. It waits until you merge it.
 - What must hold is held by a hook, a role or branch protection, not asked for in a prompt.
 
 ## Install
 
-```text
-/plugin marketplace add LuCazzola/skills
-/plugin install pulsar@lucazzola
+One command, in the folder of the repo that the agents will work on:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/LuCazzola/skills/main/skills/engineering/pulsar/install.sh | sh
 ```
 
-Then, in the repo the agents will work on:
+You need a GitHub account and a Claude plan, and nothing else: no server, no hosting. The program
+finds the values itself, shows you one plan, and asks for one yes. Your part:
 
-```text
-/pulsar:init
-```
+1. Say yes to the plan. When a tool or a login is missing, the program shows the command and runs it
+   after your yes.
+2. Press "Create", then "Install", on GitHub: the agents get an identity of their own. Through a
+   remote shell, you copy one address to your browser and one back.
+3. Merge the pull request that the setup opens. The setup waits for it, for 12 hours at most, and
+   goes on by itself.
+4. Say yes to the control page, and sign in there.
 
-It finds the values itself, shows you one plan, and asks for one yes. Then the program `pulsar setup`
-does the work and measures each step. Your part:
+Stop it when you want. `pulsar setup` goes on where it was.
 
-1. Say yes to the plan.
-2. Make the agents' GitHub App in the browser, and save its key in your terminal.
-3. Merge the pull request that the setup opens.
+Inside Claude Code, `/pulsar:init` does the same as a conversation. Install the plugin first with
+`/plugin marketplace add LuCazzola/skills`, then `/plugin install pulsar@lucazzola`. The skills only
+teach and call the program.
 
-A computer that lacks a tool or a login adds a command for you to run. The setup prints it exactly.
-Without a Claude session, run `pulsar setup` in a terminal: the same plan, the same one yes.
+**Several repos, several computers.** Run the setup in each repo. All of them are on one page, with
+one private repository, `pulsar-state`. One computer serves the page of a repo. A second one is
+refused, and `pulsar page --take-over` moves the page to it.
 
 The setup changes three places. The plan shows each change before your yes.
 
@@ -85,11 +91,12 @@ The times are the defaults of the shipped constellations. Change them with `puls
    opens a pull request. The reviewer runs the checks again, then merges the pull request or
    sends it back. All of this lands on the branch `agents/pulsar/main`, never on your default
    branch.
-3. **Read one page.** At 07:00 the reporter writes what merged. The page `<repo>:Pulsar` in the
-   Claude app shows the report. What waits for you is at the top.
+3. **Read one page.** <https://lucazzola-pulsar.github.io> shows what the agents did in the last 24
+   hours. What waits for you is at the top. What stopped is there too, with its reason. The report
+   uses no model, so it costs nothing. The constellation `morning-report` writes one with a paid
+   session. A new setup leaves it off its timer.
 4. **Take the work.** One pull request brings `agents/pulsar/main` into your default branch. The
-   runner keeps it open while there is something new. Read it, run `pulsar approve <pr>`, then
-   merge it.
+   runner keeps it open while there is something new. Read it, then merge it.
 5. **Answer.** When only you can decide, the agent asks its question on the issue and takes other
    work. Answer there, on GitHub.
 
@@ -105,12 +112,13 @@ that you want to move first.
   constellations/    one file for each team: its agents, order, schedule, target branch
   agents/            one file for each agent: model, effort, limits, instructions
   methods/           how an agent works a task: lion, elephant-goldfish
+  SHOW.md            what deserves a picture here, and the command that makes it (yours, optional)
   RULES.md           what every agent obeys
   PROTOCOL.md        how agents hand work to each other through issues and labels
   hooks/             the guard that blocks what a role may not do
 ```
 
-Change them like code: on a branch, through a pull request. The guard does not let an agent edit
+Change them like code: on a branch, through a pull request. But for `SHOW.md`, the guard does not let an agent edit
 them.
 
 The settings that you are most likely to change. All are in `config.toml`, except `prefer`:
@@ -168,10 +176,6 @@ The settings that you are most likely to change. All are in `config.toml`, excep
 <td><code>[budget] daily_usd</code>, <code>run_usd</code></td>
 <td>When the cost passes either limit, no new session starts</td>
 </tr>
-<tr>
-<td><code>[notify] push</code></td>
-<td>A notification on your phone when something waits for you. Off by default</td>
-</tr>
 </table>
 
 ## Commands
@@ -220,7 +224,7 @@ Claude runs `pulsar:sync` by itself after a change to `.skills/pulsar/` merges, 
 match the repo.
 
 In a terminal, on the machine. `pulsar install` puts the command `pulsar` in `~/.local/bin`. When
-that folder is not on your PATH, it prints the full path to use instead.
+that folder is not on your PATH, it prints the one line that adds it.
 
 <table>
 <tr>
@@ -289,15 +293,23 @@ that folder is not on your PATH, it prints the full path to use instead.
 </tr>
 <tr>
 <td><code>pulsar approve &lt;pr&gt;</code></td>
-<td>Posts your own approval, so the pull request can merge with no reviewer. Nobody reviewed it for you</td>
+<td>Posts your own approval, for a pull request that the reviewer did not approve. Nobody reviewed it for you</td>
 </tr>
 <tr>
 <td><code>pulsar pause</code>, <code>pulsar resume</code></td>
 <td>Stops and restarts every timer of a repo</td>
 </tr>
 <tr>
+<td><code>pulsar page</code></td>
+<td>Connects this computer with the control page. It asks before it makes the private repository <code>pulsar-state</code>, checks each step, and names the one step that you do in the browser. Everybody uses the same page, so you host nothing. <code>--take-over</code> moves a repo's page from another computer to this one, <code>--off</code> takes the repo off it. <code>--site &lt;organization&gt;</code> is for a page of your own, and <code>--address &lt;url&gt;</code> for one that you host. Its report of the last 24 hours needs no setup</td>
+</tr>
+<tr>
+<td><code>pulsar stop &lt;constellation&gt;</code></td>
+<td>Ends a run after its present session</td>
+</tr>
+<tr>
 <td><code>pulsar publish</code></td>
-<td>Sends the state to the page <code>&lt;repo&gt;:Pulsar</code> now. The runner does this after each pass</td>
+<td>Sends the state to the page now. The runner does this by itself</td>
 </tr>
 <tr>
 <td><code>pulsar doctor</code></td>
@@ -309,11 +321,15 @@ that folder is not on your PATH, it prints the full path to use instead.
 </tr>
 <tr>
 <td><code>pulsar app</code></td>
-<td>Gives the agents a GitHub identity of their own. It prints a link to GitHub's page for a new app, with the fields filled in, and the steps. When the app exists, it checks the app</td>
+<td>Gives the agents a GitHub identity of their own. You press two buttons on GitHub, and the key comes to this computer by itself. When the app exists, it checks the app. <code>--by-hand</code> prints the steps for the browser alone</td>
 </tr>
 <tr>
 <td><code>pulsar app --save --key &lt;file&gt;</code></td>
-<td>Saves the app's Client ID and key so that only you can read them, then tests them. Run it in your own terminal</td>
+<td>After <code>--by-hand</code>: saves the app's Client ID and key so that only you can read them, then tests them. Run it in your own terminal</td>
+</tr>
+<tr>
+<td><code>pulsar available</code></td>
+<td>Shows the coding agents and the timer that are installed and configured here, with the fix for what is not ready</td>
 </tr>
 <tr>
 <td><code>pulsar account [folder]</code></td>
@@ -337,11 +353,13 @@ showing it to you first. Then it installs the new runner and runs `pulsar doctor
 timers still run an older runner, a session that you open in the repo tells you.
 
 To update only the runner: update the plugin (`claude plugin update pulsar@lucazzola`), then run
-`pulsar install` in a terminal.
+`pulsar install` in a terminal. Do it on each computer that runs the repo's agents: a computer with
+an older runner stops at its next start, and says so.
 
 ## When something is wrong
 
-- **Nothing ran last night.** Run `pulsar doctor`, then `pulsar list`. The usual causes: the repo
+- **Nothing ran last night.** The page says what stopped, and why. Without the page, run `pulsar doctor`,
+  then `pulsar list`. The usual causes: the repo
   is paused, the app's key or a token file is missing, or a token has ended.
 - **A push of `.github/workflows/` is refused.** The `gh` login lacks the scope `workflow`:
   `gh auth refresh -h github.com -s workflow`.
@@ -354,9 +372,10 @@ To update only the runner: update the plugin (`claude plugin update pulsar@lucaz
 ## What holds the agents
 
 **The recommended way: the agents' own GitHub App** (`pulsar app`). The agents act as
-`<app>[bot]`, not as you. `/pulsar:init` offers it and guides you through it:
+`<app>[bot]`, not as you. The setup makes it: you press "Create" and "Install" on GitHub. The key goes
+from GitHub to this computer, readable by you only. Without a terminal and a browser, do it by hand:
 
-1. Run `pulsar app` in a terminal, in the repo's folder. It prints the steps and, at the end, a
+1. Run `pulsar app --by-hand` in a terminal, in the repo's folder. It prints the steps and, at the end, a
    link to GitHub's page for a new app, with the name and the permissions filled in.
 2. In the browser, create the app. It needs no webhook and no client secret.
 3. On the app's page, under "Credentials" and "Key pairs", press "New key". Your browser
@@ -369,12 +388,17 @@ To update only the runner: update the plugin (`claude plugin update pulsar@lucaz
 
 With the app:
 
-- Each session gets a token that lasts one hour. It works on this repo alone, with only the
-  permissions of the session's role.
-- GitHub itself refuses a builder that posts `pulsar/review` or pushes to `agents/pulsar/main`.
+- Each session gets a token that lasts one hour. It works on this repo alone. It reads code, and
+  writes only issues and comments. GitHub itself refuses a push, a merge or a review by a session.
+- The runner pushes and merges for the sessions, after its checks. A push goes only to a branch of
+  that agent. A merge goes only into `agents/pulsar/main`, at the commit that the reviewer
+  approved. Only you merge into your default branch.
+- After each run, pulsar looks whether the agents' app changed your default branch. If so, it
+  stops everything and tells you.
+- **A private repo on GitHub's free plan** has no branch protection. With the app, pulsar works
+  there too. `pulsar doctor` says for each branch which lock holds it.
 - Your workflow gives no status to a pull request of the bot.
-- With protection on `agents/pulsar/main`, no agent can push to it. The setup sets this
-  protection after your merge.
+- Where GitHub has branch protection, the setup turns it on after your merge, as a second lock.
 
 **Each session says who it is,** with or without an app. Its commits and its records name the
 agent, the constellation, the day, the run and the round. For example: `pulsar-builder
@@ -395,7 +419,8 @@ What this does not cover:
   files send them to `pulsar issues`, and nothing queues such an issue.
 - Text you quote or paste in your own issue counts as yours.
 - A person with write access to the repo can edit your comments and issues on GitHub.
-- The hook reads the text of a command. A command that hides what it does gets past it.
+- The hook reads the text of a command. A command that hides what it does gets past it. It still
+  cannot put code on GitHub.
 
 **These hold the agents in every case:**
 
@@ -407,9 +432,11 @@ What this does not cover:
   change them either. It cannot read the app's key, the tokens, the runner's state or your own
   credentials (`~/.ssh`, the `gh` login).
 - **Permission rules** keep Claude Code's own file tools (Read, Edit) away from the same secrets.
-- **Branch protection** on your default branch. Nothing reaches it without a pull request.
+- **Branch protection** on your default branch, where GitHub has it. Nothing reaches it without a
+  pull request.
 
 **Without an app,** every agent acts as your GitHub user, so GitHub cannot tell an agent from you.
+A private repo without branch protection then has no lock, and the setup refuses it.
 Each role then reads its own token: only the reviewer's token can post `pulsar/review`. Two ways
 stay open to an agent that gets around the guard:
 
@@ -439,7 +466,7 @@ Pulsar is one of three plugins. Each works alone, and they use each other when a
 
 ## Status
 
-Version 0.1.12. One repo has run pulsar with real timers and a real planner, builder and reviewer
+Version 0.2.0. One repo has run pulsar with real timers and a real planner, builder and reviewer
 loop. Version 0.1.2 carried what its update to 0.1.1 found, the agents' own GitHub App, and a
 sandbox that keeps every secret from the sessions. Its new parts have passed their tests and no
 real night yet: the app ran against a stand-in for GitHub only. Expect faults.
@@ -447,11 +474,13 @@ real night yet: the app ran against a stand-in for GitHub only. Expect faults.
 
 ## Requirements
 
-- Claude Code, on a personal plan
-- Linux with systemd
+- A coding agent, on a personal plan. Today: Claude Code
+- A timer. Today: Linux with systemd
 - Python 3.11+, `git`, `gh`, `bubblewrap` and `socat`
 - `openssl`, for the agents' GitHub App
 - `systemd-run`, for `/pulsar:restless`
+
+`pulsar available` shows what this computer has, and what to do for the rest. [docs/connectors.md](docs/connectors.md) says how to connect another coding agent.
 
 ## Development
 
@@ -461,6 +490,13 @@ bash tests/test_runner.sh
 python3 tests/test_trust.py
 python3 tests/test_state.py
 python3 tests/test_compare.py
+python3 tests/test_package.py
+python3 tests/test_connectors.py
+python3 tests/test_guard_text.py
+python3 tests/test_bridge.py
+python3 tests/test_report.py
+python3 tests/test_steady.py
+python3 tests/test_install.py
 claude plugin validate .
 ```
 

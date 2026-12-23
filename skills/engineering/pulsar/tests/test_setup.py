@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests `pulsar setup` from facts to the last gate: a throwaway repository, home and GitHub, and
 stand-ins for claude, gh, bwrap, systemctl and loginctl. Nothing of the real computer is written."""
+import importlib.util
 import json
 import os
 import re
@@ -12,6 +13,7 @@ import tempfile
 import threading
 import time
 import tomllib
+import types
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -60,7 +62,7 @@ class GitHub(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length") or 0)
         data = json.loads(self.rfile.read(length)) if length else None
         path, _, query = self.path.strip("/").partition("?")
-        if self.command != "GET" and "/statuses/" not in path and "access_tokens" not in path:
+        if self.command != "GET" and "/statuses/" not in path and not path.endswith("/git/refs") and "access_tokens" not in path:
             state["writes"].append(f"{self.command} {path}")
         code, answer = self.route(state, path, query, data, self.headers.get("Authorization", ""))
         body = json.dumps(answer).encode()
@@ -77,11 +79,11 @@ class GitHub(BaseHTTPRequestHandler):
         if path == f"{NAME}/installation":
             return 200, {"id": 7, "repository_selection": "selected"}
         if path.endswith("/access_tokens"):
-            return 201, {"token": "ghs-" + data["permissions"]["statuses"]}
+            return 201, {"token": "ghs-" + data["permissions"]["contents"]}
         if path.startswith("users/"):
             return 200, {"id": 4242}
-        if "/statuses/" in path:
-            return (422, {"message": "No commit found"}) if "ghs-write" in auth else (403, {"message": "Not accessible"})
+        if "/statuses/" in path or path.endswith("/git/refs"):
+            return (422, {"message": "No commit found"}) if "ghs-write" in auth or state.get("loose") else (403, {"message": "Not accessible"})
         if path == NAME:
             return 200, state["repo"]
         kind = path.removeprefix(NAME + "/")
@@ -93,6 +95,9 @@ class GitHub(BaseHTTPRequestHandler):
                 state["protection"][branch] = self.stored(data)
             found = state["protection"].get(branch)
             return (200, found) if found else (404, {"message": "Branch not protected"})
+        one = re.fullmatch(r"pulls/(\d+)", kind)
+        if one and self.command == "GET":
+            return next(((200, p) for p in state["pulls"] if p["number"] == int(one.group(1))), (404, {"message": "Not Found"}))
         if kind in ("labels", "milestones", "pulls", "issues"):
             if self.command == "POST":
                 number = len(state[kind]) + 1
@@ -147,7 +152,7 @@ class SetupTest(unittest.TestCase):
             "HOME": str(self.home), "PATH": f"{self.fake}:/usr/bin:/bin", "FAKE": str(self.fake), "USER": "test",
             "PULSAR_HOME": str(self.home / "state"), "PULSAR_UNIT_DIR": str(self.home / "units"),
             "PULSAR_CONFIG": str(self.home / "secrets"), "PULSAR_LINK_DIR": str(self.home / "bin"),
-            "PULSAR_GITHUB_API": f"http://127.0.0.1:{self.server.server_address[1]}", "PULSAR_FETCH_RETRIES": "0",
+            "PULSAR_GITHUB_API": f"http://127.0.0.1:{self.server.server_address[1]}", "PULSAR_FETCH_RETRIES": "0", "PULSAR_SETUP_WAIT": "0",
             "GIT_CONFIG_GLOBAL": str(self.tmp / "gitconfig"), "GIT_CONFIG_NOSYSTEM": "1", "CLAUDECODE": "1"}
         self.git("init", "-q", "--bare", "-b", "main", self.bare, cwd=self.tmp)
         self.git("init", "-q", self.repo, cwd=self.tmp)
@@ -263,7 +268,7 @@ class SetupTest(unittest.TestCase):
         self.assertIn("All gates pass", third.stdout)
         config = tomllib.loads(self.git("show", "main:.skills/pulsar/config.toml", cwd=self.bare))
         self.assertEqual(config["checks"], {"test": "make test"})
-        self.assertEqual((config["identity"]["github_app"], config["ci"]["check_minutes"], config["report"]["sheet"]), ("pulsar-acme-demo", 2, ""))
+        self.assertEqual((config["identity"]["github_app"], config["ci"]["check_minutes"]), ("pulsar-acme-demo", 2))
         self.assertTrue(config["sandbox"]["verified"])
         self.assertTrue((self.home / "units/pulsar-demo-nightly-dev.timer").is_file())
         protection = self.github["protection"]
@@ -345,7 +350,7 @@ class SetupTest(unittest.TestCase):
     def test_the_question_counts_once_for_its_own_plan_and_list(self):
         number = self.number()
         asked = self.hook(f"pulsar setup apply --plan {number} --allow labels")
-        self.assertIn("On GitHub, each with its name", asked["permissionDecisionReason"], "the person reads the program's text")
+        self.assertIn("On GitHub", asked["permissionDecisionReason"], "the person reads the program's text")
         self.assertIn("no question", self.setup_("apply", "--plan", number, "--allow", "labels,push").stderr)
         self.hook(f"pulsar setup apply --plan {number} --allow labels")
         self.assertEqual(self.setup_("apply", "--plan", number, "--allow", "labels").returncode, 3)
@@ -509,9 +514,40 @@ class SetupTest(unittest.TestCase):
         self.yes({"checks": {"test": "mytool check"}})
         self.gate_says("tools", "you", "the sandbox hides ~/.local/bin/mytool")
 
-    def test_a_free_plan_with_no_protection_is_refused_at_the_plan(self):
+    def test_a_private_repository_on_a_free_plan_needs_the_app(self):
         self.github["free_plan"] = True
-        self.assertIn("no branch protection to a private repository", self.plan().stderr)
+        self.assertIn("no branch protection to a private repository", self.plan({"identity": "tokens"}).stderr)
+        self.assertIn("so pulsar holds the lock", self.plan().stdout)
+
+    def test_a_private_repository_on_a_free_plan_is_held_by_pulsar(self):
+        self.github["free_plan"] = True
+        self.to_pull()
+        self.merge()
+        done = self.setup_("apply")
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.gate_says("protection", "pass", "pulsar's lock: no session can write code")
+        self.assertEqual(self.github["protection"], {})
+        self.github["loose"] = True  # the app hands a session a token that writes
+        self.gate_says("identity", "you", "a token for code sessions cannot write code")
+
+    def test_a_lock_that_is_not_known_is_no_lock(self):
+        """The gate of the protection by itself: the gate before it asks GitHub nearly the same."""
+        spec = importlib.util.spec_from_file_location("pulsar_setup", ROOT / "scripts/setup.py")
+        setup = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(setup)
+        def none(_branch):
+            raise setup.NoPlan("GitHub gives no branch protection", "you")
+        here = types.SimpleNamespace(protection=none, repo="demo", url="https://github.com/acme/demo.git")
+        setup.protections = lambda _s: {"main": (-1, True)}
+        sys.path.insert(0, str(ROOT))
+        from pulsar_core import desk
+        self.addCleanup(setattr, desk, "sessions_write", desk.sessions_write)
+        for writes, passes in ((False, True), (None, False), (True, False)):
+            desk.sessions_write = lambda *_, writes=writes: writes
+            if passes:
+                self.assertIn("pulsar's lock", setup.gate_protect(here))
+            else:
+                self.assertRaises(setup.NoPlan, setup.gate_protect, here)
 
     def test_changes_of_the_person_stop_the_branch_and_the_commit(self):
         self.put("mine.txt", "x")

@@ -2,6 +2,93 @@
 
 What changed in each release, newest first. `/pulsar:init` reads this file when it updates a repository where pulsar is already installed.
 
+## 0.2.0 (2026-12-23)
+
+- **No questions in your own sessions.** Pulsar asks nothing before an edit of its own files or before `pulsar approve`. `pulsar set questions on` turns both questions on, on one computer. Agent sessions keep each refusal.
+
+- **Removed: the old page with its sheet, and the notices on the phone** (`[report] sheet`, `[notify] push`). Both started a session with your own connectors, and gave it text that other people can write. `pulsar page` replaces the page. A question of an agent names you in its comment, so GitHub's app tells you. Delete the two settings: `pulsar doctor` names them.
+
+**New**
+
+- **No session can write code on GitHub.** With the agents' app, a session's login reads code and writes none. `pulsar push`, `pulsar pull`, `pulsar verdict`, `pulsar merge` and `pulsar drop` ask the runner, which checks the request and does it.
+  - A push goes only to a work branch of that agent, and carries no protected file.
+  - A merge goes only into the target branch, at the commit that the reviewer approved.
+  - The runner deletes a branch when its pull request ends.
+- **A private repository on GitHub's free plan works**, with the agents' app. GitHub has no branch protection there. `pulsar doctor` says for each branch which lock holds it: GitHub's, pulsar's, or none.
+- When the agents' app itself changed the default branch, pulsar pauses and tells you.
+- `pulsar page` connects this computer with the control page. It makes one private repository, `pulsar-state`, after your yes with its name.
+  - The computer writes there what the page shows. No model takes part, so it costs nothing.
+  - It looks for your requests each minute, and each 5 seconds during an interview. Only a request that you or a trusted person sent counts: GitHub says who pushed it.
+  - A request can answer, change a setting, start or stop a run, set a due date, and make a milestone. Nothing else.
+  - No request merges into your default branch. The page opens the pull request on GitHub, and you merge it there.
+- You merge the agents' work with one tap. Pulsar approves that pull request itself when each part of it is approved already, no protected file differs and no check failed. Else the page says why, and you run `pulsar approve`. It needs the agents' app.
+- Your merge on GitHub shows on the page at the next look, not after 8 minutes.
+- Each session has its own package caches. No session writes in yours, also when your config opens them. You change nothing.
+- An update during a run no longer breaks it: a session keeps the version that it started with.
+- `pulsar ask <issue>`: an agent asks you one short question. It has its context, and says what follows from each answer. So you can answer from the page alone, with one tap. It is the agents' only way to ask. The planner takes your answer in a few minutes, not in the night.
+- A milestone can be made or changed on the page, in an interview. The session can only read. It runs on your plan.
+- The page's report says what each constellation did in the last 24 hours, one item for each task. No model takes part, so it costs nothing.
+  - Its sentence comes from the pull request: a builder writes a line `For the person: <one plain sentence>`. Without the line, the pull request is refused. The merge question uses it too.
+  - You can ask about an item, and about a moment in a video. The planner replies in a few minutes.
+- `pulsar show`: an agent shows you a picture, a video, a picture before and after, or a chart. Only a real picture or video from the project goes to your private repository: 8 MB each, 20 for each session, 7 days.
+- `.skills/pulsar/SHOW.md` is yours: it says which results deserve a picture, and which command makes it. It is optional. Pulsar never changes it.
+- `pulsar stop <constellation>` ends a run after its present session.
+- `pulsar available` tells what is installed and configured on this computer: coding agents, their models and accounts, the timer. What is not ready is named with the one step that repairs it. `--json` is for the control page.
+- One command installs all: `install.sh` gets the runner and starts `pulsar setup`. It needs no plugin.
+  - In a terminal, the setup shows the command for a missing package or login, and runs it after your yes.
+  - `pulsar app` makes the agents' app from GitHub's manifest: two buttons, and no key to copy. `--by-hand` is the old way.
+  - The setup waits for your merge and goes on by itself. Then it offers the control page.
+  - The question before the start shows 8 lines at most. `details` shows the whole plan.
+  - A repository with no commit gets an empty first one, after your yes.
+  - When `~/.local/bin` is not on the PATH, `pulsar install` prints the one line that repairs it.
+- Several repositories of one person share one page and one `pulsar-state`.
+- One computer serves the page of a repository. A second one is refused and names the first. `pulsar page --take-over` moves it.
+- The page says what does not run, and why.
+- `pulsar set <constellation>.<agent>.harness` chooses the coding agent of an agent. It takes only one that is ready. Claude Code is the only one that ships.
+- An agent starts only when its coding agent holds four rules: sandbox, list of hosts, guards, subscription. The refusal names the missing one.
+- [docs/connectors.md](docs/connectors.md): how to connect another coding agent or timer.
+- The control page: see what needs you, answer it, steer the constellations, and make a milestone in a short interview. [docs/control-page.md](docs/control-page.md) says how. Look at it with `?demo`.
+  - Everybody uses one page, <https://lucazzola-pulsar.github.io>. You host nothing, and need only a GitHub account.
+  - `pulsar page` opens GitHub's form for a small token, checks the token, and shows a QR code and 8 characters for your phone. The QR code holds the token encrypted. The computer does not keep it.
+  - The page opens with a PIN of 8 digits. It keeps the token encrypted, locks after 15 minutes, and forgets it after 10 wrong tries.
+  - It is plain files. It speaks with GitHub only, with a token for the state repository alone.
+  - A question comes with its context and the effect of each choice. You select, then confirm. A setting has 5 seconds for an Undo.
+  - The report shows each task of the last day, with a clip, pictures or a chart when that helps. You can ask about each one.
+  - Models, efforts, methods and coding agents come from your computer. The page names none.
+
+**Fixed**
+
+- No stop is silent. A sync that fails, a crash, and a run that ended with the computer are recorded, shown on the page, and sent as a notice.
+- A fault of one repository no longer stops the page for the others. When GitHub does not answer, the page keeps what it knew and says so. An outage of half an hour sends a notice.
+- A request reaches a computer that slept: the runner reads all pushes of the last day, and waits 24 hours for the name of a sender.
+- After sleep, a session gets a new GitHub token in seconds. Before, it took up to 45 minutes.
+- Two faults of GitHub do not end an interview any more. An answer whose planner did not start is kept.
+- Two repositories with one name and two owners work side by side. The second is `<owner>-<name>` here. An install from before keeps its name.
+- A guard that breaks, is gone, or never ends stops the call of an agent. Claude Code lets a call pass when a hook ends with another code than 2. The hook in `.claude/settings.json` changed for this: take the new line at the update.
+- Pulsar could miss a file that changed in the same moment as git's list of files, and take unsaved work for saved.
+
+**Changed**
+
+- An agent cannot `git push`, `gh pr create` or `gh pr merge` any more. The refusal names the command to use.
+- More rules are held by software. An issue needs "Context", "Acceptance checks" and a milestone before the planner can queue it. A state label moves only by the script. A session leaves a record on each task that it took. A text with an `@` mention is refused.
+- The reviewer approves your own pull requests with `[review] scope = "all"`, and you merge them.
+- A new setup gives `morning-report` no timer: the page's report costs nothing. An install that has the timer keeps it. `pulsar page` tells it once.
+- `pulsar milestone` wants two more lines: `Short:`, a name of 6 words at most, and `Plain:`, one sentence. They stand on top of the description on GitHub. A milestone from before gets them from its title and first sentence.
+- `pulsar record --ask` is gone, and `set_state.py <n> ready-for-human` is refused in a session: `pulsar ask` does both.
+- With the control page set up, the old page and its sheet get no more data.
+- `pulsar set` refuses a model or an effort that the coding agent does not have.
+- A constellation does not start when its coding agent has no login, or cannot make a sandbox. Before, each session failed.
+- A session does not start when a settings file sends it to API billing.
+- The guard no longer asks about text that does not run: a here-document that goes to a file, a commit message, a search pattern. What it cannot tell, it still asks.
+- The runner is `bin/pulsar` and the folder `pulsar_core/`. `pulsar install` replaces both in one step, so a session that runs never sees half an update. The installed path stays the same.
+
+**The update needs**
+
+- `pulsar install` **on each computer** that runs the agents. A computer with the old runner stops at its next start after another one merged the update.
+- The new `.skills/pulsar/hooks/guard.py`, which `/pulsar:init` offers.
+- The new `PROTOCOL.md`, `RECORD.md`, `WRITING.md`, `agents/planner.md` and `agents/builder.md`: they name `pulsar ask`, `pulsar show` and the line for the person. With the old ones, an agent is refused once and told the new way.
+- `pulsar page` on each computer that should serve the page. Without it, everything goes on as before.
+
 ## 0.1.12 (2026-12-22)
 
 A session can no longer reach outside its sandbox through files that the runner trusts.
