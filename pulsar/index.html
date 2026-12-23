@@ -484,7 +484,7 @@ schedule = "*-*-* 03:00:00"</pre>
 <svg class="dust " aria-hidden="true"><circle cx="19.0%" cy="11.0%" r="1.4"/><circle cx="92.7%" cy="58.3%" r="0.8"/><circle cx="66.4%" cy="7.6%" r="0.8"/><circle cx="40.1%" cy="54.9%" r="0.8"/><circle cx="13.8%" cy="4.2%" r="1.4"/><circle cx="87.5%" cy="51.5%" r="0.8"/><circle cx="61.2%" cy="0.8%" r="0.8"/><circle cx="34.9%" cy="48.1%" r="0.8"/><circle cx="8.6%" cy="95.4%" r="1.4"/><circle cx="82.3%" cy="44.7%" r="0.8"/><circle cx="56.0%" cy="92.0%" r="0.8"/><circle cx="29.7%" cy="41.3%" r="0.8"/><circle cx="3.4%" cy="88.6%" r="1.4"/><circle cx="77.1%" cy="37.9%" r="0.8"/><circle cx="50.8%" cy="85.2%" r="0.8"/><circle cx="24.5%" cy="34.5%" r="0.8"/><circle cx="98.2%" cy="81.8%" r="1.4"/><circle cx="71.9%" cy="31.1%" r="0.8"/><circle cx="45.6%" cy="78.4%" r="0.8"/><circle cx="19.3%" cy="27.7%" r="0.8"/><circle cx="93.0%" cy="75.0%" r="1.4"/><circle cx="66.7%" cy="24.3%" r="0.8"/><circle cx="40.4%" cy="71.6%" r="0.8"/><circle cx="14.1%" cy="20.9%" r="0.8"/><circle cx="87.8%" cy="68.2%" r="1.4"/><circle cx="61.5%" cy="17.5%" r="0.8"/></svg>
 <div class="head"><h2>Nothing to host. <span class="keep">No server to run.</span></h2>
 <p>Pulsar uses what you already have: your computer, your GitHub and your Claude plan. A timer starts the agents, so keep the computer on for them.</p>
-<p>Nobody collects your data. The page speaks with GitHub only. What it shows is in a private repo of your own.</p>
+<p>Nobody collects your data, and no page sets a cookie. The page speaks with GitHub only. What it shows is in a private repo of your own.</p>
 <p class="dim">By default the agents run on Opus 5.5 at high effort, which is not cheap. Set a budget first.</p></div>
 <svg class="sys" data-loop="0" viewBox="0 0 360 280" role="img" aria-label="Your computer is joined with your Claude plan and with your GitHub. The page is joined with GitHub only."><path d="M62 84L134 206" stroke="#5eb0ff" stroke-width="1.5"/><circle class="ray" style="--i:0;--dx:72px;--dy:122px" cx="62" cy="84" r="5" fill="#ffb84d"/><path d="M134 206L214 84" stroke="#5eb0ff" stroke-width="1.5"/><circle class="ray" style="--i:1;--dx:80px;--dy:-122px" cx="134" cy="206" r="5" fill="#ffb84d"/><path d="M214 84L298 206" stroke="#5eb0ff" stroke-width="1.5"/><circle class="ray" style="--i:2;--dx:84px;--dy:122px" cx="214" cy="84" r="5" fill="#ffb84d"/><circle cx="62" cy="84" r="27" fill="#1b2250"/><circle class="halo" cx="62" cy="84" r="27" fill="#5eb0ff" fill-opacity=".22"/><path transform="translate(48 70) scale(1.17)" d="M12 3 14 10 21 12 14 14 12 21 10 14 3 12 10 10Z" fill="none" stroke="#f4f6ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><text x="62" y="30" class="n bg">Your Claude plan</text><text x="62" y="47" class="d bg">powers the agents</text><circle cx="134" cy="206" r="27" fill="#1b2250"/><circle class="halo" cx="134" cy="206" r="27" fill="#5eb0ff" fill-opacity=".22"/><path transform="translate(120 192) scale(1.17)" d="M5 5H19V15H5ZM2 19H22" fill="none" stroke="#f4f6ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><text x="134" y="252" class="n bg">Your computer</text><text x="134" y="268" class="d bg">runs the agents</text><circle cx="214" cy="84" r="27" fill="#1b2250"/><circle class="halo" cx="214" cy="84" r="27" fill="#5eb0ff" fill-opacity=".22"/><path transform="translate(200 70) scale(1.17)" d="M7 6V18M17 8C17 14 7 11 7 16" fill="none" stroke="#f4f6ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="208.15" cy="75.81" r="2.8" fill="#f4f6ff"/><circle cx="208.15" cy="92.19" r="2.8" fill="#f4f6ff"/><circle cx="219.85" cy="78.15" r="2.8" fill="#f4f6ff"/><text x="214" y="30" class="n bg">Your GitHub</text><text x="214" y="47" class="d bg">keeps the work</text><circle cx="298" cy="206" r="27" fill="#1b2250"/><circle class="halo" cx="298" cy="206" r="27" fill="#5eb0ff" fill-opacity=".22"/><path transform="translate(284 192) scale(1.17)" d="M8 3H16V21H8ZM11 18H13" fill="none" stroke="#f4f6ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><text x="298" y="252" class="n bg">The page</text><text x="298" y="268" class="d bg">uses GitHub only</text></svg>
 </div>
@@ -628,7 +628,7 @@ schedule = "*-*-* 03:00:00"</pre>
     new MutationObserver(glide).observe(root, {attributes: true, attributeFilter: ["class"]}); glide();
   }
 
-  // The stars and forks of the repository. The one question to another server, once in a session. Without an answer, the link stays as it is.
+  // The stars and forks of the repository. The one question to another server. Nothing is stored. Without an answer, the link stays as it is.
   function count(got) {
     var link = id("repo"), said = ["star", "fork"];
     if (!Array.isArray(got) || !got.every(function (n) { return n >= 0; }) || link.querySelector(".num")) return;
@@ -641,13 +641,9 @@ schedule = "*-*-* 03:00:00"</pre>
     });
   }
   function ask() {
-    var kept = null;
-    try { kept = JSON.parse(sessionStorage.getItem("repo")); } catch (e) {}
-    if (kept) return count(kept);
     if (window.fetch) fetch("https://api.github.com/repos/LuCazzola/skills").then(function (a) { return a.ok ? a.json() : null; }).then(function (a) {
       if (!a) return;
-      var got = [a.stargazers_count, a.forks_count];
-      count(got); try { sessionStorage.setItem("repo", JSON.stringify(got)); } catch (e) {}
+      count([a.stargazers_count, a.forks_count]);
     }).catch(function () {});
   }
   if (document.readyState === "complete") ask(); else addEventListener("load", ask);
