@@ -5,7 +5,7 @@ import tomllib
 from pathlib import Path
 
 from . import about, core, folder, iso, load, report, save, show, trouble
-from .. import locks
+from .. import locks, pause
 from .ask import waiting_ask
 from .plain import LINE_CHARS, cut, line_of, words_of
 
@@ -19,16 +19,6 @@ def config_at(base):
         return tomllib.loads(core.read_at_default(base, ".skills/pulsar/config.toml") or "")
     except ValueError:
         return {}
-
-
-def trust_of(repo, base):
-    """Who is trusted, as the settings say that somebody accepted on this computer: a merge that names a new person in
-    `[trust]` gives the page's buttons to nobody before that."""
-    from .. import consent
-    config, accepted = config_at(base), consent.kept(repo)
-    if accepted:
-        config = {**config, "trust": consent.config(base, accepted["commit"]).get("trust", {})}
-    return core.policy_of(base, config)
 
 
 def labels_at(base):
@@ -76,7 +66,7 @@ def merge_ask(base, listed, declined, policy):
     sha, main = pull["head"]["sha"], pull["base"]["ref"]
     if pull.get("mergeable") is False or declined.get(str(pull["number"])) == sha:
         return None
-    review, checks = core.review_of(base, sha)
+    review, checks = core.review_of(base, sha, policy)
     if checks in ("failure", "pending") or checks == "none" and config_at(base).get("ci", {}).get("runs_checks"):
         return None  # with `runs_checks`, a commit without a check is one that GitHub did not come to yet
     inside = {commit["sha"] for commit in core.gh_all(base, f"{path}/commits")}
@@ -109,7 +99,7 @@ def read_github(repo, url):
     """The part of the state that GitHub knows. It costs calls, so it is kept and read again when
     something changed (`core_state`)."""
     base = core.base_clone(repo, url)
-    policy, labels, path = trust_of(repo, base), labels_at(base), "repos/{owner}/{repo}"
+    policy, labels, path = core.policy_of(base), labels_at(base), "repos/{owner}/{repo}"
     issues = [i for i in core.gh_all(base, f"{path}/issues?state=open") if "pull_request" not in i]
     known = [i for i in issues if core.may(i.get("user"), policy, "queue")]
     hands = core.writers_of(lambda *a: core.gh(base, *a), known) if known else {}
@@ -263,7 +253,7 @@ def build(repo, full, github, talks, bare=False):
     equal states compare equal. `bare`: without the constellations, when their files do not fit together."""
     here = locks.this_computer()
     routines, media = [] if bare else core.all_routines(repo), show.index(repo)
-    return {"v": 1, "written": "", "repo": full, "runner": core.VERSION, "paused": core.pause_flag(repo).exists(),
+    return {"v": 1, "written": "", "repo": full, "runner": core.VERSION, "paused": pause.on(repo),
             "computers": [{"id": here["id"], "name": here["name"], "serves": True}], "troubles": trouble.shown(repo, routines),
             "available": available(repo), "asks": [dict(a, media=show.medium(media, a["media"])) for a in github["asks"]],
             "constellations": constellations_of(repo, routines, dict(github, tasks=[t for t in github["tasks"] if t.get("by", "") in ("", here["name"])])), "crew": crew(routines), "removed": [] if bare else core.constellations_removed(repo),

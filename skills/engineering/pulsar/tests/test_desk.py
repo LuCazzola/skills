@@ -2,14 +2,20 @@
 """The desk (pulsar_core/desk.py): what a session asks of GitHub, and every way around it that we
 could think of. The session is a real `pulsar push` in a clone of its own; GitHub is a bare
 repository and tests/fake_github.py."""
+import argparse
+import contextlib
+import io
 import json
+import os
 import subprocess
 import sys
+import time
 import unittest
 import uuid
 from pathlib import Path
+from unittest import mock
 
-from test_trust import BOT, MALLORY, OTHER, OWNER, PERSON, R, ROOT, RUNNER, SHA, Installed, git, issue, pull  # noqa: E402
+from test_trust import BOT, MAIL, MALLORY, OTHER, OWNER, PERSON, R, ROOT, RUNNER, SHA, Installed, git, issue, pull  # noqa: E402
 
 MAIN, MINE = "agents/pulsar/main", "agents/pulsar/builder/issue-5"
 URL = "https://github.com/acme/demo.git"
@@ -38,7 +44,7 @@ class Desk(Installed):
         self.work = self.run_dir / "work"
         git(self.run_dir, "clone", "-q", URL, str(self.work))
         git(self.work, "config", "user.name", "t")
-        git(self.work, "config", "user.email", "t@example.com")
+        git(self.work, "config", "user.email", MAIL)
         routine = dict({"id": "demo-builder", "agent": "builder", "can": "code", "repo": "demo", "url": URL, "target": MAIN}, **more)
         self.session(**{k: routine[k] for k in ("agent", "can", "target")}, repository="acme/demo", max_tasks=routine.get("max_tasks"))
         config = self.pulsar.tomllib.loads(self.pulsar.read_at_default(self.pulsar.base_clone("demo", URL), ".skills/pulsar/config.toml"))
@@ -295,9 +301,75 @@ class Push(Desk):
         self.commit()
         self.no("assigned to Alice", "push")
 
+    def test_a_commit_that_names_somebody_else(self):
+        self.commit()
+        git(self.work, "commit", "-q", "--amend", "--no-edit", "--author", "Alice <alice@example.com>")
+        self.no("names somebody else as who made it", "push")
+        git(self.work, "commit", "-q", "--amend", "--no-edit", "--reset-author", mail="alice@example.com")
+        self.no("names somebody else as who made it", "push")
+        git(self.work, "commit", "-q", "--amend", "--no-edit", "--reset-author")
+        self.done("push")
+
+    def test_the_owners_commits_pass_a_rebase(self):
+        """What is on GitHub keeps its author when the session makes it again on another base."""
+        git(self.checkout, "switch", "-q", "-c", "topic", "main")
+        (self.checkout / "o.py").write_text("the owner's")
+        git(self.checkout, "add", "-A")
+        git(self.checkout, "commit", "-qm", "the owner's", mail="owner@example.com")
+        git(self.checkout, "push", "-q", "origin", "topic")
+        git(self.checkout, "switch", "-q", "main")
+        self.commit()
+        git(self.work, "fetch", "-q", "origin")
+        git(self.work, "cherry-pick", "origin/topic")
+        self.assertIn("owner@example.com", git(self.work, "log", "-1", "--format=%ae").stdout)
+        self.done("push")
+
+    def test_a_session_has_no_other_way_to_the_persons_logins(self):
+        env = {**os.environ, "DBUS_SESSION_BUS_ADDRESS": "x", "GH_TOKEN": "x", "SSH_AUTH_SOCK": "x"}
+        self.pulsar.app_session("demo", URL, "code", self.work, env)[1]()
+        self.assertEqual({"DBUS_SESSION_BUS_ADDRESS", "GH_TOKEN", "SSH_AUTH_SOCK"} & set(env), set())  # the bus leads to the keyring
+
+    def test_an_issue_that_another_agent_has_under_way_is_not_taken(self):
+        """Two constellations on one computer: the lock of the issue ends with the first session, and the work goes on."""
+        theirs = "agents/pulsar/gardener/issue-5"
+        self.start(agent="gardener", id="demo-gardener")
+        self.commit(branch=theirs)
+        self.done("push")
+        self.start()
+        for command in (f"git switch -c {MINE} origin/{MAIN}", f"git switch -c {MINE}"):
+            self.assertIn(f"#5 is under way: the gardener has work for it on `{theirs}`", self.ask(command))
+        self.commit()
+        self.no("#5 is under way", "push")
+        self.assertEqual(self.at(MINE), "")
+        self.start(agent="gardener", id="demo-gardener")
+        self.assertEqual(self.ask(f"git switch -c {theirs} origin/{theirs}"), "", "its own agent goes on with it")
+
+    def test_an_issue_is_free_again_when_the_other_agents_branch_is_gone(self):
+        theirs = "agents/pulsar/gardener/issue-5"
+        git(self.checkout, "push", "-q", "origin", f"main:{theirs}")
+        git(self.checkout, "push", "-q", "origin", f":{theirs}")
+        self.assertEqual(self.ask(f"git switch -c {MINE} origin/{MAIN}"), "")
+
+    def test_a_full_disk_ends_no_later_request(self):
+        def once(path, *args, real=self.pulsar.write_whole, full=[1], **more):  # noqa: B006
+            if "answers" in str(path) and full:
+                full.pop()
+                raise OSError(28, "No space left on device")
+            return real(path, *args, **more)
+        with mock.patch.dict(self.pulsar.__dict__, write_whole=once), contextlib.redirect_stderr(io.StringIO()):
+            served = self.desk.Desk(self.work, self.served.routine, {})
+            with served:
+                for _ in range(2):
+                    name = str(uuid.uuid4())
+                    (self.work / ".pulsar-run/asks").mkdir(parents=True, exist_ok=True)
+                    (self.work / f".pulsar-run/asks/{name}.json").write_text("{}")
+                    time.sleep(.5)
+                self.assertTrue(served.thread.is_alive())
+            self.assertTrue((served.answers / f"{name}.json").exists())
+
     def test_nothing_goes_out_in_a_pause(self):
         self.commit()
-        flag = self.pulsar.pause_flag("demo")
+        flag = self.pulsar.pause.flag("demo")
         flag.parent.mkdir(parents=True, exist_ok=True)
         flag.touch()
         self.addCleanup(flag.unlink, True)
@@ -404,6 +476,16 @@ class Pull(Desk):
         self.open(BODY + "\n\nThanks @alice", "would notify")
         self.assertEqual(self.sent(), [])
 
+    def test_no_pull_request_for_a_protected_file(self):
+        """The push refuses it too. This is for a branch that came to GitHub another way."""
+        self.commit()
+        self.done("push")
+        self.commit("GOALS.md", "mine")
+        git(self.checkout, "fetch", "-q", str(self.work), "HEAD")
+        git(self.checkout, "push", "-q", "origin", f"FETCH_HEAD:{MINE}")
+        self.open(word="changes protected files: GOALS.md")
+        self.assertEqual(self.sent(), [])
+
     def test_a_change_of_the_ci_goes_alone_with_its_label(self):
         self.commit(".github/workflows/ci.yml", "on: push")
         self.done("push")
@@ -458,7 +540,7 @@ class Decide(Desk):
     def checked_out(self, sha):
         """What the session guard keeps when the reviewer checks the pull request out."""
         note = self.run_dir / "guard.json"
-        note.write_text(json.dumps(dict(json.loads(note.read_text()) if note.exists() else {}, reading={"9": sha})))
+        note.write_text(json.dumps(dict(json.loads(note.read_text()) if note.exists() else {}, read=[sha])))
 
     def changed(self):
         return self.calls("PUT") + self.calls(f"POST {R}") + self.calls("PATCH") + self.calls(f"DELETE {R}")
@@ -469,7 +551,7 @@ class Decide(Desk):
         self.assertIn('"state": "success"', self.calls(f"POST {R}/statuses/{self.head}")[0])
         self.assertIn("**reviewer** ", json.loads(self.calls(f"POST {R}/issues/9/comments")[0].split(" ", 2)[2])["body"])
         self.assertIn(f'"sha": "{self.head}"', self.calls(f"PUT {R}/pulls/9/merge")[0])
-        self.assertEqual(len(self.calls(f"DELETE {R}/git/refs/heads/{MINE}")), 1)
+        self.assertEqual(self.at(MINE), "", "the merged branch is gone")
 
     def test_the_code_under_review_does_not_approve_itself(self):
         """A test of the pull request leaves the request that `pulsar verdict` would leave."""
@@ -535,9 +617,28 @@ class Decide(Desk):
 
     def test_only_the_commit_that_was_read(self):
         self.github(one=pull(9, BOT, sha=OTHER))
+        self.checked_out(self.head)
         for how in ("--approve", "--send-back"):
             self.no(f"git checkout --detach {OTHER}", "verdict", "9", how, "--text", "say.md")
+            self.no(f"git checkout --detach {OTHER}", "verdict", "9", how, "--text", "say.md", "--commit", OTHER)
         self.assertEqual(self.changed(), [])
+
+    def test_a_commit_was_read_when_the_reviewer_named_it_whole(self):
+        """The code under review writes the copy's git folder, and a branch there can be older than GitHub's."""
+        memory = self.run_dir / "guard.json"
+        read = lambda: json.loads(memory.read_text()).get("read", [])  # noqa: E731
+        self.github(**{f"{R}/pulls": [pull(9, BOT, sha=self.head)]})
+        memory.write_text("{}")
+        (self.work / ".git/HEAD").write_text(self.head + "\n")
+        self.no("did not check that commit out", "verdict", "9", "--approve", "--text", "say.md")
+        for typed in (f"git checkout --detach origin/{MINE}", f"git switch --detach {MINE}", f"git checkout {self.head[:12]}"):
+            self.assertIn(f"git checkout --detach {self.head}", self.ask(typed), typed)
+        for typed in (f"git checkout {self.head} -- say.md", f"echo {self.head}", f"git show {self.head}"):
+            self.assertEqual(self.ask(typed), "", typed)
+        self.assertEqual(read(), [])
+        self.assertEqual(self.ask(f"git fetch origin && git checkout --detach {self.head}"), "")
+        self.assertEqual(read(), [self.head])
+        self.done("verdict", "9", "--send-back", "--text", "say.md")
 
     def test_a_check_that_did_not_pass_holds_the_approval(self):
         good = {"status": "completed", "conclusion": "success"}
@@ -655,6 +756,17 @@ class Branches(Desk):
     def world(self, touched="2026-01-01T00:00:00Z", pulls=()):
         self.serve(dict(self.data, **{f"{R}/issues/7": issue(7, BOT, updated_at=touched), f"{R}/issues/5": issue(5, BOT, updated_at=touched), f"{R}/pulls": list(pulls)}))
 
+    def test_no_hook_of_the_person_runs_for_the_runner(self):
+        """`core.hooksPath` in the person's git configuration can lead into a repository."""
+        self.world()
+        ran, hook = self.run_dir / "ran", self.run_dir / "hooks/pre-push"
+        hook.parent.mkdir()
+        hook.write_text(f"#!/bin/sh\ntouch {ran}\n")
+        hook.chmod(0o755)
+        subprocess.run(["git", "config", "--file", os.environ["GIT_CONFIG_GLOBAL"], "core.hooksPath", str(hook.parent)], check=True)
+        self.done("drop", MINE)
+        self.assertEqual((self.at(MINE), ran.exists()), ("", False))
+
     def test_what_nobody_drops(self):
         self.world()
         before = self.everywhere()
@@ -699,38 +811,113 @@ class Watch(Desk):
         for name, stand_in in (("publish_state", lambda repo: ""), ("open_collection_pulls", lambda repo: None)):
             self.addCleanup(self.pulsar.__dict__.__setitem__, name, self.pulsar.__dict__[name])
             self.pulsar.__dict__[name] = stand_in
-        self.addCleanup(lambda: self.pulsar.pause_flag("demo").unlink(missing_ok=True))
+        self.addCleanup(lambda: self.pulsar.pause.flag("demo").unlink(missing_ok=True))
 
     def pushes(self, *entries):
         self.serve(dict(self.data, **{f"{R}/pulls": [], f"{R}/activity": [{"id": n, "activity_type": kind, "actor": who, "after": SHA, "timestamp": "2026-12-22T01:00:00Z"} for n, kind, who in entries]}))
 
     def test_a_change_by_the_app_stops_the_run_and_tells_the_owner(self):
         self.pushes((1, "push", BOT))
-        self.assertEqual(self.desk.broke_in(self.ROUTINE)[0], "", "the first look learns where it stands")
+        self.assertEqual(self.pulsar.watch.look(self.ROUTINE)[0], "", "the first look learns where it stands")
         self.pushes((3, "pr_merge", OWNER), (2, "push", OWNER), (1, "push", BOT))
-        self.assertEqual(self.desk.broke_in(self.ROUTINE)[0], "", "the owner's merge of the agents' work")
+        self.assertEqual(self.pulsar.watch.look(self.ROUTINE)[0], "", "the owner's merge of the agents' work")
         for kind in ("push", "pr_merge", "force_push"):
-            self.pulsar.pause_flag("demo").unlink(missing_ok=True)
+            self.pulsar.pause.flag("demo").unlink(missing_ok=True)
             self.pushes((9, "push", OWNER), (8, kind, BOT), (3, "pr_merge", OWNER))
             (Path(self.env["PULSAR_HOME"]) / "watch/demo.json").write_text('{"id": 3}')
             worked, failed, paused = self.pulsar.run_pass(self.ROUTINE)
             self.assertTrue(failed)
-            self.assertTrue(self.pulsar.pause_flag("demo").exists())
-            self.assertIn("the agents' app changed `main` itself", self.pulsar.pause_flag("demo").read_text())
+            self.assertTrue(self.pulsar.pause.flag("demo").exists())
+            self.assertIn("the agents' app changed `main` itself", self.pulsar.pause.flag("demo").read_text())
             record = sorted((Path(self.env["PULSAR_HOME"]) / "runs/demo-n").glob("*/meta.json"))[-1]
             self.assertIn("the agents' app changed `main` itself", record.read_text())
-        self.pulsar.pause_flag("demo").unlink()
-        self.assertEqual(self.desk.broke_in(self.ROUTINE)[0], "", "told once")
+        self.pulsar.pause.flag("demo").unlink()
+        self.assertEqual(self.pulsar.watch.look(self.ROUTINE)[0], "", "told once")
 
     def test_no_answer_is_no_alarm_and_is_looked_at_again(self):
         self.pushes((1, "push", OWNER))
-        self.desk.broke_in(self.ROUTINE)[0]
+        self.pulsar.watch.look(self.ROUTINE)[0]
         self.serve(dict(self.data, **{f"{R}/activity": {"status": 500, "message": "boom"}}))
-        broken, unknown = self.desk.broke_in(self.ROUTINE)
+        broken, unknown = self.pulsar.watch.look(self.ROUTINE)
         self.assertEqual(broken, "")
         self.assertIn("it is not known who changed the default branch", unknown)
         self.pushes((2, "push", BOT), (1, "push", OWNER))
-        self.assertIn("changed `main`", self.desk.broke_in(self.ROUTINE)[0])
+        self.assertIn("changed `main`", self.pulsar.watch.look(self.ROUTINE)[0])
+
+    def test_a_program_that_the_person_let(self):
+        def last(who, bots):
+            self.config(self.CONFIG + f"[trust]\nbots = {json.dumps(bots)}\n")
+            self.pulsar.pause.lift("demo")
+            self.note('{"id": 1}')
+            self.pushes((2, "push", who), (1, "push", OWNER))
+            return self.pulsar.watch.look(self.ROUTINE)[0]
+        queue = {"login": "github-merge-queue[bot]", "id": 9, "type": "Bot"}
+        for bots, stops in ((["github-merge-queue[bot]"], False), (["GitHub-Merge-Queue[bot]:9"], False), ([], True), (["github-merge-queue[bot]:8"], True), (["github-merge-queue"], True), ("github-merge-queue[bot]", True)):
+            self.assertEqual(bool(last(queue, bots)), stops, bots)
+        self.assertIn("the agents' app", last(BOT, [BOT["login"]]), "never the agents' app")
+
+    def note(self, text=None):
+        path = Path(self.env["PULSAR_HOME"]) / "watch/demo.json"
+        path.parent.mkdir(exist_ok=True)
+        return path.write_text(text) if text is not None else json.loads(path.read_text())
+
+    def test_a_damaged_note_is_an_alarm_once(self):
+        for text in ("", "{", "[]", '{"id": "x"}', "{}"):
+            with self.subTest(text):
+                self.pulsar.pause.lift("demo")
+                self.pushes((5, "push", BOT))
+                self.note(text)
+                self.assertIn("cannot be read", self.pulsar.watch.look(self.ROUTINE)[0])
+                self.assertTrue(self.pulsar.pause.on("demo"))
+                self.assertEqual((self.pulsar.watch.look(self.ROUTINE), self.note()["id"]), (("", ""), 5))
+
+    def test_the_pause_comes_before_the_note(self):
+        """A computer that stops between the two tells it again."""
+        self.note('{"id": 1}')
+        self.pushes((2, "push", BOT), (1, "push", OWNER))
+        with mock.patch.dict(self.pulsar.__dict__, write_whole=lambda path, *a, real=self.pulsar.write_whole, **k: 1 / 0 if "watch" in str(path) else real(path, *a, **k)):
+            with self.assertRaises(ZeroDivisionError):
+                self.pulsar.watch.look(self.ROUTINE)
+        self.assertTrue(self.pulsar.pause.why("demo"))
+        self.assertEqual(self.note(), {"id": 1})
+
+    def test_too_many_looks_without_an_answer_stop_the_next_start(self):
+        from pulsar_core.bridge import trouble
+        self.serve(dict(self.data, **{f"{R}/activity": {"status": 403, "message": "no"}}))
+        for _ in range(3):
+            self.assertEqual(self.pulsar.watch.blind("demo"), "")
+            self.pulsar.watch.look(self.ROUTINE)
+        self.assertIn("3 times in a row", self.pulsar.watch.blind("demo"))
+        self.assertIn("not known who changed", trouble.noted("demo")["watch"]["text"])
+        self.pushes((5, "push", BOT))
+        self.assertEqual(self.pulsar.watch.look(self.ROUTINE), ("", ""), "the first answer learns where it stands")
+        self.assertEqual((self.pulsar.watch.blind("demo"), trouble.noted("demo").get("watch")), ("", None))
+
+    def test_only_a_person_at_a_terminal_ends_the_runners_own_pause(self):
+        self.note('{"id": 1}')
+        self.pushes((2, "push", BOT), (1, "push", OWNER))
+        self.pulsar.watch.look(self.ROUTINE)
+        self.pulsar.pause.put("demo")  # a person's pause after it does not hide it
+        self.pulsar.write_whole(self.pulsar.routine_path("demo-n"), json.dumps(self.ROUTINE))
+        self.addCleanup(self.pulsar.routine_path("demo-n").unlink)
+        ran = self.tool("resume", "demo")
+        self.assertNotEqual(ran.returncode, 0)
+        self.assertIn("changed `main` itself", ran.stderr)
+        with mock.patch.dict(self.pulsar.__dict__, at_terminal=lambda: True), contextlib.redirect_stdout(io.StringIO()):
+            self.pulsar.cmd_pause(argparse.Namespace(command="resume", repo="demo"))
+        self.assertFalse(self.pulsar.pause.on("demo"))
+
+    def test_a_pause_names_a_repository_that_is_here(self):
+        self.pulsar.write_whole(self.pulsar.routine_path("demo-n"), json.dumps(self.ROUTINE))
+        self.addCleanup(self.pulsar.routine_path("demo-n").unlink)
+        for name in ("demo", "Demo", "acme/demo", "ACME/Demo"):
+            self.assertEqual(self.tool("pause", name).returncode, 0, name)
+            self.assertTrue(self.pulsar.pause.on("demo"), name)
+            self.assertEqual(self.tool("resume", name).returncode, 0, name)
+            self.assertFalse(self.pulsar.pause.on("demo"), name)
+        ran = self.tool("pause", "dmeo")
+        self.assertEqual((ran.returncode, ran.stdout), (1, ""))
+        self.assertIn("no repository `dmeo` on this computer, so nothing changed. There is: demo", ran.stderr)
 
 
 if __name__ == "__main__":

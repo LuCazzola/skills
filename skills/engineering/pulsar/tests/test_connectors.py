@@ -11,6 +11,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -276,6 +277,65 @@ class Conformance:
             self.assertNotIn("billed", self.seen()[0]["env"].values())
 
 
+class EndOfASession(unittest.TestCase):
+    """No session goes on without its runner: nothing would hold its time, its budget or its login."""
+
+    def ended(self, how, *before):
+        with tempfile.TemporaryDirectory() as made:
+            pid = Path(made) / "pid"
+            child = f"import os, time; open({str(pid)!r} + '.part', 'w').write(str(os.getpid())); os.rename({str(pid)!r} + '.part', {str(pid)!r}); time.sleep(60)"
+            runner = (f"import sys; sys.path.insert(0, {str(RUNNER)!r}); sys.argv = ['pulsar', 'status']\n"
+                      "import importlib.machinery, importlib.util\n"
+                      f"loader = importlib.machinery.SourceFileLoader('pulsar', {str(RUNNER / 'bin/pulsar')!r}); spec = importlib.util.spec_from_loader('pulsar', loader)\n"
+                      "core = importlib.util.module_from_spec(spec); sys.modules['pulsar'] = core; loader.exec_module(core)\n"
+                      "from pulsar_core.connectors.claude_code import run_group\n"
+                      f"core.cmd_status = lambda args: run_group([sys.executable, '-c', {child!r}])\ncore.main()")
+            env = {**os.environ, "PULSAR_HOME": f"{made}/state", "PULSAR_CONFIG": f"{made}/config", "PULSAR_UNIT_DIR": f"{made}/units", "PULSAR_NO_SYSTEMCTL": "1"}
+            run = subprocess.Popen([*before, sys.executable, "-c", runner], env=env, stderr=subprocess.PIPE)
+            self.addCleanup(run.stderr.close)
+            for _ in range(200):
+                if pid.exists() or run.poll() is not None:
+                    break
+                time.sleep(0.05)
+            self.assertTrue(pid.exists(), run.poll() is not None and run.stderr.read())
+            session = int(pid.read_text())
+            run.send_signal(how)
+            for _ in range(100):
+                if not Path(f"/proc/{session}/cmdline").exists() or not Path(f"/proc/{session}/cmdline").read_bytes():
+                    break
+                time.sleep(0.05)
+            gone = not Path(f"/proc/{session}/cmdline").exists() or not Path(f"/proc/{session}/cmdline").read_bytes()
+            for one in (session, run.pid):
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(one, signal.SIGKILL)
+            run.wait()
+            return gone
+
+    @unittest.skipUnless(Path("/proc/self").exists(), "needs /proc")
+    def test_the_session_ends_with_its_runner(self):
+        for how in (signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGTERM, *([signal.SIGKILL] if shutil.which("setpriv") else [])):
+            self.assertTrue(self.ended(how), how)
+        self.assertFalse(self.ended(signal.SIGHUP, "nohup"), "the person asked for it to go on")
+
+
+class TempFolder(unittest.TestCase):
+    def test_the_folder_of_the_sessions_is_the_persons_alone(self):
+        """Everybody writes in /tmp, so another user can make it first."""
+        from pulsar_core.connectors import claude_code
+        with tempfile.TemporaryDirectory() as made:
+            mine, open_, link = (Path(made) / n for n in ("mine", "open", "link"))
+            open_.mkdir()
+            open_.chmod(0o777)
+            link.symlink_to(mine)
+            agent = claude_code.ClaudeCode()
+            with mock.patch.object(agent, "_run", lambda session, own: own):
+                for place in (open_, link):
+                    with mock.patch.object(claude_code, "TEMP", place), self.assertRaises((C.ConnectorError, FileExistsError), msg=place.name):
+                        agent.run(None)
+                with mock.patch.object(claude_code, "TEMP", mine):
+                    self.assertTrue(Path(agent.run(None)).is_relative_to(mine))
+
+
 class ClaudeCode(Conformance, Place):
     id = "claude-code"
     key = "ANTHROPIC_API_KEY"
@@ -503,10 +563,12 @@ class Timer(Place):
             timer = type(self.timer)()
             timer.install("a", ["x"], {}, "*-*-* 01:00:00", enabled=False)
             timer.start_detached("a-now", ["x", "y"], {"K": "v"})
+            timer.start_detached("b", ["x", "--prefer=${NPM_TOKEN} $HOME"], {})  # a word of somebody's title
             state = timer.state()
         told = (self.home / "told").read_text()
         self.assertIn("systemctl --user disable --now pulsar-a.timer", told)
         self.assertIn("systemd-run --user --collect --quiet --unit=pulsar-a-now --setenv=K=v x y", told)
+        self.assertIn("--unit=pulsar-b x --prefer=$${NPM_TOKEN} $$HOME", told)
         self.assertTrue(state.installed and not state.configured)
         self.assertIn("loginctl enable-linger", state.fix)
 

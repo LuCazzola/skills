@@ -9,10 +9,10 @@ import re
 import sys
 import time
 
-from .. import locks
+from .. import locks, pause, spend
 from . import core, folder, inbox, load, save, show, signin, site, state, talks, trouble, utc
 from .plain import plain_text, why_of
-from .statebox import BoxError, Moved, StateBox, agents_reach, ask_github, page_on, page_setup, setup_file
+from .statebox import BoxError, Moved, StateBox, agents_reach, ask_github, damaged, page_on, page_setup, setup_file
 
 ALIVE_SECONDS = 8 * 60       # state.json is written again after this time, changed or not: the page shows the last sign of life
 TALK_SECONDS = float(os.environ.get("PULSAR_TALK_LOOK") or 5)
@@ -122,10 +122,10 @@ def planner_soon(repo):
     that agent works, not over the day's budget. Then it waits, and is not forgotten."""
     note = folder(repo) / "planner.json"
     since = load(note, {}).get("since")
-    if since is None or time.time() - since < PLANNER_QUIET or core.pause_flag(repo).exists():
+    if since is None or time.time() - since < PLANNER_QUIET or pause.on(repo):
         return False
     planner = talks.planner_of(repo)
-    if not planner.get("id") or core.over_budget(planner, 0):
+    if not planner.get("id") or spend.over(repo):
         return False
     held = lock_of(f"{planner['id']}.lock", wait=False)
     if held is None:
@@ -160,7 +160,7 @@ class Look:
                     self.memory.get("marks", {}).pop(repo, None)  # so it is written again now
                 if any(p.startswith(f"{place}/requests/") for p in files):
                     with self.apart(repo, "requests", f"Your requests for {full_of(url_of(repo))} wait"):
-                        policy = state.trust_of(repo, core.base_clone(repo, url_of(repo)))
+                        policy = core.policy_of(core.base_clone(repo, url_of(repo)))
                         gone, fresh[repo] = inbox.handle(self.box, repo, place, head, files, policy)
                         self.memory.setdefault("delete", []).extend(gone)
                         self.keep()
@@ -349,6 +349,8 @@ def write_state(repo):
 
 def cmd_look(_args):
     """One look; while a talk is open, a look each few seconds. The timer starts it each minute."""
+    if damaged():
+        core.die(f"the control page: {setup_file()} cannot be read. Set up the page again with `pulsar page`")
     if not page_setup().get("repos"):
         return
     held = lock_of("page.lock", wait=False)
@@ -492,9 +494,11 @@ def connect(args, repo, url, now):
     full = f"{me['login']}/{STATE_REPO}"
     if full.lower() == full_of(url).lower():
         core.die(f"{full} is the page's own repository: it gets no agents")
+    from .. import consent
     base = core.base_clone(repo, url)
+    waits = consent.check(repo, base)  # the person's own change of `[trust]` is taken here
     trusted = core.may(me, core.policy_of(base), "control")
-    step(trusted, "your login may control pulsar in this repository", "" if trusted else f"name {me['login']} in `[trust] control` of .skills/pulsar/config.toml")
+    step(trusted, "your login may control pulsar in this repository", "" if trusted else waits or f"name {me['login']} in `[trust] control` of .skills/pulsar/config.toml")
     box = StateBox(full)
     status, _, about = ask_github(f"repos/{full}")
     if status == 404:

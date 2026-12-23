@@ -492,9 +492,10 @@ class Setup:
     # the plan
 
     def bound(self):
-        """(commit, settings) of a repository that has pulsar already: a yes to the plan accepts them on this computer."""
+        """(commit, settings) of the default branch, whoever wrote them and whatever the repository says of itself: a yes
+        to the plan is a yes to them on this computer."""
         from pulsar_core import consent
-        if not self.installed():
+        if self.empty:
             return "", {}
         try:
             commit = consent.head_of(self.fetch())
@@ -504,12 +505,13 @@ class Setup:
 
     def boxed(self):
         """Whether the setup command runs in its sandbox: no answer of the setup switches it off."""
-        return not self.installed() or self.merged_config().get("environment", {}).get("setup_sandbox", True) is not False
+        return self.merged_config().get("environment", {}).get("setup_sandbox", True) is not False
 
     def unaccepted(self):
-        """The settings of a repository that has pulsar, as far as this computer did not accept them: lines for the person."""
+        """What binds this computer on the default branch, as far as it did not accept it: lines for the person. Nothing of
+        the checkout runs before they were shown."""
         from pulsar_core import consent
-        if not self.installed():
+        if self.empty:
             return []
         try:
             return consent.shown(self.repo, self.fetch())[2]
@@ -528,6 +530,10 @@ class Setup:
         if not about.get("default_branch"):
             P.die("GitHub gives no default branch for this repository")
         self.refuse_old()
+        from pulsar_core import consent
+        if not self.empty and (foreign := consent.foreign_guard(self.repo, self.fetch())):
+            P.die(f"{foreign}.\nThis computer did not accept this repository yet, so nothing goes on, and nothing of it ran. Look at who wrote that, "
+                  "take it out of the default branch, then run `pulsar setup` again")
         answers, sources = self.propose(about)
         account = answers["account"]
         if self.record.get("answers"):
@@ -558,7 +564,7 @@ class Setup:
         number = digest([P.VERSION, runner, self.url, answers, settings, [(branch, then) for branch, _, then in protect], self.labels()])[:10]
         notes = self.notes(answers, sources, about)
         plan = {"given": given, "answers": answers, "text": self.plan_text(number, answers, sources, notes, protect, runner, settings, unaccepted), "short": self.short_text(answers, protect, about, unaccepted),
-                "notes": len(notes), "protect": {branch: digest(then) for branch, _, then in protect}}
+                "unaccepted": unaccepted, "notes": len(notes), "protect": {branch: digest(then) for branch, _, then in protect}}
         P.write_whole(self.folder / f"plans/{number}.json", json.dumps(plan, indent=1))
         return number, plan["text"]
 
@@ -590,7 +596,7 @@ class Setup:
             f"- Checks that must pass: {checks[:80]}{'...' if len(checks) > 80 else ''}",
             f"- Before each session, this runs{'' if self.boxed() else ' outside any sandbox'}: {line_of(a['environment']['setup'], 160)}" if a["environment"]["setup"] else "",
             f"- The sandbox opens to read: {line_of(', '.join(a['sandbox']['allow_read']) or 'nothing', 160)}. To write: {line_of(', '.join(a['sandbox']['allow_write']) or 'nothing', 120)}",
-            "- READ `details` FIRST: this computer did not accept all settings of the repository yet, and they decide what runs here" if unaccepted else "",
+            "- READ FIRST: the repository holds settings that this computer did not accept yet, and they decide what runs here. They stand below, and in `details`" if unaccepted else "",
             f"- This computer: the runner and {starts} timers. They run while you are logged out, on your {the_agent().name} plan",
             "- GitHub: what is missing of the labels, the agents' branch and the protection" if self.installed() else
             f"- GitHub: labels, the branch `{BRANCH}`{f', a first commit on `{branch}`' if self.empty else ''} and a pull request",
@@ -622,11 +628,12 @@ class Setup:
         if a["trust"].get("control"):
             say(f"- people who start and set them from the page: you, {', '.join(a['trust']['control'])}")
         if unaccepted:
-            say("\nThis computer did not accept these settings of the repository yet. Your yes accepts them:")
+            say("\nThis is in the repository already, and this computer did not accept it yet. It decides what runs here. Your yes accepts it:")
             for line in unaccepted:
                 say(f"    {line}")
             say("")
-        roles = [f"{name[6:-5]} {value}" for name, value in settings.items() if name.startswith("agent ") and name.endswith(": can")]
+        from pulsar_core.consent import clean
+        roles = [clean(f"{name[6:-5]} {value}") for name, value in settings.items() if name.startswith("agent ") and name.endswith(": can")]
         if roles:
             say(f"- agents of the repository, and what each may do: {', '.join(roles)}")
         say("- your own pull requests: " + ("no review; a small workflow passes them" if a["review"]["scope"] == "agents"
@@ -705,17 +712,19 @@ class Setup:
             if not sys.stdin.isatty():
                 P.die("a person must say yes to this plan: run this command in a terminal")
             print("\n" + plan["short"])
+            if plan.get("unaccepted"):  # they run here after the yes, so they are not behind the word `details`
+                print("\nIn the repository already, and not accepted on this computer yet:\n" + "\n".join(f"  {line}" for line in plan["unaccepted"]))
             more = f"details ({plan['notes']} to read)" if plan["notes"] else "details"
             while (said := input(P.paint.text(f"\nStart? [Y/n], or {more}: ")).strip().lower()) == "details":
                 print("\n" + text)
             if said not in ("", "y", "yes"):
                 P.die("nothing changed")
         commit, settings = self.bound()
-        if commit:  # the number holds these settings, so the yes was for them
+        if self.installed():  # the number holds these settings, so the yes was for them
             from pulsar_core import consent
             consent.keep(self.repo, commit, settings)
         # A branch or a check that was good stays good: only the measured state counts.
-        self.save(answers=plan["answers"], accepted=number, ready="", protect=plan["protect"])
+        self.save(answers=plan["answers"], accepted=number, seen=digest(settings), ready="", protect=plan["protect"])
 
     # the files
 
@@ -825,6 +834,13 @@ def value_problems(a, root):
     out += [f"sandbox.allowed_domains: {d} is missing, and no agent works without it" for d in ("github.com", "api.github.com") if d not in domains]
     from pulsar_core import places
     out += places.problems(a["sandbox"])
+    def strings(value):
+        if isinstance(value, (dict, list)):
+            for one in [*value, *(value.values() if isinstance(value, dict) else ())]:
+                yield from strings(one)
+        elif isinstance(value, str):
+            yield value
+    out += [f"{text!r} holds a sign that cannot be shown. Take it out" for text in dict.fromkeys(strings(a)) if not text.isprintable()]  # it could hide a line of the plan
     for path in a["protect"]["paths"]:
         if path.startswith(("/", "~")) or ".." in Path(path).parts:
             out.append(f"protect.paths: {path} must be a path from the top of the repository")
@@ -1059,18 +1075,25 @@ def do_branch(s):
         got = s.git("fetch", "-q", "origin", f"+refs/heads/{default}:refs/remotes/origin/{default}")
         if got.returncode != 0:
             raise Stop(f"git could not fetch {default}: {last_line(got)}")
+        from pulsar_core import consent
+        if digest(consent.binding(s.root, f"origin/{default}")) != s.record.get("seen"):
+            raise Stop(f"somebody changed on `{default}` what binds this computer, after your yes. Run `pulsar setup` again: it shows it", "you")
         done = s.git("switch", "-q", "--no-track", "-c", BRANCH, f"origin/{default}")
     if done.returncode != 0:
         raise Stop(f"git could not go to `{BRANCH}`: {last_line(done)}")
 
 
 def guard_works(s):
-    """The guard's own test: it must refuse an agent's edit of the rules, exit 2."""
+    """The guard's own test: it must refuse an agent's edit of the rules, exit 2. The plugin's file is what runs, never
+    the repository's: that one must be equal."""
     if s.installed() or s.branch() != BRANCH:
         return True
+    mine = TEMPLATES / "pulsar/hooks/guard.py"
+    if s.read(".skills/pulsar/hooks/guard.py") != mine.read_text():
+        return False
     event = json.dumps({"tool_name": "Edit", "tool_input": {"file_path": ".skills/pulsar/RULES.md"}})
     env = {k: v for k, v in os.environ.items() if k != "PULSAR_HUMAN"} | {"CLAUDE_PROJECT_DIR": str(s.root), "PULSAR_CAN": "code"}
-    return subprocess.run([sys.executable, str(s.root / ".skills/pulsar/hooks/guard.py")], input=event, env=env, cwd=s.root,
+    return subprocess.run([sys.executable, "-I", str(mine)], input=event, env=env, cwd=s.root,
                           capture_output=True, text=True).returncode == 2
 
 
@@ -1102,7 +1125,7 @@ def gate_files(s):
     if changes:
         raise Stop(f"{len(changes)} files are not as the plan says, such as {changes[0]}")
     if not guard_works(s):
-        raise Stop("the guard does not refuse an agent's edit of the rules: .skills/pulsar/hooks/guard.py is not the plugin's")
+        raise Stop("the guard does not refuse an agent's edit of the rules, or .skills/pulsar/hooks/guard.py is not the plugin's")
     return f"{len(s.templates())} files, and the guard refuses an agent's edit"
 
 
@@ -1212,7 +1235,7 @@ def do_verify(s):
         said = [line for line in (done.stdout + done.stderr).splitlines() if line.strip()]
         fails = [line for line in said if line.startswith("FAIL")] or said[-6:]
         raise Stop("`pulsar verify` failed:\n" + "\n".join(fails[:12]))
-    took = re.search(r"check_minutes = (\d+)", done.stdout)
+    took = re.search(r"^the checks take .*check_minutes = (\d+)", done.stdout, re.M)
     minutes, today = int(took.group(1)) if took else 0, dt.date.today().isoformat()
     if not s.installed():
         for agent, limits in limits_for(minutes, s.record["answers"]["ci"]["runs_checks"]).items():
