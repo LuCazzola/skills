@@ -27,6 +27,39 @@ The short version: an agent can waste your plan and write a bad change on its ow
 - A session signs its commits as the agents' app. The runner refuses to push one that names somebody else, unless GitHub has that commit already.
 - Each commit and each comment of a session names the agent, the constellation, the day, the run and the round.
 
+## A job in its box
+
+A [job](jobs.md) is a command that an agent wrote. It can run on another computer, so the box goes there too.
+
+| Lock | It stops |
+|---|---|
+| Your files alone | A repository, a merge or an agent that names a place, an image, data, the network or a limit. A file that others can read or write is refused, and so is a setting that pulsar does not know. |
+| No way in for a session | A session has no key, address, connection or socket of Docker. It leaves a request, and the runner checks it. |
+| One fixed program | Each command to another computer is the same few words. Values go on standard input, quoted. No text of an agent is in a command line outside the box. |
+| Fixed options of `ssh` | An unknown computer, a forwarded agent or port, and a question that nobody answers. |
+| The box | A job sees its own folder, the data that you named (read-only), the system's programs or its image, and its GPUs. It does not see the home folder, other jobs, logins or the variables of the user. It has no network. A folder that you name for data or programs is refused when it leads to one of these, also through a link. |
+| The test | No place takes a job before a test job failed to get out of its box. A change of the way in, the box or the data needs a new test. Pulsar looks at the file again just before each start. A job that runs already goes on. |
+| What comes back | Links, devices, names that lead out and too much data are left out. No file can be started, and the runner starts none. |
+| Names | The host, addresses, the user, the account and the folders are taken out before an agent, an issue or the page reads a text. The words of an error of this computer go to its own log alone. Agent sessions cannot open the folders of the jobs here. |
+| Your own words | An agent that you ask about a job on the page reads two files, and has no tool that ends the job. A line in the log can lead it to ask for a stop. So a second session reads your message alone, without the log. Pulsar stops the job only when that one says that you asked for it. |
+| Time | The place ends a job at its time. The runner ends it too, 5 minutes later. |
+
+**What this does not cover**
+
+- **A user in the `docker` group is as strong as root** on that computer. The options are fixed, but a hole in Docker is a hole here. A user of its own does not help against that.
+- **`bwrap` has no limit of memory, CPUs or processes**, also when your file names one. Only a container has, and a cluster for memory and CPUs.
+- **A hole in the kernel or in the GPU's driver** lets a job out of each of these boxes.
+- **With `network = true`** a job can send away its code and your data. It can also reach other computers in the network of the place. With `bwrap` it reaches the servers on that computer itself.
+- **Names in another form.** Pulsar finds a name as it is written. It does not find one that a job wrote in base64, cut in pieces, or put in a compressed file. A job inside a box can read the path of its own folder, and so the user's name. Words of one letter and usual words, such as `gpu` or `users`, stay: `pulsar place test` lists them.
+- **The end of a log goes to the issue** of a private repository, and with `public_log = true` also of a public one. There everybody reads it.
+- **Data that a job reads** can stand in its log and its results, and so reach the agent that started it. An answer on the page can repeat a part of the log.
+- **A job can waste** the GPU hours that your limits allow, and can return wrong results.
+- **A limit of the disk** is measured once a minute. A fast job can write more before it is stopped.
+- **GPUs on a cluster** are given out by the cluster. When it does not lock the others, a job can see them.
+- **Your own `~/.ssh/config`** still counts, such as a `ProxyCommand`. Pulsar fixes only the options that matter here.
+- **The people who run a cluster** see each job and each file there.
+- **A program of the session** can leave a request for a job by itself, as it can for a push. The runner checks it the same way.
+
 ## Strangers wait
 
 Anyone can open an issue, comment, or send a pull request from a fork on a public repo. Pulsar asks GitHub who wrote each text, and never trusts what the text says.
@@ -117,6 +150,7 @@ GitHub names you as the sender, so the runner cannot tell the thief from you. Th
 - Read parts of your project. An interview for a milestone reads the whole repository, and its questions and its draft go to the page. The limits below make this slow. They do not stop it.
 - Answer the agents in your name, and make, change and close milestones. The agents then work on what the thief wrote. Your computer keeps the old text of a milestone, and the numbers of its open tasks in a file that ends in `.issues`.
 - Start runs that use up your plan, up to your `[budget]`. Pause and resume the agents, change models and times. A pause that the runner made itself stays.
+- Stop jobs, and ask about them. The answers can tell what the log holds, some sentences at a time. No request starts a job, or names a place or a command.
 - Send more than 1000 valid requests, and so push the oldest ones out of your computer's own list. Files that are no request push nothing out.
 - Remove a constellation from a computer, or make one from the agents that the repository has. A new agent, or what an agent may do, needs a pull request.
 

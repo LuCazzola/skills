@@ -125,6 +125,8 @@ In a terminal, in the repo's folder. `pulsar --help` lists the rest.
 | `pulsar approve <pr>` | Your own approval, with no review |
 | `pulsar accept` | Shows settings that somebody else changed in the repo, and lets this computer use them |
 | `pulsar page` | Connects this computer with the [control page](docs/control-page.md) |
+| `pulsar place add <nickname>` | Lets agents run [long jobs](docs/jobs.md) here, on another computer or on a Slurm cluster |
+| `pulsar job list`, `pulsar job stop <id>` | The jobs of this computer; ends one |
 | `pulsar doctor` | Checks the install, and says how to repair it |
 
 ## The files you own
@@ -173,7 +175,8 @@ before the first night, or a smaller model.
 - **Now:** `pulsar pause`, `/pulsar:pause`, or "Pause" on the page. A session that runs finishes, and what it wants to push waits.
   When pulsar paused itself, it says why. `pulsar resume` in a terminal ends that.
 - **One team:** `pulsar set <constellation>.enabled off`. `pulsar stop <constellation>` ends its run after
-  the present session.
+  the present session, and `--round` lets the agents of this round finish first. `--undo` takes that back
+  until the run has ended. The page has the same.
 - **For good:** "Remove" on the page, or `pulsar constellation remove <name>`. It holds for this computer.
 - **This computer's place on the page:** `pulsar page --off`.
 
@@ -217,7 +220,7 @@ For one repository of several, delete only the files and timers with its name, a
 
 ## Status
 
-Version 0.3.17. One repo has run pulsar with real timers and a real planner, builder and reviewer. Much
+Version 0.3.18. One repo has run pulsar with real timers and a real planner, builder and reviewer. Much
 of what came since 0.2 has passed its tests only, against a stand-in for GitHub. Expect faults.
 [CHANGELOG.md](CHANGELOG.md) lists the changes, [docs/design.md](docs/design.md) holds the reasons, and
 [CLAUDE.md](CLAUDE.md) says how to develop pulsar.

@@ -1,5 +1,5 @@
 // The example: an invented project, with a computer that answers. It speaks with nobody.
-// `?demo=` can also be: several (two computers), quiet, new, paused, old, silent, failing, two, long, lost (the pictures do not load).
+// `?demo=` can also be: several (two computers), quiet, new, trouble (with the jobs), paused, old, silent, failing, two, long, lost (the pictures do not load).
 const ago = min => new Date(Date.now() - min * 6e4).toISOString();
 const day = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const at = 'https://github.com/example/tidepool/';
@@ -7,6 +7,8 @@ const LONG = 'This text is much longer than anybody wants to read on a phone, an
 
 const HOURS = Array.from({length: 25}, (_, i) => `${i}:00`);
 const tide = wind => HOURS.map((_, i) => Math.round((2.1 + 1.3 * Math.sin((i - 3) / 12.4 * 6.283) + wind * Math.exp(-(((i - 7) / 5) ** 2))) * 100) / 100);
+const job = (id, name, more) => ({id, name, issue: 0, place: 'attic', state: 'running', note: '', gpus: 1, progress: null, asked: ago(400), started: '', ended: '', hours: 4, most: 6, files: 0, stopping: false, say: [], thinking: false, why: '', ...more});
+const spot = (name, about, more) => ({name, kind: 'ssh', about, jobs: 0, jobs_most: 1, gpus: [{name: 'Example GPU', gb: 24, taken: false}], away: '', needs_login: false, ready: true, ...more});
 const item = (id, title, text, state, number, media = null, say = []) => ({id, title, text, state, number, url: `${at}issues/${number}`, media, say});
 
 function project() {
@@ -33,7 +35,7 @@ function project() {
         context: ['The agent made the water darker, so that the curve is easy to read in the sun. You wanted to show it to three friends.', 'Their words decide if the dark water stays. Until then, the change is not in the app.']}],
     constellations: [
       c('nightly-dev', 'Turns milestones into merged changes.', '*-*-* 22:30:00', [agent('planner', {max_minutes: 45, max_tasks: 8}), builder(), agent('reviewer', {model: 'small'})],
-        {loop: ['builder', 'reviewer'], rounds: 3, running: {agent: 'builder', since: ago(24), does: 'Draws the tide curve on the map.', url: at + 'issues/27', restless_until: new Date(Date.now() + 40 * 36e5).toISOString(), stopping: false}}),
+        {loop: ['builder', 'reviewer'], rounds: 3, running: {agent: 'builder', since: ago(24), does: 'Draws the tide curve on the map.', url: at + 'issues/27', restless_until: new Date(Date.now() + 40 * 36e5).toISOString(), stops: ''}}),
       c('midday-triage', 'Reads your answers and queues the next tasks.', 'Mon..Fri *-*-* 13:00:00', [agent('planner')], {on: false}),
       c('weekly-upkeep', 'Keeps the repository healthy.', 'Sun *-*-* 05:00:00', [agent('gardener', {max_minutes: 90}), agent('reviewer')]),
       c('hotfix', 'Builds and reviews now, without planning.', '', [builder(), agent('reviewer')], {on: false, by_hand: true, loop: ['builder', 'reviewer']})],
@@ -55,6 +57,9 @@ function project() {
         item('r3', 'The gauge and the forecast differ', 'West wind lifts the water. The forecast does not know it.', 'waits', 18, {kind: 'chart', alt: 'Largest difference between gauge and forecast on five days', chart: {type: 'bar', unit: 'cm', x: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], series: [{name: '', main: true, values: [4, 3, 5, 12, 40]}]}},
           [{who: 'person', text: 'Is Friday a fault of the gauge?', when: ago(300)}, {who: 'agent', text: 'No. Two gauges nearby show the same.', when: ago(200)}]),
         item('r4', 'Heights in feet, too', 'You choose the unit in the settings.', 'merged', 28)]}],
+    jobs: [job('j0000000a', 'Learn the wind from ten years of tides', {issue: 33, progress: [42, 120], started: ago(130), hours: 6, most: 9}),
+      job('j0000000b', 'Compare three gauges', {issue: 34, state: 'done', started: ago(900), ended: ago(780), files: 12, say: [{who: 'person', text: 'Which gauge is the best one?', when: ago(700)}, {who: 'agent', text: 'The second one. Its largest error is 4 cm.', when: ago(699)}]})],
+    places: [spot('attic', 'One GPU. Free at night.', {jobs: 1, gpus: [{name: 'Example GPU', gb: 24, taken: true}]}), spot('harbour', 'A cluster. The queue takes some hours.', {kind: 'slurm', gpus: []})],
     talks: [], results: [{id: 'other', ok: true, text: 'Resumed.', when: ago(190), do: 'resume', by: 'example'}],
   };
 }
@@ -62,9 +67,9 @@ function project() {
 const STEPS = [{kind: 'choice', title: 'Who uses it first?', why: 'It decides how much help the screen needs.', options: [{text: 'Only me', effect: ''}, {text: 'My friends', effect: ''}, {text: 'Anybody', effect: ''}], best: 1},
   {kind: 'text', title: 'How do you see that it works?', why: '', options: [], best: null}, {kind: 'yes-no', title: 'Must it work without a connection?', why: '', options: [], best: 0}];
 
-const GONE = {};
+const GONE = {}, LATER = [];  // LATER: [when, what] of the jobs, done at a look of the page
 function apply(s, b) {
-  const c = s.constellations.find(x => x.id === b.constellation), a = c?.agents.find(x => x.id === b.agent), t = s.talks.find(x => x.id === b.talk);
+  const c = s.constellations.find(x => x.id === b.constellation), a = c?.agents.find(x => x.id === b.agent), t = s.talks.find(x => x.id === b.talk), j = s.jobs.find(x => x.id === b.job);
   switch (b.do) {
     case 'pause': case 'resume': s.paused = b.do === 'pause'; return s.paused ? 'Paused.' : 'Resumed.';
     case 'answer': s.asks = s.asks.filter(x => x.id !== b.ask); return 'Your answer is there.';
@@ -74,18 +79,22 @@ function apply(s, b) {
       return 'Saved.';
     }
     case 'run-once': case 'restless':
-      c.running = {agent: c.agents[0].id, since: ago(0), does: 'Looks for the next task.', url: '', restless_until: b.until ?? null, stopping: false};
+      c.running = {agent: c.agents[0].id, since: ago(0), does: 'Looks for the next task.', url: '', restless_until: b.until ?? null, stops: ''};
       return 'It is at work.';
     case 'constellation-add': s.constellations.push({id: b.constellation, own: true, does: b.does, on: true, by_hand: !b.schedule, schedule: b.schedule, timezone: '', next: '', rounds: 1, loop: [], running: null,
       agents: b.agents.map(id => ({id, harness: 'spark', model: 'large', effort: 'high', method: '', methods: [], max_minutes: 60, max_tasks: 3}))}); return 'It is there.';
     case 'constellation-agents': c.agents = b.agents.map(id => c.agents.find(a => a.id === id) ?? {id, harness: 'spark', model: 'large', effort: 'high', method: '', methods: [], max_minutes: 60, max_tasks: 3}); return 'It has its new agents.';
     case 'constellation-remove': s.constellations = s.constellations.filter(x => x !== c); if (!c.own) { s.removed.push(c.id); GONE[c.id] = c; } return 'It is removed.';
     case 'constellation-back': s.removed = s.removed.filter(x => x !== b.constellation); s.constellations.push(GONE[b.constellation]); return 'It is back.';
-    case 'stop': c.running.stopping = true; return 'It stops after this session.';
+    case 'stop': c.running.stops = 'session'; return 'It stops after this session.';
+    case 'stop-round': c.running.stops = 'round'; return 'It ends after this round.';
+    case 'stop-undo': c.running.stops = ''; return 'It goes on.';
     case 'rank': b.order.forEach((g, i) => g.forEach(n => { s.milestones.find(m => m.number === n).rank = i + 1; })); s.milestones.sort((x, y) => x.rank - y.rank); return 'The ranking is saved.';
     case 'milestone-close': s.milestones = s.milestones.filter(m => m.number !== b.number); return 'The milestone is closed.';
     case 'milestone-due': s.milestones.find(m => m.number === b.number).due = b.due; return 'The date is changed.';
     case 'ask-about': s.report.flatMap(r => r.items).find(i => i.id === b.item).say.push({who: 'person', text: (b.at == null ? '' : `At ${b.at.toFixed(1)} s: `) + b.text, when: ago(0)}); return 'Your question is there.';
+    case 'job-stop': j.stopping = true; LATER.push([Date.now() + 5000, () => Object.assign(j, {state: 'stopped', note: 'the person stopped it on the page', ended: ago(0)})]); return 'It is being stopped.';
+    case 'job-ask': j.say.push({who: 'person', text: b.text, when: ago(0)}); j.thinking = true; LATER.push([Date.now() + 4000, () => { j.thinking = false; j.say.push({who: 'agent', text: 'It is on time. The error gets smaller with each step.', when: ago(0)}); }]); return 'The agent reads the log.';
     case 'talk-start': s.talks.push({id: b.talk, about: b.about, wish: b.wish, status: 'thinking', count: 0, ask: null, draft: null, why: ''}); return 'The interview starts.';
     case 'talk-answer': t.status = 'thinking'; t.ask = null; return 'Your answer is there.';
     case 'talk-cancel': s.talks = s.talks.filter(x => x !== t); return 'The interview is stopped.';
@@ -105,8 +114,14 @@ function think(t) {
 
 export async function connect(kind) {
   const s = project();
-  if (kind === 'quiet') { s.asks = []; s.constellations.forEach(c => { c.running = null; }); }
-  if (kind === 'new') Object.assign(s, {asks: [], constellations: [], milestones: [], tasks: [], merged: [], runs: [], report: []});
+  if (kind === 'quiet') { s.asks = []; s.constellations.forEach(c => { c.running = null; }); s.jobs.shift(); Object.assign(s.places[0], {jobs: 0, gpus: []}); }
+  if (kind === 'new') Object.assign(s, {asks: [], constellations: [], milestones: [], tasks: [], merged: [], runs: [], report: [], jobs: [], places: []});
+  if (kind === 'trouble') {
+    Object.assign(s.jobs[0], {note: 'no new line in its log for 3 hours', started: ago(500), say: [{who: 'person', text: 'Does it still work?', when: ago(9)}], why: 'The agent took too long. Ask again.'});
+    s.jobs.push(job('j0000000c', 'Tides of the north coast', {issue: 35, state: 'failed', note: 'it was killed: most often it used too much memory', started: ago(300), ended: ago(240)}),
+      job('j0000000d', 'Tides of the south coast', {issue: 36, state: 'queued', place: '', note: 'attic has 1 job, its most; harbour cannot be used now: it needs a login'}));
+    Object.assign(s.places[1], {needs_login: true, away: ago(100)});
+  }
   if (kind === 'paused') { s.paused = true; s.constellations[0].running = null; }
   if (kind === 'old') s.written = ago(185);
   if (kind === 'long') {
@@ -115,6 +130,7 @@ export async function connect(kind) {
     s.constellations.push(...['a', 'b'].map(x => ({...structuredClone(s.constellations[0]), id: `${x}-constellation-with-a-very-long-name`, does: LONG, running: null})));
     const c = s.constellations[0]; c.running.does = LONG; c.agents.push(...['documentation-writer', 'tester'].map(id => ({...c.agents[0], id, model: 'a-model-with-a-very-long-name'})));
     Object.assign(s.milestones[0], {short: LONG, plain: LONG, done_when: [LONG, LONG]}); s.tasks[0].title = s.merged[0].title = s.runs[0].line = LONG;
+    s.jobs.forEach(x => { x.name = LONG.replaceAll(' ', '-').slice(0, 80); x.note = LONG; x.say = [{who: 'person', text: LONG, when: ago(1)}, {who: 'agent', text: LONG, when: ago(0)}]; }); s.places[0].about = LONG;
   }
   const main = 'example/tidepool', second = `example.${'2'.repeat(32)}/tidepool`, b2 = project();
   Object.assign(b2, {written: ago(1), computers: [{id: '2', name: 'Rigel', serves: true}], asks: [], paused: true, troubles: [], report: [], runs: [], constellations: b2.constellations.slice(1, 3)});
@@ -126,6 +142,7 @@ export async function connect(kind) {
     projects: async () => kind === 'two' ? {'example/lighthouse': ['example/lighthouse'], [main]: [main]} : {[main]: Object.keys(all)},
     async read(place, etag) {
       s.talks.forEach(t => { if (t.status === 'thinking' && Date.now() - (t.since ??= Date.now()) > 2500) { delete t.since; think(t); count++; } });
+      while (LATER[0]?.[0] <= Date.now()) { LATER.shift()[1](); count++; }
       if (kind !== 'old' && Date.now() - Date.parse(s.written) > 6e5) { s.written = ago(0); count++; }
       if (etag === `${place}${count}`) return null;
       return {etag: `${place}${count}`, raw: structuredClone(all[place])};

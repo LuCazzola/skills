@@ -1,7 +1,6 @@
 """The control page's loop on this computer (`pulsar page-look`, by a timer each minute), and its
 setup (`pulsar page`)."""
 import contextlib
-import fcntl
 import hashlib
 import json
 import os
@@ -9,9 +8,13 @@ import re
 import sys
 import time
 
-from .. import locks, pause, spend
-from . import core, folder, inbox, load, save, show, signin, site, state, talks, trouble, utc
-from .plain import plain_text, why_of
+from .. import (
+    common, connectors, consent, files, github_app, history, locks, pause, repositories, routines, spend, terminal,
+    trust,
+)
+from . import folder, inbox, job_talks, load, save, show, signin, site, state, statebox, talks, trouble, utc
+from ..connectors import ConnectorError
+from .plain import plain_text
 from .statebox import BoxError, Moved, StateBox, agents_reach, ask_github, damaged, page_on, page_setup, setup_file
 
 ALIVE_SECONDS = 8 * 60       # state.json is written again after this time, changed or not: the page shows the last sign of life
@@ -25,7 +28,7 @@ AGAIN_SECONDS = 5 * 60       # after a repository could not be read, the time to
 STRANGE_DAYS = 3             # so long the page says that somebody changed its state
 SOON_SECONDS = 10 * 60       # so long a request that waits makes the loop look each few seconds; then each minute
 # What can go wrong with one repository, or with GitHub. None of it may stop the others.
-FAULTS = (BoxError, core.ConnectorError, core.AppError, RuntimeError, ValueError, OSError, KeyError, TypeError, AttributeError, SystemExit)
+FAULTS = (BoxError, ConnectorError, github_app.AppError, RuntimeError, ValueError, OSError, KeyError, TypeError, AttributeError, SystemExit)
 
 
 def its_own_end(error):
@@ -34,25 +37,13 @@ def its_own_end(error):
         raise error
 
 
-def lock_of(name, wait):
-    path = core.STATE / "locks" / name
-    path.parent.mkdir(parents=True, exist_ok=True)
-    handle = open(path, "w")
-    try:
-        fcntl.flock(handle, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
-    except BlockingIOError:
-        handle.close()
-        return None
-    return handle
-
-
 def url_of(repo):
-    routines = core.all_routines(repo)
-    return routines[0]["url"] if routines else ""
+    routines_here = routines.all_routines(repo)
+    return routines_here[0]["url"] if routines_here else ""
 
 
 def full_of(url):
-    owner, name = core.github_name(url)
+    owner, name = common.github_name(url)
     return f"{owner}/{name}" if owner else ""
 
 
@@ -60,7 +51,7 @@ def place_of(url):
     """This computer's own folder in the state repository, for one project: `<owner>.<id of the computer>/<name>`.
     Nobody else writes there but the page, with a request for this computer. A login has no dot, so
     the folder of a computer with 0.2, `<owner>/<name>`, is never the same one."""
-    owner, name = core.github_name(url)
+    owner, name = common.github_name(url)
     return f"{owner}.{locks.this_computer()['id']}/{name}"
 
 
@@ -77,22 +68,18 @@ def blob_of(data):
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
-def digest(data):
-    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
-
-
 def runs_mark(repo):
     """Changes when a session starts or ends, so GitHub's part is read again after each one. Also after an update:
     what an older pulsar kept has another form."""
-    marks = [f"{r['id']}:{(core.run_dirs(r['id']) or [''])[-1]}:{(core.last_meta(r['id']) or {}).get('ended')}" for r in core.all_routines(repo)]
-    return digest([core.VERSION, *marks])
+    marks = [f"{r['id']}:{(history.run_dirs(r['id']) or [''])[-1]}:{(history.last_meta(r['id']) or {}).get('ended')}" for r in routines.all_routines(repo)]
+    return common.digest([common.VERSION, *marks])
 
 
 def answered_there(repo, known):
     """Whether a pull request that waits for the person's merge changed on GitHub: one call for each."""
     try:
         for ask in [a for a in known["asks"] if a["kind"] == "merge"]:
-            pull = core.gh(core.STATE / "repos" / repo / "base", f"repos/{{owner}}/{{repo}}/pulls/{ask['id'].removeprefix('merge-')}")
+            pull = repositories.gh(common.STATE / "repos" / repo / "base", f"repos/{{owner}}/{{repo}}/pulls/{ask['id'].removeprefix('merge-')}")
             if pull["state"] != "open" or pull["head"]["sha"] != ask["head"]:
                 return True
     except FAULTS:
@@ -115,7 +102,7 @@ def github_part(repo, url, again=False):
         except FAULTS as error:
             its_own_end(error)
             save(note, dict(known, failed=time.time()))
-            trouble.note(repo, "github", f"This computer cannot read {full_of(url)}, so the tasks and questions here can be old. {why_of(error)}")
+            trouble.note(repo, "github", f"This computer cannot read {full_of(url)}, so the tasks and questions here can be old. {common.first_line(error)}")
     found = load(path, state.EMPTY)  # a question that 0.3.16 read has no `head`, so no answer could name it: it waits for the next read
     if not isinstance(found.get("asks"), list) or not all(isinstance(ask, dict) for ask in found["asks"]):
         found = state.EMPTY
@@ -129,14 +116,14 @@ def planner_soon(repo):
     since = load(note, {}).get("since")
     if since is None or time.time() - since < PLANNER_QUIET or pause.on(repo):
         return False
-    planner = talks.planner_of(repo)
+    planner = routines.planner_of(repo)
     if not planner.get("id") or spend.over(repo):
         return False
-    held = lock_of(f"{planner['id']}.lock", wait=False)
+    held = common.lock_of(f"{planner['id']}.lock", wait=False)
     if held is None:
         return False
     held.close()
-    core.start_apart(f"answered-{planner['id']}", "run", planner["id"])
+    routines.start_apart(f"answered-{planner['id']}", "run", planner["id"])
     note.unlink(missing_ok=True)  # only now: an answer whose start failed is taken at the next look
     return True
 
@@ -145,7 +132,7 @@ class Look:
     """One look at the state repository, for each repository of this computer that is on the page."""
 
     def __init__(self, box):
-        self.box, self.file = box, core.STATE / "page" / core.slug(box.full) / "look.json"
+        self.box, self.file = box, common.STATE / "page" / common.slug(box.full) / "look.json"
         self.memory = load(self.file, {})
 
     def once(self, force=False):
@@ -166,7 +153,7 @@ class Look:
                     self.memory.get("marks", {}).pop(repo, None)  # so it is written again now
                 if any(p.startswith(f"{place}/requests/") for p in files):
                     with self.apart(repo, "requests", f"Your requests for {full_of(url_of(repo))} wait"):
-                        policy = core.policy_of(core.base_clone(repo, url_of(repo)))
+                        policy = trust.policy_of(repositories.base_clone(repo, url_of(repo)))
                         gone, fresh[repo] = inbox.handle(self.box, repo, place, head, files, policy)
                         self.memory.setdefault("delete", []).extend(gone)
                         self.keep()
@@ -174,8 +161,8 @@ class Look:
             self.waits(self.left(repos, files))
         near = False
         for repo in repos:
-            with self.apart(repo, "talks", "An interview does not go on"):
-                near = talks.tend(repo, url_of(repo)) or near
+            with self.apart(repo, "talks", "A talk with an agent does not go on"):
+                near = talks.tend(repo, url_of(repo), {job_talks.KIND: job_talks.turn}) or near
             with self.apart(repo, "planner", "Your answer waits, because the planner did not start"):
                 planner_soon(repo)
         self.write(repos, fresh, force)
@@ -192,7 +179,7 @@ class Look:
             yield
         except FAULTS as error:
             its_own_end(error)
-            trouble.note(repo, key, f"{what}: {why_of(error)}")
+            trouble.note(repo, key, f"{what}: {common.first_line(error)}")
         else:
             trouble.note(repo, key)
 
@@ -288,16 +275,16 @@ class Look:
             known = github_part(repo, url_of(repo), force or fresh.get(repo, False))
             for github, bare in ((known, False), (state.EMPTY, False), (state.EMPTY, True)):
                 try:
-                    data = state.build(repo, full, github, talks.shown(repo), bare)
+                    data = state.build(repo, full, github, talks.shown(repo), bare, job_talks.shown(repo))
                     break
                 except FAULTS as error:  # a part has a form that nobody knew: the rest still goes out
                     its_own_end(error)
                     if bare:
                         raise
-                    trouble.note(repo, "build", f"A part of this page is missing: {why_of(error)}")
+                    trouble.note(repo, "build", f"A part of this page is missing: {common.first_line(error)}")
             if github is known:
                 trouble.note(repo, "build")
-            mark = digest(data)
+            mark = common.digest(data)
             if due or marks.get(repo) != mark:
                 built[place], marks[repo] = data, mark
                 media[place] = {f"{place}/media/{name}": show.store(repo) / name for name in show.named_in(data)}
@@ -349,7 +336,7 @@ class Look:
 
 def write_state(repo):
     """Write the state now, for the end of a run. Returns one line, and never raises."""
-    held = lock_of("page.lock", wait=False)
+    held = common.lock_of("page.lock", wait=False)
     if held is None:
         return "the page's loop writes it"
     try:
@@ -364,13 +351,13 @@ def write_state(repo):
 def cmd_look(_args):
     """One look; while a talk is open, a look each few seconds. The timer starts it each minute."""
     if damaged():
-        core.die(f"the control page: {setup_file()} cannot be read. Set up the page again with `pulsar page`")
+        common.die(f"the control page: {setup_file()} cannot be read. Set up the page again with `pulsar page`")
     if not page_setup().get("repos"):
         return
-    held = lock_of("page.lock", wait=False)
+    held = common.lock_of("page.lock", wait=False)
     if held is None:
         return
-    began, look = core.INSTALLED.resolve(), Look(StateBox(page_setup()["state_repo"]))
+    began, look = common.INSTALLED.resolve(), Look(StateBox(page_setup()["state_repo"]))
     while True:
         try:
             near = look.once()
@@ -379,12 +366,12 @@ def cmd_look(_args):
             trouble.outage_file().unlink(missing_ok=True)
         except FAULTS as error:  # GitHub does not answer, most often
             its_own_end(error)
-            trouble.outage(why_of(error))
+            trouble.outage(common.first_line(error))
             if not talking():
-                core.die(f"the control page: {why_of(error)}")
-            print(f"the control page: {why_of(error)}. It tries again, because an interview runs", file=sys.stderr, flush=True)
+                common.die(f"the control page: {common.first_line(error)}")
+            print(f"the control page: {common.first_line(error)}. It tries again, because an interview runs", file=sys.stderr, flush=True)
             near = True  # its session runs in this process: an end here would end it too
-        if not near or core.INSTALLED.resolve() != began and not talking():
+        if not near or common.INSTALLED.resolve() != began and not talking():
             return
         time.sleep(TALK_SECONDS)
 
@@ -394,22 +381,21 @@ def talking():
 
 
 # --- setup --------------------------------------------------------------------
-
 def a_person():
     """Whether somebody can answer a question here."""
-    return core.at_terminal()
+    return terminal.at_terminal()
 
 
 def yes_to_create(full, given):
     """The person's yes to a new repository, with its exact name in front of them."""
     if given:
         return given == full
-    return a_person() and core.says_yes(f"Create the PRIVATE repository {full} on GitHub? It holds what the page shows.")
+    return a_person() and terminal.says_yes(f"Create the PRIVATE repository {full} on GitHub? It holds what the page shows.")
 
 
 def write_setup(data):
-    core.SECRETS.mkdir(parents=True, exist_ok=True)
-    core.write_whole(setup_file(), json.dumps(data, indent=2) + "\n")
+    common.SECRETS.mkdir(parents=True, exist_ok=True)
+    files.write_whole(setup_file(), json.dumps(data, indent=2) + "\n")
 
 
 def step(ok, item, detail=""):
@@ -424,19 +410,19 @@ def take_off(repo, now):
     now["repos"] = [r for r in now.get("repos", []) if r != repo]
     write_setup(now)
     if not now["repos"]:
-        core.connectors.timer().remove(TIMER)
+        connectors.timer().remove(TIMER)
     if served:
         try:
             release(StateBox(now["state_repo"]), place_of(url_of(repo)))
         except FAULTS as error:
-            print(f"note  this computer is still in the state on GitHub: {why_of(error)}. The page leaves it out after 30 days")
+            print(f"note  this computer is still in the state on GitHub: {common.first_line(error)}. The page leaves it out after 30 days")
     print(f"{repo}: the control page gets no more state and sends no more requests. "
           f"{now.get('state_repo') or 'No state repository'} stays on GitHub: delete it there if you want")
 
 
 def release(box, place):
     """Take this computer's own folder out of the state repository."""
-    held = lock_of("page.lock", wait=True)
+    held = common.lock_of("page.lock", wait=True)
     try:
         for _ in range(6):
             head = box.fetch()
@@ -457,12 +443,12 @@ def release(box, place):
 def cmd_page(args):
     """Set the control page up for the repository of this folder, or take it off."""
     if os.environ.get("PULSAR_CAN"):
-        core.die("the control page is the owner's; an agent session does not set it up")
-    repo, now = args.repo or core.repo_here(), page_setup()
+        common.die("the control page is the owner's; an agent session does not set it up")
+    repo, now = args.repo or routines.repo_here(), page_setup()
     if args.address is not None:
         address = args.address.rstrip()
         if address and not re.fullmatch(r"https://[\w.-]+(:\d+)?(/[\w./~-]*)?", address):
-            core.die("the address starts with https:// and holds no query")
+            common.die("the address starts with https:// and holds no query")
         now = {**{k: v for k, v in now.items() if k != "site"}, "address": address}
     if args.off:
         return take_off(repo, now)
@@ -471,9 +457,9 @@ def cmd_page(args):
     try:
         full = connect(args, repo, url, now)
         if args.address is None:
-            own_site(args, core.base_clone(repo, url))
-    except (*FAULTS[:-1], core.AppError) as error:
-        step(False, "the control page", why_of(error))
+            own_site(args, repositories.base_clone(repo, url))
+    except (*FAULTS[:-1], github_app.AppError) as error:
+        step(False, "the control page", common.first_line(error))
     say_once_what_is_double(repo)
     address = page_setup().get("address") or site.SHARED
     print(f"\nThe page: {address}")
@@ -483,7 +469,7 @@ def cmd_page(args):
     try:
         ends = signin.sign_in(full, address, page_setup().get("sign_in_ends", ""))
     except BoxError as error:
-        step(False, "the sign-in", why_of(error))
+        step(False, "the sign-in", common.first_line(error))
     write_setup({**page_setup(), "sign_in_ends": ends})
 
 
@@ -507,11 +493,10 @@ def connect(args, repo, url, now):
     step(status == 200 and bool(me), "the `gh` login of this computer", (me or {}).get("login") or "run `gh auth login`")
     full = f"{me['login']}/{STATE_REPO}"
     if full.lower() == full_of(url).lower():
-        core.die(f"{full} is the page's own repository: it gets no agents")
-    from .. import consent
-    base = core.base_clone(repo, url)
+        common.die(f"{full} is the page's own repository: it gets no agents")
+    base = repositories.base_clone(repo, url)
     waits = consent.check(repo, base)  # the person's own change of `[trust]` is taken here
-    trusted = core.may(me, core.policy_of(base), "control")
+    trusted = trust.may(me, trust.policy_of(base), "control")
     step(trusted, "your login may control pulsar in this repository", "" if trusted else waits or f"name {me['login']} in `[trust] control` of .skills/pulsar/config.toml")
     box = StateBox(full)
     status, _, about = ask_github(f"repos/{full}")
@@ -520,11 +505,11 @@ def connect(args, repo, url, now):
             print(f"\nNothing was made. The page needs one private repository, {full}, for what it shows.\n"
                   f"Pulsar makes it after your yes: `pulsar page --create {full}`")
             sys.exit(1)
-        core.gh(base, "user/repos", "POST",
+        repositories.gh(base, "user/repos", "POST",
                 {"name": STATE_REPO, "private": True, "has_issues": False, "has_wiki": False, "has_projects": False,
                  "description": "What pulsar's control page shows. Pulsar writes it; keep it private."})
     elif status == 200 and args.create and args.create != full:
-        core.die(f"the state repository is {full}, not {args.create}")
+        common.die(f"the state repository is {full}, not {args.create}")
     box.private()
     step(True, "the state repository is private", full)
     reach = agents_reach(repo, url, full)
@@ -533,13 +518,13 @@ def connect(args, repo, url, now):
     step(True, "the name of this computer on the page", name_it(args.name, box, box.files(box.fetch())))
     repos = sorted({*(now.get("repos", []) if now.get("state_repo", full) == full else []), repo})
     write_setup({**now, "state_repo": full, "repos": repos})
-    held = lock_of("page.lock", wait=True)
+    held = common.lock_of("page.lock", wait=True)
     try:
         Look(box).once(force=True)
     finally:
         held.close()
     step(repo in Look(box).memory.get("marks", {}), "the state is written", f"{place_of(url)}/state.json")
-    core.connectors.timer().install(TIMER, [core.INSTALLED, "page-look"], {"PATH": core.unit_path()}, "*-*-* *:*:00", exact=True, hours=LOOK_HOURS)
+    connectors.timer().install(TIMER, [common.INSTALLED, "page-look"], {"PATH": routines.unit_path()}, "*-*-* *:*:00", exact=True, hours=LOOK_HOURS)
     step(True, "this computer looks for requests each minute")
     return full
 
@@ -562,25 +547,25 @@ def renew_site():
         return
     try:
         stamp = site.stamp_of(site.files_of(now["site"]))
-        old = stamp != now.get("site_files") and core.ME == core.INSTALLED
+        old = stamp != now.get("site_files") and common.ME == common.INSTALLED
         if clock - now.get("site_looked", 0) < (3600 if old else 86400):
             return
         write_setup({**now, "site_looked": clock})
         if old:
-            site.publish(now["site"], core.STATE)
+            site.publish(now["site"], common.STATE)
             write_setup({**page_setup(), "site_files": stamp})
             said = ""
         else:  # once a day: whether the page is still alone at its address
             said = site.problem(now["site"])
     except FAULTS as error:
         its_own_end(error)
-        said = f"The page at {now.get('address')} was not brought up to date: {why_of(error)}"
+        said = f"The page at {now.get('address')} was not brought up to date: {common.first_line(error)}"
     for repo in now.get("repos", []):
         trouble.note(repo, "site", said)
 
 
 def live_file():
-    return core.STATE / "page" / "live.json"
+    return common.STATE / "page" / "live.json"
 
 
 def check_page():
@@ -589,17 +574,17 @@ def check_page():
     can show the old files for some minutes. Without an answer, nothing is said, and it tries again after an hour."""
     now, known, clock = page_setup(), load(live_file(), {}), time.time()
     address = now.get("address") or site.SHARED
-    known = known if known.get("address") == address and known.get("version") == core.VERSION else {}
+    known = known if known.get("address") == address and known.get("version") == common.VERSION else {}
     if os.environ.get("PULSAR_NO_PAGE_CHECK") or clock - known.get("at", 0) < (86400 if known.get("sure") else 3600):
         return
-    found = {"address": address, "version": core.VERSION, "at": clock, "sure": False, "said": known.get("said", ""), "other": known.get("other", ""), "seen": known.get("seen", False)}
+    found = {"address": address, "version": common.VERSION, "at": clock, "sure": False, "said": known.get("said", ""), "other": known.get("other", ""), "seen": known.get("seen", False)}
     save(live_file(), found)  # first: a fault does not make each look try again
     try:
         odd, other = site.changed(address, now.get("site") or (site.SHARED_BY if address == site.SHARED else ""))
     except Exception as error:  # noqa: BLE001 - no line, or a line that breaks: the look itself goes on
-        print(f"the page at {address} was not compared: {why_of(error)}", file=sys.stderr)
+        print(f"the page at {address} was not compared: {common.first_line(error)}", file=sys.stderr)
         return
-    said = (f"The page at {address} is not the one of pulsar {core.VERSION}: {signin.names(odd)} differ{'s' * (len(odd) == 1)}. Do not sign in there. "
+    said = (f"The page at {address} is not the one of pulsar {common.VERSION}: {signin.names(odd)} differ{'s' * (len(odd) == 1)}. Do not sign in there. "
             + ("If you did not change it, delete the page's tokens on GitHub: " + signin.TOKENS)) if odd and known.get("seen") else ""
     save(live_file(), dict(found, sure=not odd or bool(said), said=said, other=other, seen=bool(odd)))
     for repo in now.get("repos", []):
@@ -609,7 +594,7 @@ def check_page():
 def say_once_what_is_double(repo):
     """The page's report needs no model, and the reporter's session does. Told once, never switched off."""
     note = folder(repo) / "reporter.told"
-    double = [r["constellation"] for r in core.all_routines(repo) if r.get("constellation") and r.get("schedule") and r.get("enabled", True)
+    double = [r["constellation"] for r in routines.all_routines(repo) if r.get("constellation") and r.get("schedule") and r.get("enabled", True)
               and [m.split(":")[0] for m in r.get("agents", [])] == ["reporter"]]
     if double and not note.exists():
         note.touch()
@@ -624,11 +609,11 @@ def doctor_lines(repo, url):
     out, full = [], page_setup()["state_repo"]
     try:
         login = full.split("/")[0]
-        good = core.may(ask_github("user")[2], core.policy_of(core.base_clone(repo, url)), "control")
+        good = trust.may(ask_github("user")[2], trust.policy_of(repositories.base_clone(repo, url)), "control")
         out.append((good, "your login may control pulsar in this repository", "" if good else f"the page's requests are refused. Name {login} in `[trust] control` of .skills/pulsar/config.toml"))
     except FAULTS as error:
         its_own_end(error)
-        out.append((None, "your login may control pulsar in this repository", f"not known: {why_of(error)}"))
+        out.append((None, "your login may control pulsar in this repository", f"not known: {common.first_line(error)}"))
     box = StateBox(full)
     try:
         box.private()
@@ -641,9 +626,9 @@ def doctor_lines(repo, url):
     try:
         reach = agents_reach(repo, url, full)
         out.append((not reach, "no agent session reaches the state repository", f"the token of {', '.join(reach)} can read it" if reach else ""))
-    except (BoxError, core.AppError) as error:
+    except (BoxError, github_app.AppError) as error:
         out.append((False, "no agent session reaches the state repository", str(error)))
-    out.append((core.connectors.timer().has(TIMER), "this computer looks for the page's requests", "" if core.connectors.timer().has(TIMER) else "run `pulsar page`"))
+    out.append((connectors.timer().has(TIMER), "this computer looks for the page's requests", "" if connectors.timer().has(TIMER) else "run `pulsar page`"))
     written = Look(box).memory.get("written")
     age = (time.time() - written) / 60 if written else None
     failed = load(trouble.outage_file(), {}).get("why")
@@ -657,6 +642,22 @@ def doctor_lines(repo, url):
     out.append((True, "the page's address", address or site.SHARED))
     live = load(live_file(), {})
     out.append((False if live.get("said") else True if live.get("sure") and not live.get("other") else None, "the page has the files of this version",
-                live.get("said") or (f"it is of pulsar {live['other']}, and this computer has {core.VERSION}: it cannot be compared" if live.get("other") else
+                live.get("said") or (f"it is of pulsar {live['other']}, and this computer has {common.VERSION}: it cannot be compared" if live.get("other") else
                                      "" if live.get("sure") else "not compared yet")))
     return out
+
+
+def publish_state(repo):
+    """Write what the control page shows. Returns a one-line outcome and never raises: a failed
+    publish must not fail a run."""
+    try:
+        return write_state(repo) if statebox.page_on(repo) else "off"
+    except (Exception, SystemExit) as error:  # noqa: BLE001 - reported, never fatal
+        return f"failed: {error}"
+
+
+def cmd_publish(args):
+    repo = args.repo or routines.repo_here()
+    outcome = publish_state(repo)
+    print(f"{repo}: state {outcome}")
+    sys.exit(1 if outcome.startswith("failed") else 0)

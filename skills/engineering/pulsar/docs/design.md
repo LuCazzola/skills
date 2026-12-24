@@ -17,7 +17,7 @@ A repository advances on its own. The human writes milestones and rules, answers
 
 ## Two layers
 
-**The runner** (`bin/pulsar` with `pulsar_core/`) knows routines: a prompt, a repository, a schedule, a history. **The templates and skills** add the project's autonomy: protocol, roles, rules.
+**The runner** (`bin/pulsar` starts it, `pulsar_core/` is it) knows routines: a prompt, a repository, a schedule, a history. **The templates and skills** add the project's autonomy: protocol, roles, rules.
 
 Alternatives were checked and set aside. Cloud scheduled tasks run on Anthropic's machines. Their self-hosted runner is for Team and Enterprise. Desktop tasks need the app open. `/loop` needs an open session.
 
@@ -66,6 +66,7 @@ A constellation is the unit that is scheduled and shared: agents in a fixed orde
 - **Order.** Agents of one constellation never run in parallel. Two constellations can. An agent runs in one place at a time, so a second constellation waits for its turn. A restless run holds its constellation to the end, and the timer's passes are skipped meanwhile.
 - **Loop.** `loop` runs agents again while one of them finds work, up to `max_rounds`. So the builder answers a review in the same pass. A failed session ends the loop.
 - **Restless.** Pass after pass until the deadline, or until every agent finds nothing. After a failure it waits 5, 10, then every 15 minutes.
+- **A planned end** (`stopping.py`) is one file: after the session, or after the round. A round is all agents once, also inside `loop`. The run takes the file by renaming it, and an undo by deleting it. Only one of the two finds it, so nobody hears "it goes on" from a run that ends.
 - **Models.** The templates give the full id, which states the version. An alias follows the newest one.
 
 **Methods** say how an agent does one task. In `lion`, one session does everything. In `elephant-goldfish`, the session writes a brief, and subagents without its memory check and implement it. That one follows [Google's Elephant-Goldfish Model](https://github.com/google/elephant-goldfish-model) (Apache-2.0). Changed here: no human approves the design, because nobody is awake, and goldfish also implement.
@@ -111,7 +112,7 @@ One GitHub App for each repository, made by the owner with `pulsar app`. Without
 - **Fallback.** None: a run that cannot act as the app does not start.
 - **The runner's own work** stays on the owner's login: sync, the collection branch, its pull request, the page.
 
-**The desk** (`pulsar_core/desk.py`) does what a session's token may not. GitHub's free plan protects no private branch, and a check of a command's text is no lock. So `pulsar push`, `pull`, `verdict`, `merge`, `drop` and `runs --log` leave a request in the working copy. The runner checks it outside the sandbox, and acts with a token for that one request.
+**The desk** (`pulsar_core/desk.py`, and `asking.py` for the session's side) does what a session's token may not. GitHub's free plan protects no private branch, and a check of a command's text is no lock. So `pulsar push`, `pull`, `verdict`, `merge`, `drop` and `runs --log` leave a request in the working copy. The runner checks it outside the sandbox, and acts with a token for that one request.
 
 - Commits come as a git bundle, opened in an empty repository of the runner's own, with git's object check on.
 - A push is checked for role, branch name, commit, claim and protected files. The branch must be as the session last saw it.
@@ -147,6 +148,19 @@ Only strangers wait. Nothing asks a trusted person for an extra step.
 - **Package caches.** Each session has its own, so nothing that a builder writes there reaches the reviewer or the owner. The setup has one for each repository, and copies from it. A hard link would let a session change the cached file. When the disk is short, that cache goes first.
 - **Settings of one computer.** `~/.config/pulsar/<repo>.toml` holds what a person tunes often, so that trying a model needs no pull request. `AGENT_KEYS` and `CONSTELLATION_KEYS` list what is allowed there, so a new safety rule is never open by accident. An agent in one constellation wins over the agent, which wins over the repository. A change of an agent reaches a run at its next session.
 - **The writing check.** `writing_faults()` counts what WRITING.md can count. It sends an agent's text back twice at most: style never stops work. The plugin's `Stop` hook asks for one rewrite of a skill's answer.
+
+## Jobs at places
+
+[jobs.md](jobs.md) is the person's chapter. The code is `pulsar_core/jobs/`, and its first lines name the parts.
+
+- **A person's file, and no setting of the repository.** A merge can change a repository. So a place, an image and a limit come only from `~/.config/pulsar/places/`.
+- **One program for each kind of place** (`far.py`). It is text for `sh`, sent on standard input. So nothing is installed there, and nothing of an agent meets a shell outside the box. Its answer follows a random mark, because a login shell can talk first.
+- **No job starts twice.** `started` is a folder at the place, and `mkdir` makes it once. The record says `begun` before the start is asked for. After that, no other place gets the job, also when no answer came.
+- **The place itself holds the time**, with `timeout`. This computer can be off.
+- **The watcher** is a timer that exists only while a job needs it. One pass each minute, one lock, no tokens. A cluster gets one question for all jobs.
+- **No session waits.** An issue is `blocked` by its job, and goes back to its state at the end. The next session of the schedule takes it. No extra session is started, so a job costs nothing by itself.
+- **The test is a job.** So it proves the whole way: the code goes there, the box holds, the results come back.
+- **Results** lie beside the working copy as hard links, where the session can read and not write.
 
 ## Several computers and people
 
@@ -195,6 +209,11 @@ An update is still a text in `/pulsar:init`, with `scripts/compare.py`. `pulsar 
 
 **A milestone talk** is one session of the planner's coding agent, resumed for each answer. It has a copy of the default branch, no git data, no login, and tools that only read. The runner creates the milestone, after the person's yes. Limits: 3 open talks, 40 questions, 7 minutes for an answer, 24 hours of silence.
 
+**A talk about a job** (`job_talks.py`) uses the same session, guard and limits as the interview. There is one talk for each job. The session reads the job's record and its cleaned log, and no copy of the repository. It is kept beside the job in `state.json` and not in `talks`, because an older page takes each talk for an interview.
+
+- Its answer can ask for a stop, and that alone does nothing. A second session gets the person's words and nothing else, and says whether they ask for a stop. A list of words such as "stop" would not do: "should I stop it?" has the word too, and people write in many languages.
+- The second session runs only when the first one asks for a stop, so a usual question costs one.
+
 **A picture** (`pulsar show`) is checked in the session, and again by the runner after it. A session can write anything into that folder. The runner follows no link, walks the file's structure to the last byte, and names it by its hash. Limits: 8 MB each, 20 for a session, 7 days, 300 MB for a repository. `SHOW.md` is the repository's own: no update replaces it.
 
 ## The sibling plugins
@@ -216,6 +235,8 @@ Without azimuth, pulsar uses `[checks]` and plain labels of the same names. Wher
 - **Codex CLI as a second agent** (read, not tried, 2026-12-22). It has a sandbox, a list of hosts and a login on a plan. But its documentation calls its hooks "a useful guardrail, not a complete enforcement boundary". A failed hook can let the call go on. It tells no cost.
 
 ## Not tried for real
+
+Jobs over SSH and on Slurm ran against stand-ins for `ssh` and the scheduler. The boxes `bwrap` and Docker are real in the tests. Podman and Apptainer were never run.
 
 These ran against a stand-in for GitHub only:
 

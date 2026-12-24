@@ -11,11 +11,8 @@ import http.server
 import io
 import json
 import os
-import pty
 import re
-import select
 import shutil
-import signal
 import subprocess
 import sys
 import tarfile
@@ -26,9 +23,11 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import test_setup as S  # noqa: E402
-import test_trust as T  # noqa: E402
+import away  # noqa: F401  (first: it moves the tests away from this computer)
+
+import helpers_setup as S  # noqa: E402
+import helpers as T  # noqa: E402
+from pulsar_core import github_app, newapp, repositories, terminal  # noqa: E402
 
 ROOT = T.ROOT
 URL = "https://github.com/acme/demo.git"
@@ -44,7 +43,6 @@ class App(T.Fake):
 
     def setUp(self):
         super().setUp()
-        from pulsar_core import newapp
         self.new = newapp
         self.files_ = [Path(self.env["PULSAR_CONFIG"]) / f"demo.app.{end}" for end in ("env", "pem")]
         for path in [*self.files_, Path(self.env["PULSAR_HOME"]) / "app/demo.json", self.fake / "no-install"]:
@@ -70,14 +68,14 @@ class App(T.Fake):
 
     def test_a_second_computer_gets_a_key_and_no_second_app(self):
         asked, config = [], ['[identity]\ngithub_app = "pulsar-acme-demo"\n']
-        for thing, name, stand_in in ((self.new, "make", lambda *a: asked.append(a)), (self.pulsar, "base_clone", lambda *a: self.run_dir), (self.pulsar, "read_at_default", lambda *a: config[0])):
+        for thing, name, stand_in in ((self.new, "make", lambda *a: asked.append(a)), (repositories, "base_clone", lambda *a: self.run_dir), (repositories, "read_at_default", lambda *a: config[0])):
             self.addCleanup(setattr, thing, name, getattr(thing, name))
             setattr(thing, name, stand_in)
-        with self.assertRaisesRegex(self.pulsar.AppError, "https://github.com/settings/apps/pulsar-acme-demo.*pulsar app --key"):
-            self.pulsar.make_app("demo", URL)
+        with self.assertRaisesRegex(github_app.AppError, "https://github.com/settings/apps/pulsar-acme-demo.*pulsar app --key"):
+            newapp.make_app("demo", URL)
         self.assertEqual(asked, [])
         config[0] = ""
-        self.pulsar.make_app("demo", URL)
+        newapp.make_app("demo", URL)
         self.assertEqual(len(asked), 1)
 
     def test_the_form_asks_for_what_the_roles_need_and_no_webhook(self):
@@ -86,10 +84,10 @@ class App(T.Fake):
             page = self.get(flow.here)[1]
             self.assertIn(f'action="{where}?state={flow.state}"', page)
             sent = json.loads(html.unescape(re.search(r'name="manifest" value="([^"]*)"', page).group(1)))
-            self.assertEqual((sent["default_permissions"], sent["public"], sent["hook_attributes"]["active"]), (self.pulsar.APP_PERMISSIONS, False, False))
+            self.assertEqual((sent["default_permissions"], sent["public"], sent["hook_attributes"]["active"]), (github_app.APP_PERMISSIONS, False, False))
             self.assertEqual(sent["redirect_url"], f"http://{flow.host}/made")
-        self.assertFalse({"workflows", "administration"} & set(self.pulsar.APP_PERMISSIONS))
-        self.assertLessEqual(len(self.pulsar.app_name("a-long-owner-name", "a-very-long-repository-name")), 34, "GitHub's limit")
+        self.assertFalse({"workflows", "administration"} & set(github_app.APP_PERMISSIONS))
+        self.assertLessEqual(len(github_app.app_name("a-long-owner-name", "a-very-long-repository-name")), 34, "GitHub's limit")
 
     def test_the_key_comes_to_this_computer_alone(self):
         flow = self.flow()
@@ -136,9 +134,9 @@ class App(T.Fake):
         self.addCleanup(stdin.close)
         self.addCleanup(os.close, end_out)
         for name, value in (("at_terminal", lambda: person), ("browser_here", lambda: bool(browser)), ("open_here", browser or (lambda url: False))):
-            before = getattr(self.pulsar, name)
-            setattr(self.pulsar, name, value)
-            self.addCleanup(setattr, self.pulsar, name, before)
+            before = getattr(terminal, name)
+            setattr(terminal, name, value)
+            self.addCleanup(setattr, terminal, name, before)
 
         def paste():
             while "paste it here" not in out.getvalue():
@@ -194,10 +192,10 @@ class App(T.Fake):
         before = dict(os.environ)
         self.addCleanup(lambda: (os.environ.clear(), os.environ.update(before)))
         os.environ.update(DISPLAY=":0", SSH_CONNECTION="x")
-        self.assertFalse(self.pulsar.browser_here())
+        self.assertFalse(terminal.browser_here())
 
 
-class Terminal(S.SetupTest):
+class Terminal(S.SetupCase):
     """`pulsar setup` and install.sh as a person runs them."""
 
     def setUp(self):
@@ -206,35 +204,8 @@ class Terminal(S.SetupTest):
         gh = (self.fake / "gh").read_text()
         (self.fake / "gh").write_text(gh.replace('  "api user")', '''  "auth refresh") echo "'repo', 'workflow'" > "$FAKE/scopes"; exit 0;;\n  "api user")'''))
 
-    def terminal(self, command, answers, seconds=100, **env):
-        """Run it in a terminal of its own. `answers`: [(part of the question, answer)]. Each is given once."""
-        child, end = pty.fork()
-        if child == 0:
-            os.chdir(self.repo)
-            os.execvpe(command[0], command, {**self.env, **env})
-        said, left, until = "", list(answers), time.monotonic() + seconds
-        read = 0
-        try:
-            while time.monotonic() < until:
-                if select.select([end], [], [], 0.2)[0]:
-                    try:
-                        said += os.read(end, 65536).decode(errors="replace")
-                    except OSError:
-                        break
-                for ask in left:
-                    at = said.find(ask[0], read)
-                    if at >= 0:
-                        os.write(end, (ask[1] + "\n").encode())
-                        left.remove(ask)
-                        read = at + len(ask[0])
-                        break
-            else:
-                os.kill(child, signal.SIGKILL)
-        finally:
-            code = os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
-            os.close(end)
-        self.assertEqual(left, [], said)
-        return code, said
+    def terminal(self, command, answers, **env):
+        return T.in_terminal(command, answers, self.repo, {**self.env, **env})
 
     def merges(self, **pull):
         """The person merges, or closes, the pull request a moment after it comes."""
@@ -415,14 +386,14 @@ class Terminal(S.SetupTest):
         mark = self.home / "state/bin/pulsar"
         return (mark.resolve().parents[1] / "web/came-from").read_text() if mark.exists() else ""
 
-    def test_the_installer_takes_the_newest_release(self):
-        self.site("pulsar-v0.3.2", "pulsar-v0.3.17", "pulsar-v0.3.9", "azimuth-v9.0.0", "pulsar-v9-evil")
+    def test_the_installer_takes_the_newest_release_and_main_without_one(self):
+        tags = "pulsar-v0.3.2", "pulsar-v0.3.17", "pulsar-v0.3.9"
+        site, _ = self.site(*tags, "azimuth-v9.0.0", "pulsar-v9-evil")
         done = self.sh("", **self.web)
         self.assertEqual((done.returncode, self.came_from()), (0, "tags/pulsar-v0.3.17"), done.stderr)
         self.assertIn("has no digest file", done.stderr)
-
-    def test_without_a_release_it_takes_main(self):
-        self.site("azimuth-v9.0.0")
+        self.git("tag", "-d", *tags, cwd=site)
+        self.git("update-server-info", cwd=site)
         self.assertEqual((self.sh("", **self.web).returncode, self.came_from()), (0, "heads/main"))
 
     def test_a_release_with_a_digest_is_checked(self):
@@ -467,4 +438,4 @@ class Terminal(S.SetupTest):
 
 
 if __name__ == "__main__":
-    unittest.main(argv=[*sys.argv, *([] if sys.argv[1:] else ["App", *(f"Terminal.{n}" for n in vars(Terminal) if n.startswith("test_"))])])
+    unittest.main()

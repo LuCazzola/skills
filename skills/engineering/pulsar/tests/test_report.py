@@ -4,8 +4,8 @@ question about it. Run: python3 tests/test_report.py"""
 import datetime as dt
 import json
 import os
-import struct
 import shutil
+import struct
 import subprocess
 import sys
 import unittest
@@ -13,10 +13,13 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import test_bridge as T  # noqa: E402
-from test_bridge import MILESTONE  # noqa: E402
-from test_trust import BOT, MALLORY, OWNER, R, ROOT, RUNNER, comment, issue, pull  # noqa: E402
+import away  # noqa: F401  (first: it moves the tests away from this computer)
+
+from helpers import BOT, Installed, MALLORY, OWNER, R, ROOT, RUNNER, comment, issue, pull
+from helpers_bridge import Bridge, CONTEXT, INSIDE, MERGE, MILESTONE, asked_text
+from pulsar_core import (  # noqa: E402
+    connectors, login_guard, milestone_texts, milestones, pause, reading, routines, session, sync, workcopy,
+)
 
 
 def png(shade=0, wide=4):
@@ -39,7 +42,7 @@ CHART = {"type": "line", "unit": "cm", "x": [1, 2.5, "three"], "series": [{"name
 NOW = lambda hours=0: (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=hours)).isoformat(timespec="seconds").replace("+00:00", "Z")  # noqa: E731
 
 
-class Shown(T.Bridge):
+class Shown(Bridge):
     def setUp(self):
         super().setUp()
         from pulsar_core.bridge import about, report, show
@@ -190,10 +193,6 @@ class Runner(Shown):
             (self.folder / name).write_bytes(data)
         (self.folder / note).write_text(json.dumps(dict({"task": 5, "title": "A list", "text": "It is new.", "kind": "image", "file": name}, **more)))
 
-    def test_what_is_right_passes(self):
-        self.forge()
-        self.assertEqual(self.collect(), (1, []))
-
     def test_what_a_session_forged_is_refused(self):
         secret = b"GH_TOKEN=secret"
         for word, forged in (("not a whole png", {"data": secret}), ("another file than its name", {"name": "0" * 64 + ".png"}),
@@ -239,7 +238,7 @@ class Runner(Shown):
 
     def test_seven_days_then_gone(self):
         self.forge()
-        self.collect()
+        self.assertEqual(self.collect(), (1, []))
         index = self.show_.store("demo") / "index.json"
         items = json.loads(index.read_text())
         next(iter(items.values()))["at"] -= 7 * 86400 + 1
@@ -256,9 +255,9 @@ class Runner(Shown):
         self.assertEqual([i["task"] for i in self.items()], [2, 3], "the oldest goes first")
 
     def test_no_session_reads_or_writes_what_the_runner_keeps(self):
-        shutil.copyfile(ROOT / "templates/pulsar/hooks/guard.py", self.work.parent / self.pulsar.GUARD_COPY)
-        agent = self.pulsar.connectors.agent()
-        policy = agent.settings(self.pulsar.session_policy({}, self.work, agent))["sandbox"]["filesystem"]
+        shutil.copyfile(ROOT / "templates/pulsar/hooks/guard.py", self.work.parent / workcopy.GUARD_COPY)
+        agent = connectors.agent()
+        policy = agent.settings(login_guard.session_policy({}, self.work, agent))["sandbox"]["filesystem"]
         store = self.show_.store("demo")
         self.assertTrue(any(store.is_relative_to(h) for h in policy["denyRead"]))
         self.assertFalse(any(store.is_relative_to(h) for h in policy["allowRead"] + policy.get("allowWrite", []) if h.startswith("/")))
@@ -303,7 +302,7 @@ class Report(Shown):
     def test_a_task_goes_to_the_constellation_that_took_it(self):
         self.files({".skills/pulsar/constellations/hotfix.toml": 'description = "Now."\nagents = ["builder"]\ntarget = "agents/pulsar/main"\n'})
         self.accept()
-        self.assertEqual(self.pulsar.sync_quietly("demo", "https://github.com/acme/demo.git"), "")
+        self.assertEqual(sync.sync_quietly("demo", "https://github.com/acme/demo.git"), "")
         self.ran(hours=1)
         self.ran("demo-hotfix", hours=2)
         self.ran("demo-builder", hours=2, by="demo-hotfix", tasks=[4, 7])
@@ -365,8 +364,8 @@ class Report(Shown):
         self.patch(self.statebox.StateBox, "replace", fails)
         self.shows("c.png", c_png=png(2))
         self.collect()
-        self.pulsar.pause.flag("demo").parent.mkdir(exist_ok=True)
-        self.pulsar.pause.flag("demo").touch()
+        pause.flag("demo").parent.mkdir(exist_ok=True)
+        pause.flag("demo").touch()
         self.patch(self.page.StateBox, "files", lambda box, head, ours=(), real=self.statebox.StateBox.files: {p: b for p, b in real(box, head, ours).items() if "/media/" not in p})
         self.look()
         self.assertEqual(tried, [True, False])
@@ -377,7 +376,7 @@ class Report(Shown):
         self.shows("a.png", a_png=png())
         self.shows("b.png", b_png=png(1), task=7)
         done = subprocess.run([sys.executable, str(RUNNER), "ask", "5", "--text", "Is this list short enough?", "--yes-no", "It goes in.", "I make it shorter.", "--context", "-"],
-                              cwd=self.work, capture_output=True, text=True, input="\n\n".join(T.CONTEXT),
+                              cwd=self.work, capture_output=True, text=True, input="\n\n".join(CONTEXT),
                               env=dict(self.env, PULSAR_SESSION=str(self.run_dir / "session.json"), PULSAR_CAN="code"))
         self.assertEqual(done.returncode, 0, done.stderr)
         body = json.loads(self.calls(f"POST {R}/issues/5/comments")[0].split(" ", 2)[2])["body"]
@@ -395,9 +394,9 @@ class Report(Shown):
         self.assertIsNone(self.state()["asks"][0]["media"])
 
     def test_the_merge_question_uses_the_same_line(self):
-        inside = dict(T.Merge.INSIDE)
+        inside = dict(INSIDE)
         inside[f"{R}/pulls"] = [dict(p, body="For the person: You can save the list.") if p["number"] == 8 else p for p in inside[f"{R}/pulls"]]
-        self.world(collection=T.Merge.PULL, **inside)
+        self.world(collection=MERGE, **inside)
         self.look()
         self.assertEqual(self.state()["asks"][-1]["context"][1], "New: You can save the list. A clear error for a bad file.")
 
@@ -424,15 +423,15 @@ class About(Shown):
                       f"{R}/issues/30": issue(30, BOT)})
         self.look(force=True)
         self.assertEqual(self.state()["report"][0]["items"][0]["say"], [{"who": "person", "text": "At 3.2 s: Is this a fault --> of the data?", "when": "2026-12-22T01:00:00Z"}])
-        planner, builder = self.pulsar.load_routine("demo-planner"), self.pulsar.load_routine("demo-builder")
-        self.assertEqual((self.pulsar.questions_for(planner), self.pulsar.questions_for(builder)), ([30], []))
+        planner, builder = routines.load_routine("demo-planner"), routines.load_routine("demo-builder")
+        self.assertEqual((session.questions_for(planner), session.questions_for(builder)), ([30], []))
         done = self.reply("30", "--text", "Yes. The source has the same step.")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.world(**{f"{R}/pulls": [self.PULL], f"{R}/issues": [], f"{R}/issues/30/comments": [question, comment(BOT, self.sent(), "03:00")]})
         self.look(force=True)
         self.assertEqual([(s["who"], s["text"]) for s in self.state()["report"][0]["items"][0]["say"]],
                          [("person", "At 3.2 s: Is this a fault --> of the data?"), ("agent", "Yes. The source has the same step.")])
-        self.assertEqual(self.pulsar.questions_for(planner), [], "it has its reply")
+        self.assertEqual(session.questions_for(planner), [], "it has its reply")
         self.assertIn("no question of the person waits", self.reply("30", "--text", "And more.").stderr)
 
     def reply(self, *args):
@@ -447,7 +446,7 @@ class About(Shown):
         self.assertEqual(self.calls(f"POST {R}/issues") + self.started, [])
 
     def test_a_question_about_a_task_is_no_answer_to_its_question(self):
-        question, policy = comment(BOT, T.question(), "01:00"), {"owner": OWNER, "people": [], "app": BOT["login"]}
+        question, policy = comment(BOT, asked_text(), "01:00"), {"owner": OWNER, "people": [], "app": BOT["login"]}
         about = comment(OWNER, self.about_.question_text("Why?", None, "acme"), "02:00")
         reply = comment(BOT, "**planner** · x · y\n\nSo.\n\n" + self.about_.block("reply", {"text": "So."}), "03:00")
         for comments in ([question, about], [question, about, reply]):
@@ -458,23 +457,23 @@ class About(Shown):
         night = [comment(BOT, "**planner** · x · y\n\n- **Done:** looked\n- **Blocked by:** the owner: the files", f"0{n}:00") for n in (4, 5)]
         self.assertEqual(self.ask_.waiting_ask(issue(5, OWNER), night, policy)["kind"], "text", "nobody answered yet")
         self.assertIsNone(self.ask_.waiting_ask(issue(5, OWNER), [question, yes, *night], policy))
-        again = comment(BOT, T.question(), "06:00")
+        again = comment(BOT, asked_text(), "06:00")
         self.assertEqual(self.ask_.waiting_ask(issue(5, OWNER), [question, yes, *night, again], policy)["asked"], again["created_at"])
         self.world([question, about])
-        said = self.pulsar.issue_text(self.checkout, 5, policy)
+        said = reading.issue_text(self.checkout, 5, policy)
         self.assertIn("answer since the agents' last comment: none", said)
         self.assertIn("no agent replied yet: `pulsar reply 5", said)
         self.world([question, yes, about, reply])
-        said = self.pulsar.issue_text(self.checkout, 5, policy)
+        said = reading.issue_text(self.checkout, 5, policy)
         self.assertIn("answer since the agents' last comment: 2026-12-22T01:30:00Z by acme", said)
         self.assertNotIn("replied yet", said)
 
     def test_the_planner_does_not_forget_it(self):
         def write(text="Merged #4."):
-            return T.Installed.ask(self, "", tool_name="Write", tool_input={"file_path": str(self.work / ".pulsar-run/report.md"), "content": text})
+            return Installed.ask(self, "", tool_name="Write", tool_input={"file_path": str(self.work / ".pulsar-run/report.md"), "content": text})
         self.session(can="plan", questions=[30, 31])
         self.assertIn("asked something about #30, #31", write())
-        self.assertEqual(T.Installed.ask(self, 'pulsar reply 30 --text "Yes."'), "")
+        self.assertEqual(Installed.ask(self, 'pulsar reply 30 --text "Yes."'), "")
         self.assertIn("asked something about #31,", write())
         self.assertEqual(write(), "", "twice at most: it never stops the work")
         self.session(can="plan", questions=[30])
@@ -508,7 +507,7 @@ print(json.dumps({{"result": done.stdout + done.stderr or "?", "session_id": "s"
         os.environ["PATH"] = f"{bin_}:{path}"
         self.addCleanup(os.environ.__setitem__, "PATH", path)
         self.about_.note("demo", 30, True)
-        meta = self.pulsar.do_run(self.pulsar.load_routine("demo-planner"), by="demo-nightly")
+        meta = session.do_run(routines.load_routine("demo-planner"), by="demo-nightly")
         self.assertEqual((meta["outcome"], meta.get("shown"), meta.get("not_shown")), ("success", 1, None), meta)
         self.assertIn("asked something about #30", (bin_ / "prompt").read_text())
         self.world(**{f"{R}/issues": [issue(7, BOT, labels=[{"name": "in-progress"}], updated_at=NOW(1))], f"{R}/issues/30/comments": []})
@@ -530,7 +529,7 @@ print(json.dumps({{"result": "done", "session_id": "s", "is_error": False}}))
 """)
         (bin_ / "claude").chmod(0o755)
         with mock.patch.dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}"):
-            return self.pulsar.do_run(self.pulsar.load_routine("demo-planner"), by="demo-nightly")
+            return session.do_run(routines.load_routine("demo-planner"), by="demo-nightly")
 
     def test_a_milestone_that_changed_beside_a_session_is_told_and_never_put_back(self):
         path = f"{R}/milestones"
@@ -559,8 +558,7 @@ print(json.dumps({{"result": "done", "session_id": "s", "is_error": False}}))
         self.serve(dict(self.data, **{path: [self.ONE]}))
         self.assertIn("was closed while the planner worked", self.session_that({path: [closed]})["watch"][0])
         self.serve(dict(self.data, **{path: [self.ONE]}))
-        from pulsar_core import desk
-        desk.person_wrote(closed)
+        milestone_texts.person_wrote(closed)
         self.assertNotIn("watch", self.session_that({path: [closed]}), "the person closed it on the page")
 
     def test_what_a_session_may_do_and_what_a_person_does_with_pulsar_is_not_told(self):
@@ -572,7 +570,7 @@ print(json.dumps({{"result": "done", "session_id": "s", "is_error": False}}))
         self.assertNotIn("watch", self.session_that({path: {"status": 500, "message": "boom"}}), "no answer is no alarm")
         moved = dict(self.ONE, due_on="2099-05-01T12:00:00Z")
         self.serve(dict(self.data, **{f"PATCH {path}/3": moved}))
-        self.pulsar.milestone_due(self.base, 3, "2099-05-01")
+        milestones.milestone_due(self.base, 3, "2099-05-01")
         self.assertNotIn("watch", self.session_that({path: [moved]}), "the person moved the date on the page")
         self.assertIn("watch", self.session_that({path: [dict(moved, title="Easier")]}))
 
