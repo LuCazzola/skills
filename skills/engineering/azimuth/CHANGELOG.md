@@ -2,7 +2,7 @@
 
 What changed in each release, newest first. `/azimuth:init` reads this file when it updates a repository where azimuth is already installed.
 
-## 0.1.4 (Unreleased)
+## 0.1.4 (2026-12-24)
 
 **New**
 
