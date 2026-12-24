@@ -37,7 +37,7 @@ other when a repo has more than one.
 <tr>
 <td align="center"><img src="skills/engineering/pulsar/assets/logo.svg" width="56" alt=""><br><b>Pulsar</b></td>
 <td><b>Scheduled agents that ship while you sleep, in workflows you design, on your machine.</b><br><i>Agents advance the repo on their own branch. You decide what reaches yours.</i><br>You write the milestones. Scheduled Claude Code agents plan, build, review and merge, and one page tells you in the morning what waits for you. Your own sessions go on as before.</td>
-<td align="center"><a href="skills/engineering/pulsar">SKILL</a> &middot; <a href="https://lucazzola.github.io/skills/pulsar/">DEMO</a></td>
+<td align="center"><a href="https://github.com/LuCazzola/pulsar">REPO</a> &middot; <a href="https://lucazzola.github.io/skills/pulsar/">DEMO</a></td>
 </tr>
 </table>
 
