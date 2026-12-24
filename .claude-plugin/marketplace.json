@@ -18,7 +18,12 @@
     {
       "name": "pulsar",
       "description": "Scheduled agents that ship while you sleep, in workflows you design, on your machine.",
-      "source": "./skills/engineering/pulsar"
+      "source": {
+        "source": "url",
+        "url": "https://github.com/LuCazzola/pulsar.git",
+        "ref": "v0.3.21",
+        "sha": "2f79c233f933305805b4162a2b073bdcd7d9264e"
+      }
     }
   ]
 }
