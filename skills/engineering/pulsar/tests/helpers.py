@@ -7,7 +7,6 @@ import json
 import os
 import pty
 import select
-import shutil
 import signal
 import struct
 import subprocess
@@ -23,7 +22,8 @@ import away  # noqa: F401  (first: it moves the tests away from this computer)
 ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT))
-from pulsar_core import common, connectors, consent, repositories  # noqa: E402
+from pulsar_core import common, connectors, consent, crossing, repositories, sync  # noqa: E402
+from pulsar_core.bridge import trouble  # noqa: E402
 
 RUNNER = ROOT / "bin/pulsar"
 APP = "pulsar-acme-demo[bot]"
@@ -188,10 +188,9 @@ class Installed(Fake):
         self.addCleanup(lambda: os.environ.pop("GIT_CONFIG_GLOBAL") if before is None else os.environ.update(GIT_CONFIG_GLOBAL=before))
         git(self.checkout, "remote", "add", "origin", "https://github.com/acme/demo.git")
         self.base = Path(self.env["PULSAR_HOME"]) / "repos/demo/base"
-        subprocess.run(["rm", "-rf", str(self.base)], check=True)
+        # Each test starts as a computer of before 0.3.19: its first look takes the team over from the repository.
+        subprocess.run(["rm", "-rf", str(self.base), str(config / "demo"), str(config / "demo.toml"), str(self.base.parents[2] / "setup/demo.team.json")], check=True)
         self.setup_done("demo")
-        (self.checkout / ".skills/pulsar/hooks").mkdir(parents=True)
-        shutil.copyfile(ROOT / "templates/pulsar/hooks/guard.py", self.checkout / ".skills/pulsar/hooks/guard.py")
         self.config(self.CONFIG)
 
     def setup_done(self, repo, **record):
@@ -205,6 +204,13 @@ class Installed(Fake):
         base = repositories.base_clone("demo", "https://github.com/acme/demo.git")
         head = consent.head_of(base)
         consent.keep("demo", head, consent.binding(base, head))
+
+    def texts(self):
+        """The person's yes to each text of an older repository (tests/test_teams.py asks it for real)."""
+        for name in crossing.left("demo")["waits"]:
+            crossing.take("demo", name)
+        trouble.note("demo", crossing.WAITS)
+        self.assertEqual(sync.sync_quietly("demo", "https://github.com/acme/demo.git"), "")
 
     def config(self, text, branch=""):
         if branch:

@@ -31,7 +31,7 @@ The cases:
      `git`, never with the token directly
   7. `pulsar approve`, which posts the owner's approval of a pull request
 
-The runner sets PULSAR_CAN (code | review | plan) for agent sessions; it is
+The runner sets PULSAR_CAN (the role) for agent sessions; it is
 unset in interactive sessions. PULSAR_HUMAN=1 in the environment that Claude
 Code starts in skips the two questions too. The guard reads the text of a command, so it
 catches drift, not intent. It leaves out text that does not run: a here-document that goes to a
@@ -49,14 +49,17 @@ import sys
 import tempfile
 
 PROTECTED = (
+    ".skills/pulsar/config.toml",
     ".skills/pulsar/RULES.md",
+    ".skills/pulsar/STANDARDS.md",
+    ".skills/pulsar/notes/",
+    # From before 0.3.19. A computer with an older pulsar still takes its agents and its guard from them.
     ".skills/pulsar/PROTOCOL.md",
     ".skills/pulsar/WRITING.md",
     ".skills/pulsar/hooks/",
     ".skills/pulsar/agents/",
     ".skills/pulsar/constellations/",
     ".skills/pulsar/methods/",
-    ".skills/pulsar/config.toml",
     ".claude/settings.json",
     ".github/workflows/pulsar-owner.yml",
 )

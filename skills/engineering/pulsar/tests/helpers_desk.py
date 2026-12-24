@@ -7,7 +7,7 @@ import uuid
 
 import away  # noqa: F401  (first: it moves the tests away from this computer)
 
-from helpers import BOT, MAIL, PERSON, R, ROOT, RUNNER, Installed, git, issue, pull
+from helpers import BOT, MAIL, PERSON, R, RUNNER, Installed, git, issue, pull
 from pulsar_core import desk, repositories, reviews
 
 MAIN, MINE = "agents/pulsar/main", "agents/pulsar/builder/issue-5"
@@ -18,9 +18,6 @@ BODY = f"Fixes #5: the list\n\n{PERSON}\n\nNo effect claimed: a rename."
 class Desk(Installed):
     def setUp(self):
         super().setUp()
-        for name in ("pulsar/hooks", "pulsar"):
-            (self.checkout / ".skills" / name).mkdir(parents=True, exist_ok=True)
-        (self.checkout / ".skills/pulsar/hooks/guard.py").write_text((ROOT / "templates/pulsar/hooks/guard.py").read_text())
         (self.checkout / ".skills/pulsar/RULES.md").write_text("rules\n")
         (self.checkout / "GOALS.md").write_text("goals\n")
         self.config(self.CONFIG + '[protect]\npaths = ["GOALS.md", "deploy/"]\n')
@@ -57,7 +54,7 @@ class Desk(Installed):
 
     def typed(self, *args):
         """The model types the command: the session guard sees it first, as in a session."""
-        if args[0] in ("verdict", "merge"):
+        if args[0] in ("verdict", "merge", "challenge"):
             self.assertEqual(self.ask(f"pulsar {' '.join(args)}"), "")
 
     def done(self, *args, **more):

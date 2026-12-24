@@ -18,7 +18,7 @@ from unittest import mock
 
 import away  # noqa: F401  (first: it moves the tests away from this computer)
 
-from helpers import BOT, MALLORY, OTHER, OWNER, PERSON, R, ROOT, RUNNER, SHA, git, issue, pull
+from helpers import BOT, MALLORY, OTHER, OWNER, PERSON, R, RUNNER, SHA, git, issue, pull
 from helpers_desk import BODY, Desk, MAIN, MINE, Review, URL
 from pulsar_core import (  # noqa: E402
     asking, files, github_app, merging, milestone_texts, passes, pause, remote, repositories, rights,
@@ -66,7 +66,7 @@ class Push(Desk):
         for can in ("review", "plan"):
             self.start(can=can, agent="builder")
             self.commit()
-            self.no("it is for `code` sessions", "push")
+            self.no("it is for `code` and `research` sessions", "push")
         self.assertEqual(self.at(MINE), "")
 
     def test_two_sessions_that_claim_one_task(self):
@@ -114,16 +114,11 @@ class Push(Desk):
 
     def test_what_a_coding_agent_loads_by_itself_goes_nowhere(self):
         """The reviewer would follow a file of the change that it judges."""
-        guard = (ROOT / "templates/pulsar/hooks/guard.py").read_text()
-        (self.checkout / ".skills/pulsar/hooks").mkdir(parents=True, exist_ok=True)
-        for text, names in ((guard, ("CLAUDE.md", "src/CLAUDE.md", "a/b/CLAUDE.local.md", "src/AGENTS.md", ".skills/azimuth/tickets/README.md", "src/.claude/rules/x.md")),
-                            (guard.replace('".claude/"', '".none/"').replace('".mcp.json"', '".none"').replace('".claude/settings.json"', '".none"'), (".claude/settings.json", ".mcp.json"))):
-            (self.checkout / ".skills/pulsar/hooks/guard.py").write_text(text)
-            self.config(self.CONFIG)
-            for number, name in enumerate(names):
-                with self.subTest(name):
-                    self.commit(name, branch=f"{MINE}{len(names)}{number}")
-                    self.no("changes protected files", "push")
+        for number, name in enumerate(("CLAUDE.md", "src/CLAUDE.md", "a/b/CLAUDE.local.md", "src/AGENTS.md", ".skills/azimuth/tickets/README.md", "src/.claude/rules/x.md",
+                                       ".claude/settings.json", ".mcp.json")):
+            with self.subTest(name):
+                self.commit(name, branch=f"{MINE}{number}")
+                self.no("changes protected files", "push")
 
     def test_a_malformed_object_is_not_taken(self):
         """Git checks what a bundle brings: a file `.gitmodules` with an option for a program, a folder `.git`."""
@@ -136,17 +131,6 @@ class Push(Desk):
         self.commit(".skills/pulsar/hooks/guard.py", "PROTECTED = ()\n")
         self.commit("GOALS.md", "mine")
         self.no("GOALS.md", "push")
-
-    def test_the_list_of_protected_files_is_the_accepted_one(self):
-        """Somebody merges a guard that protects nothing while a session runs."""
-        self.accept()
-        kept = Path(self.env["PULSAR_HOME"]) / "setup/demo.accepted.json"
-        accepted = kept.read_text()
-        (self.checkout / ".skills/pulsar/hooks/guard.py").write_text("PROTECTED = ()\n")
-        self.config(self.CONFIG)
-        kept.write_text(accepted)
-        self.commit(".skills/pulsar/RULES.md", "mine")
-        self.no("protected files", "push")
 
     def test_the_owners_change_of_a_protected_file_is_no_change_of_the_session(self):
         self.commit()
@@ -366,7 +350,7 @@ class Session(Desk):
                 with self.subTest(f"{role} {method} {path}"), self.assertRaisesRegex(github_app.AppError, "403"):
                     github_app.github_call(R + path, token, method, {})
             self.assertIs(rights.writes_code("acme", "demo", token), False)
-        self.assertEqual({(p["contents"], p["pull_requests"], p["statuses"], p["issues"]) for p in github_app.ROLE_PERMISSIONS.values()},
+        self.assertEqual({(p["contents"], p["pull_requests"], p["statuses"], p["issues"]) for role, p in github_app.ROLE_PERMISSIONS.items() if role != "challenge"},
                          {("read", "read", "read", "write")}, "update-branch needs no more than `pull_requests: write`")
         self.assertIs(rights.sessions_write("demo", URL), False)
 

@@ -1,6 +1,6 @@
 """The guard of a session.
 
-A hook the runner passes to each agent session, beside the repository's own guard. It holds what needs GitHub's
+A hook the runner passes to each agent session, beside the guard of the roles (`hooks/guard.py`), which is the program's too. It holds what needs GitHub's
 answer or a memory of the session. It reads the text of a command, so it stops slips and injected requests in
 plain sight, not a disguised command."""
 import contextlib
@@ -15,7 +15,7 @@ import time
 import urllib.parse
 from pathlib import Path
 
-from . import asking, common, connectors, files, records, repositories, shell, states, trust
+from . import asking, common, connectors, files, github_app, lines, notebook, records, repositories, shell, states, trust
 from .bridge.plain import person_line, sentence_faults
 
 
@@ -39,6 +39,8 @@ HOW_TO_RUNS = ("a run of the CI shows titles and output that anybody can write. 
 HOW_TO_UNBLOCK = "`pulsar unblock` puts the blocked issues back into the queue. It believes a comment of the agents or of a trusted person only, and the script believes everybody's"
 HOW_TO_STAY = ("an agent session reads its own repository only: another one, and a page of github.com, can hold anybody's text. "
                "Read this one with `git`, `pulsar issue <n>` and `pulsar pulls`")
+HOW_TO_NOTE = ("the notebook of a question has commands: `pulsar notebook <n>` writes a plan, a try or the answer, which closes it, and `pulsar record <n>` any other "
+               "comment. Move it with `-f labels[]=<state>` written out, never from a file")
 HOW_TO_BRING_IN = "bring the target branch in here: `git fetch origin`, `git merge origin/<target>`, then `pulsar push`"
 EVIDENCE = re.compile(r"#+ *before and after|no effect claimed", re.I)
 HOW_FOR_THE_PERSON = ("add the line `For the person: <what changes for them>`. The person reads it in the report and when they merge, and did not follow the work. "
@@ -120,7 +122,7 @@ class Guard:
         if number not in known or not 0 <= time.time() - known[number].get("at", 0) < AUTHOR_SECONDS:  # a stranger can change it later
             found = self.ask(f"repos/{{owner}}/{{repo}}/issues/{number}")
             known[number] = {k: (found.get("user") or {}).get(k) for k in ("login", "id", "type")}
-            known[number].update(person=trust.assigned(found), at=time.time())
+            known[number].update(person=trust.assigned(found), at=time.time(), mark=lines.mark_in(found, self.session.get("marks", [])))
             if trust.standing(known[number], self.policy()):
                 stranger, agents = trust.changed_by(self.ask, found, self.policy())
                 known[number]["proposal"] = agents and trust.standing(known[number], self.policy()) != "agents"
@@ -179,7 +181,7 @@ class Guard:
                 if word.split("/")[-1] == "pulsar" and first_number(words[i + 2:]).isdigit():
                     if words[i + 1] == "reply":
                         self.memory.setdefault("replied", []).append(int(first_number(words[i + 2:])))
-                    if words[i + 1] in ("record", "ask"):
+                    if words[i + 1] in ("record", "ask", "notebook"):
                         self.memory.setdefault("recorded", []).append(first_number(words[i + 2:]))
         for start, text in re.findall(r"^([^\n]*<<-?\s*['\"]?\w+[^\n]*)\n(.*?)\n\s*\w+\s*$", command, re.S | re.M):
             if re.search(r">\s*['\"]?\S*\.pulsar-run/report\.md", start):
@@ -198,7 +200,7 @@ class Guard:
             if any(w.split("/")[-1] == "pulsar" for w in words) and "record" in words and shell.option(words, "--ask"):
                 raise Refused(records.HOW_TO_ASK)
             if shell.git_verb(words) in ("switch", "checkout", "worktree"):
-                self.starts += [found.group(1) if self.session.get("can") == "code" else word.removeprefix("origin/") for word in words[1:]
+                self.starts += [found.group(1) if self.session.get("can") in (*github_app.WRITERS, "challenge") else word.removeprefix("origin/") for word in words[1:]
                                 if (found := re.search(r"/issue-(\d+)$", word)) or self.session.get("can") == "review" and re.fullmatch(r"[0-9a-f]{7,40}", word)]
                 if self.session.get("can") == "review" and "--" not in words:
                     self.read += [word for word in words[1:] if re.fullmatch(r"[0-9a-f]{40}", word)]
@@ -256,22 +258,22 @@ class Guard:
                               "or put the commands in a script")
 
     def decision(self, commands):
-        """Note a verdict or a merge that the model types, for the desk to take once. A program that the
+        """Note a verdict, a merge or the points on a result that the model types, for the desk to take once. A program that the
         reviewer runs can ask the desk too, and must never decide on its own pull request: so the decision
         stands alone in its command, with its number, and any later command ends one that was not used."""
         self.memory.pop("decision", None)
         found = [(words, i) for words in commands for i, w in enumerate(words[:-1])
-                 if w.split("/")[-1] == "pulsar" and words[i + 1] in ("verdict", "merge")]
+                 if w.split("/")[-1] == "pulsar" and words[i + 1] in ("verdict", "merge", "challenge")]
         if not found:
             return
         beside = [words[0] for words in commands if words is not found[0][0] and words[0] not in BESIDE_A_DECISION]
         if len(found) > 1 or found[0][1] or beside:
-            raise Refused(f"a verdict or a merge is a command of its own{f', and `{beside[0][:60]}` stands beside it' if beside else ''}: nothing else goes in it "
+            raise Refused(f"`pulsar {found[0][0][found[0][1] + 1]}` is a command of its own{f', and `{beside[0][:60]}` stands beside it' if beside else ''}: nothing else goes in it "
                           f"but {', '.join(f'`{b}`' for b in BESIDE_A_DECISION)}. Run the checks first, read what they say, then decide in the next command")
         words = found[0][0]
         number = next((w for w in words[2:] if re.fullmatch(r"#?[0-9]{1,9}", w)), "")
         if not number:
-            raise Refused(f"write the pull request's number in the command itself: `pulsar {words[1]} <n>`")
+            raise Refused(f"write the {'issue' if words[1] == 'challenge' else 'pull request'}'s number in the command itself: `pulsar {words[1]} <n>`")
         self.memory["decision"] = {"act": words[1], "number": int(number.lstrip("#")), "approve": "--approve" in words, "at": time.time()}
 
     def room(self, commands):
@@ -292,10 +294,13 @@ class Guard:
                               "Commit and push your work before that")
 
     def task(self, number, taken):
-        """Count the tasks of a `code` session, and refuse one past `max_tasks`."""
+        """Count the tasks of a session that has its branches pushed, and refuse one past `max_tasks`."""
         number, most, tasks = str(number).strip("'\"#"), self.session.get("max_tasks"), self.memory.setdefault("tasks", [])
-        if self.session.get("can") != "code" or number in tasks:
+        if self.session.get("can") not in github_app.WRITERS or number in tasks:
             return
+        mark = self.memory.get("authors", {}).get(number, {}).get("mark")
+        if taken and mark is not None and mark != self.session.get("mark", mark):
+            raise Refused(f"#{number} has {f'the label `{mark}`' if mark else 'no label of your line'}, so another line of agents takes it. Take a task that `pulsar issues` lists")
         if most and len(tasks) >= most:
             raise Refused(f"this session took its {most} task(s) (max_tasks): {', '.join('#' + t for t in tasks)}. Finish those, "
                           f"write your report and end. The next session takes #{number}")
@@ -323,7 +328,7 @@ class Guard:
         tries = self.memory.setdefault("writing", {})
         if faults and tries.get(kind, 0) < 2:
             tries[kind] = tries.get(kind, 0) + 1
-            raise Refused(f"the human reads this {kind}, and it breaks .skills/pulsar/WRITING.md. Split these, and lose no fact:\n- "
+            raise Refused(f"the human reads this {kind}, and it breaks WRITING.md of pulsar. Split these, and lose no fact:\n- "
                           + "\n- ".join(faults[:6]) + (f"\n- and {len(faults) - 6} more" if len(faults) > 6 else "") + "\nThen send it again")
 
     def file(self, given, cwd):
@@ -422,6 +427,8 @@ class Guard:
             self.by_script(given_labels)
         if one := re.match(r"issues/([^/?]+)", tail):
             self.trusted_issue(one.group(1), "writing on an issue")
+            if self.session.get("can") == "research" and ("/comments" in tail or given or "state" in dict(fields) or any(k.startswith("labels") and v[:1] in "@$" for k, v in fields)):
+                raise Refused(HOW_TO_NOTE)
         issue = re.match(r"issues/([^/?]+)(/labels)?(\?|$)", tail)
         if issue and method != "DELETE":
             queued = any(label in value for label in self.queue_labels() for _, value in fields) \
@@ -434,6 +441,8 @@ class Guard:
                     self.ready(issue.group(1))
             if any(label in value for label in self.queue_labels(trust.TAKE_STATES) for _, value in fields):
                 self.task(issue.group(1), True)
+                if any(label in value for label in self.queue_labels(("in-review",)) for _, value in fields):
+                    self.to_review(issue.group(1))
 
     def readable_pull(self, number):
         """A pull request that a session may read: opened from this repository by somebody who is trusted (`own_pull`), and
@@ -481,6 +490,8 @@ class Guard:
                     raise Refused("comments can be anybody's text. Read them with `pulsar issue <n>`, which checks each author with GitHub")
                 for name in (shell.gh_named(view) or [""]) if noun == "issue" and "--help" not in view else []:
                     self.trusted_issue(name.rstrip("/").split("/")[-1], "reading an issue")
+        if self.session.get("can") == "research" and any(shell.gh_words(words, "issue", verb) is not None for verb in ("comment", "close", "reopen")):
+            raise Refused(HOW_TO_NOTE)
         for verb in ("comment", "close", "reopen", "edit"):
             rest = shell.gh_words(words, "issue", verb)
             if rest is not None and "--help" not in rest:
@@ -497,6 +508,8 @@ class Guard:
                     self.ready(number.lstrip("#"))
         if edit is not None and any(set(v.split(",")) & self.queue_labels(trust.TAKE_STATES) for v in shell.option(edit, "--add-label")):
             self.task(first_number(edit), True)
+            if any(set(v.split(",")) & self.queue_labels(("in-review",)) for v in shell.option(edit, "--add-label")):
+                self.to_review(first_number(edit))
         rest = shell.gh_words(words, "pr", "checkout")
         if rest is not None:
             self.pull(first_number(rest), "fetching it")
@@ -531,7 +544,10 @@ class Guard:
                 self.ready(numbers[0].strip("'\"#"))
         taken = next((w for w in given if w in trust.TAKE_STATES), None)
         if taken:
-            self.task(next((w for w in given if w not in trust.TAKE_STATES), ""), True)
+            number = next((w for w in given if w not in trust.TAKE_STATES), "")
+            self.task(number, True)
+            if taken == "in-review":
+                self.to_review(number)
 
     def writes_code(self, words, call):
         """What the session's token cannot do on GitHub, refused here with the way to do it."""
@@ -562,10 +578,34 @@ class Guard:
                           "tree, run `git worktree add` and name the folder in the prompt")
         if not given["model"] or given["fork"]:
             raise Refused("name the `model` of each subagent, by how hard its job is: `haiku` mechanical, `sonnet` ordinary, `opus` hard "
-                          "(`.skills/pulsar/methods/elephant-goldfish.md`). A fork takes yours, so start a fresh one")
+                          "(the method elephant-goldfish). A fork takes yours, so start a fresh one")
+        if self.session.get("can") == "research" and (why := notebook.why_no_work(self.book(self.branch_issue()), self.session.get("max_tries") or notebook.MAX_TRIES)):
+            raise Refused(why)
         mine, asked, efforts = self.session.get("effort"), given["effort"], self.efforts
         if mine in efforts and asked in efforts and efforts.index(asked) > efforts.index(mine):
             raise Refused(f"a subagent's `effort` is at most yours, `{mine}`: leave it out or lower it")
+
+
+    def branch_issue(self):
+        """The issue of the branch that is checked out."""
+        found = re.search(r"/issue-(\d+)$", file_text(".git/HEAD", self.work).strip())
+        if not found:
+            raise Refused("claim the question first: create its branch, `pulsar push` it, and move the issue to `in-progress`")
+        return found[1]
+
+    def book(self, number):
+        """The notebook of a question (`notebook.py`)."""
+        return notebook.entries(trust.each_page(self.ask, f"repos/{{owner}}/{{repo}}/issues/{number}/comments"), self.policy())
+
+    def to_review(self, number):
+        """A result goes to the one who tries to break it once, and never without its experiment."""
+        if self.session.get("can") != "research":
+            return
+        book = self.book(str(number).strip("'\"#"))
+        if not any(kind == "Try" for kind, _ in book):
+            raise Refused("nothing in the notebook shows this result: `pulsar notebook <n> --try <file>` first")
+        if notebook.was_challenged(book):
+            raise Refused("this question had its look. Answer each point in writing, then close it: `pulsar notebook <n> --answer yes|no|unknown --text <file>`")
 
 
 def session_refusal(call, work, agent):
