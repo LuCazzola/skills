@@ -21,8 +21,8 @@
       "source": {
         "source": "url",
         "url": "https://github.com/LuCazzola/pulsar.git",
-        "ref": "v0.3.21",
-        "sha": "2f79c233f933305805b4162a2b073bdcd7d9264e"
+        "ref": "v0.3.22",
+        "sha": "809d85353172f234754c37c878ea7d8bbf507a27"
       }
     }
   ]
