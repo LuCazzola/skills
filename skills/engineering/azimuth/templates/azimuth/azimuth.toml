@@ -6,6 +6,7 @@ source_roots = ["{{source_root}}"]   # where packages live, so ticket paths may 
 # Shell commands run from the repository root by tools/check.py.
 fast = []     # seconds; run before every push
 full = []     # the test suite; run before a pull request and in CI
+max_test_ratio = 0.5   # check.py warns, and fails nothing, when the tests have more lines than this times the code; 0 switches it off
 
 [rules]
 # For tools/check_rules.py, which keeps RULES.md true to its checks. Globs from the repository root.

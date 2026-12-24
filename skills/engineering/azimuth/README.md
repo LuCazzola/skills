@@ -66,6 +66,25 @@ A script keeps the table honest. `check_rules.py` fails in two cases:
 - a row names a test that does not exist;
 - a rule test has no row.
 
+## A warning when the tests grow too large
+
+Agents write many tests, and some test the same thing twice. So `check.py` compares the lines of
+the tests with the lines of the code. Above the limit it prints a warning after the checks:
+
+```text
+azimuth: warning: the tests have 0.80 times as many lines as the code (4000 against 5000); the limit is 0.5. No check fails for this.
+  Largest: tests/test_api.py (900), tests/test_store.py (700), tests/test_cli.py (400)
+  Join or remove a test that catches no mistake that another test does not catch. Never delete a good test to reach the number.
+```
+
+- The warning never fails a check. The number is a signal, not a target.
+- `max_test_ratio` in `azimuth.toml` is the limit. The default is 0.5, and 0 switches it off.
+- It finds tests by the usual folder and file names, such as `tests/`, `foo_test.go` and
+  `foo.spec.ts`.
+- It counts source files that git tracks. It leaves out blank lines, data, markup, the `docs/`
+  folder, and vendored or generated files. Mark any other such file as `linguist-generated` or
+  `linguist-vendored` in `.gitattributes`.
+
 ## Install
 
 ```text
@@ -130,9 +149,9 @@ Each work state is a label. The picture shows the default label names. `[labels]
 ```text
 .skills/azimuth/
   RULES.md          the rules, each with its reason and what enforces it
-  azimuth.toml     the check commands, fast and full, and the label names
+  azimuth.toml     the check commands, fast and full, the limit for the tests, and the label names
   tickets/          how tickets work, and the table of ideas
-  tools/            check.py, check_rules.py and the ticket scripts
+  tools/            check.py, check_rules.py, count_tests.py and the ticket scripts
 .githooks/pre-push  runs the fast checks before each push
 .github/            an issue template for bugs and a pull-request template
 CLAUDE.md           a short block that tells agents where the rules and the checks are
@@ -184,7 +203,7 @@ Azimuth is one of three plugins. Each works alone, and they use each other when 
 
 ## Status
 
-Version 0.1.3. Unit-tested, and in use on one real repo with scheduled agents.
+Version 0.1.4. Unit-tested, and in use on one real repo with scheduled agents.
 [CHANGELOG.md](CHANGELOG.md) lists what each release changed. [docs/design.md](docs/design.md)
 holds the design. Expect faults.
 

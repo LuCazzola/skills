@@ -9,7 +9,7 @@ Azimuth is a Claude Code plugin: development rules that each name what enforces 
 ## Commands
 
 - `python3 -m unittest discover -s test` runs all tests.
-- `python3 -m unittest test.test_tools.Tools.test_full_runs_fast_then_full` runs one.
+- `python3 -m unittest discover -s test -k test_full_runs_fast_then_full` runs one.
 - `claude plugin validate .` validates the plugin.
 - `python3 scripts/compare.py --record` stores the hashes of the current templates in `templates.lock.json`. Run it after any change under `templates/`; a test fails until you do.
 - `claude --plugin-dir .` loads it locally; skills appear as `/azimuth:<skill>`.
