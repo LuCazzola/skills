@@ -17,7 +17,7 @@ This repository holds two independent Claude Code plugins, each in its own folde
 - Each plugin keeps its own version in its `plugin.json`, its own `CHANGELOG.md` and its own tests. A change that spans parallax and azimuth is one commit.
 - `marketplace.json` names a release tag of pulsar and its commit. Change both after a release there. `skills/engineering/pulsar/` keeps only a pointer and the earlier address of the installer.
 - A released version of azimuth or parallax keeps the template hashes of its release in `templates.lock.json`. After a release, a template change waits under "Unreleased" in the changelog; raise the version before `compare.py --record`, which refuses to change a version that has a release tag. The tags are made on GitHub: run `git fetch --tags` first.
-- The site is on the branch `gh-pages` alone. Keep `main` free of site files.
+- The site of pulsar is in `LuCazzola/pulsar`. The branch `gh-pages` here only sends visitors of the old address there.
 
 Each plugin folder has its own `CLAUDE.md` with its commands and architecture; read it before working there.
 
