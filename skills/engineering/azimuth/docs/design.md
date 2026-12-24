@@ -1,6 +1,6 @@
 # azimuth: design
 
-Status (2026-12-21): version 0.1.3. Version 0.1.0 was the first from the single repository; 0.1.1 fixes what the first move from meridian found; 0.1.2 fixes what the update of that repository to 0.1.1 found; 0.1.3 makes the skills and the README agree with it. The plugin is public: templates, tools with tests, and the four skills. `init` ran on one real repository with scheduled agents; `CHANGELOG.md` lists what that run changed. Parallax and pulsar are changed as "What changes in the other two" describes, and released. The three names are what a navigator reads from the sky: parallax fixes a position, an azimuth gives the direction, a pulsar keeps the time. The plugin was first named meridian.
+Status (2026-12-24): version 0.1.4, not released yet. Version 0.1.0 was the first from the single repository; 0.1.1 fixes what the first move from meridian found; 0.1.2 fixes what the update of that repository to 0.1.1 found; 0.1.3 makes the skills and the README agree with it; 0.1.4 adds the warning about the size of the tests. The plugin is public: templates, tools with tests, and the four skills. `init` ran on one real repository with scheduled agents; `CHANGELOG.md` lists what that run changed. Parallax and pulsar are changed as "What changes in the other two" describes, and released. The three names are what a navigator reads from the sky: parallax fixes a position, an azimuth gives the direction, a pulsar keeps the time. The plugin was first named meridian.
 
 ## The ecosystem
 
@@ -94,6 +94,7 @@ Shipped as a starting set; `init` proposes them and the user keeps, edits or dro
 | A test file must earn its place: it belongs to one of the kinds the project lists; extend an existing file first. | Review question; the kinds live in `RULES.md` |
 | The pull-request test tier stays under a time budget; a slow new test displaces an old one or is marked slow. | CI timeout |
 | Verify end to end before calling something done, and report what was observed. | Judgement |
+| Each test catches a mistake that no other test catches. The size of the tests is a signal, not a target. | Judgement, with a warning from `check.py` that fails nothing |
 
 **Lint and architecture**
 
@@ -168,6 +169,7 @@ A ticket and a task remain different things: a ticket records something noticed,
   tools/
     check.py            # runs the fast or full checks from azimuth.toml
     check_rules.py      # fails when a rule names no check, or cites a test that does not exist
+    count_tests.py      # the size of the tests beside the code; check.py prints its warning
     open_ticket.py, edit_ticket.py, close_ticket.py
     set_state.py        # moves an issue to a work state
 .githooks/pre-push      # python3 .skills/azimuth/tools/check.py --fast

@@ -2,6 +2,14 @@
 
 What changed in each release, newest first. `/azimuth:init` reads this file when it updates a repository where azimuth is already installed.
 
+## 0.1.4 (2026-12-24)
+
+**New**
+
+- `check.py` warns when the tests have more than half as many lines as the code. The warning gives the ratio, the limit and the three largest test files. It never fails a check. The new file `tools/count_tests.py` does the count: take it together with `check.py`.
+- `max_test_ratio` under `[checks]` in `azimuth.toml` is the limit. The default is 0.5, also when the key is missing. 0 switches the warning off.
+- Rule T7: each test catches a mistake that no other test catches. The size of the tests is a signal, not a target.
+
 ## 0.1.3 (2026-12-21)
 
 **Fixed**

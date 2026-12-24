@@ -20,6 +20,7 @@ Change this file through `/azimuth:rule`. A rule moves up the list when somethin
 | T4 | Expected values come from an independent source (a known-good literal, a worked example, the spec), never recomputed the way the code does. Break the code and watch the test go red before relying on it. | A test that cannot fail proves nothing. | Judgement |
 | T5 | A test file must earn its place: it is one of the kinds listed below. Extend an existing file first. | Every test is run and maintained forever. | Review question |
 | T6 | Verify end to end before calling something done, and report what was observed. | Compiling is not working. | Judgement |
+| T7 | Each test catches a mistake that no other test catches. The size of the tests is a signal, not a target: never delete a good test to make it smaller. | Two tests of one thing cost twice to run and to change, and find nothing more. | Judgement, with a warning from `.skills/azimuth/tools/check.py` when the tests are large beside the code |
 
 Kinds of test file this repository accepts: <!-- filled in by /azimuth:init -->
 
